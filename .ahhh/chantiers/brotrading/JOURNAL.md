@@ -115,3 +115,8 @@
 | 2026-12-02 22:07Z · 23:07 | P0 | ACTION | outils : Python 3.13.18, uv 0.11.32, node v22.23.5, docker 29.9.3, rustc 1.97.0, gh 2.89.0 | `<outil> --version` |
 | 2026-12-02 22:12Z · 23:12 | P0 | GATE | `G0 : dépôt cible confirmé (pwd = /home/user/BroTrading) ; intention + périmètre provisoire écrits ; CA-1..12 avec mode de vérification ; variables rangées ; profil + sonde (PROFIL_PROJET.md) ; tier L (D-001) ; tolérances et matrice ; branche claude/loving-einstein-ag5cc1 (C-001), dossier et pointeur ; pings P0 : aucun bloquant (R-004 info pour le rapport) → OK` | ce dossier |
 | 2026-12-02 22:12Z · 23:12 | P0 | HANDOFF | handoff v0 (P1) | `HANDOFF.md` |
+| 2026-12-02 22:16Z · 23:16 | P1 | ÉCART | une commande composée (extraction + test amont) refusée par le classifieur du mode auto (« Undermining Oversight ») ; non contournée : refaite en étapes simples et lisibles, sans `rm -rf` ni redirection d'erreurs | sortie de l'outil |
+| 2026-12-02 22:18Z · 23:18 | P1 | ACTION | spike Nautilus 2.0.0rc10 : nœud live + adaptateur Python gabarit hors réseau → quote, submitted, filled | `AUDIT_FONDATION.md` §4 |
+| 2026-12-02 22:19Z · 23:19 | P1 | CONSTAT | `py-clob-client` (Polymarket) archivé et « no longer functional » ; remplacé par `polymarket-client` | `py-clob-client/README.md:1-7` |
+| 2026-12-02 22:25Z · 23:25 | P1 | DÉCISION | D-004 base NautilusTrader v2 rc10 ; D-005 gel du périmètre | `REGISTRE.md` |
+| 2026-12-02 22:26Z · 23:26 | P1 | GATE | `G1 : grille §7 répondue (AUDIT_FONDATION.md) ; incertitudes H-002..H-007 sous budget, aucune sous veto non traitée (intégrité des ordres → H-007 testée en P6 ; secrets → R-002) ; baseline voisins = spike rc10 OK ; périmètre gelé D-005 → OK` | `AUDIT_FONDATION.md` |

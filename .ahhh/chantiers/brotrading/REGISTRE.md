@@ -20,6 +20,10 @@
 | R-002 | R | Fuite d'une clé privée | ouvert | 2026-12-02 |
 | R-003 | R | Écart entre doublures et API réelles | ouvert | 2026-12-02 |
 | R-004 | R | Accès juridique aux plateformes selon le pays de l'humain | ouvert | 2026-12-02 |
+| D-004 | D | Base : NautilusTrader v2 épinglé à 2.0.0rc10 | acceptée par délégation | 2026-12-02 |
+| D-005 | D | Gel du périmètre (G1) | acceptée par délégation | 2026-12-02 |
+| H-007 | H | Une soumission Jupiter échouée de façon ambiguë se relit par signature, sans resoumission | non vérifiée | 2026-12-02 |
+| R-005 | R | API Python de Nautilus v2 mouvante (release candidate) | ouvert | 2026-12-02 |
 
 ---
 
@@ -52,6 +56,23 @@
 - **Décision** : option 2 ; la sonde devient un geste de `GESTES_PROD.md`.
 - **Coût de retour** : faible ; les doublures se corrigent sur la base des sorties de la sonde.
 
+### D-004 · Base NautilusTrader v2 (2.0.0rc10) · acceptée par délégation · 2026-12-02T22:25Z
+- **Classe** : T1 interne (rendue réversible : adaptateurs et stratégies isolés derrière la config BroTrading ; repli D documenté).
+- **Options, critères, notes** : `AUDIT_FONDATION.md` §1-3 (A 97, D 77, C 39, B éliminé sur Windows).
+- **Décision** : NautilusTrader v2, épinglé `2.0.0rc10`, lockfile `uv.lock`.
+- **Pourquoi** : seul candidat qui couvre Polymarket (protocole V2) et Kalshi en exécution, avec moteur de risque, mode papier (`SandboxExecutionClient`) et backtest, roue Windows ; interface d'adaptateur Python prouvée hors réseau (spike, `AUDIT_FONDATION.md` §4).
+- **Probabilité de succès** : probable (55-80 %) ; confiance modérée, parce que la v2 est une release candidate et que Windows grand public n'est pas dans la CI amont.
+- **Conséquences** : + venues maintenues par l'amont, risque et papier offerts ; − Python ≥ 3.13 exigé, API PyO3 particulière, taille de la dépendance.
+- **Coût de retour arrière** : moyen. Les adaptateurs Jupiter, les stratégies et la config seraient à porter vers le repli D (≈ 2 lots).
+- **Sensibilité** : rouvrir si une rc casse l'API utilisée sans contournement, ou si la roue Windows échoue chez l'humain.
+- **Confirmation** : `uv.lock` épingle `nautilus-trader==2.0.0rc10` ; résolution Windows prouvée en P6 ; tests verts.
+
+### D-005 · Gel du périmètre · acceptée par délégation · 2026-12-02T22:26Z
+- **Classe** : T2.
+- **Décision** : périmètre = CA-1 à CA-12 (`JOURNAL.md` §Lancement), avec ces précisions issues de l'audit : Polymarket et Kalshi par les adaptateurs Nautilus ; Jupiter Swap et Jupiter Prediction par des adaptateurs Python BroTrading ; mode papier via `SandboxExecutionClient` ; TradingView par webhook → signal du bus ; Firecrawl = port + adaptateur minimal + sonde.
+- **Hors** : client Firecrawl complet, interface web, stratégie LLM, serveur MCP.
+- **Coût de retour** : nul.
+
 ## H — Hypothèses
 
 ### H-001 · Fuseau Europe/Zurich · non vérifiée
@@ -72,6 +93,9 @@
 ### H-006 · Windows natif · non vérifiée
 - **Test** : P1 (support Windows de la base retenue), vérification humaine.
 
+### H-007 · Pas de resoumission après un échec ambigu · non vérifiée
+- **Pourquoi** : une transaction Solana porte un blockhash récent ; la relire par signature dit si elle a abouti. **Si fausse** : double exécution. **Test** : test de l'adaptateur Jupiter (lot Jupiter).
+
 ## R — Risques
 
 ### R-001 · ouvert · priorité H
@@ -89,3 +113,7 @@
 ### R-004 · ouvert · priorité M
 - **Énoncé** : parce que Polymarket et Kalshi restreignent certains pays, l'humain peut ne pas avoir le droit de les utiliser là où il vit, ce qui rendrait CA-4 ou CA-5 inutilisables ou illégaux pour lui.
 - **Réponse** : transférer (info à l'humain, cas d) ; le bot ne contourne aucune restriction géographique.
+
+### R-005 · ouvert · priorité M
+- **Énoncé** : parce que Nautilus v2 est en release candidate, une mise à jour peut casser l'API Python utilisée, ce qui casserait BroTrading à la mise à jour (CA-1).
+- **Réponse** : réduire. Version épinglée + lockfile ; tests qui couvrent l'usage de l'API ; consigne de mise à jour dans le README.
