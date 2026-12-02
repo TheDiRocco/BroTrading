@@ -22,17 +22,30 @@
 | R-004 | R | Accès juridique aux plateformes selon le pays de l'humain | ouvert | 2026-12-02 |
 | D-004 | D | Base : NautilusTrader v2 épinglé à 2.0.0rc10 | acceptée par délégation | 2026-12-02 |
 | D-005 | D | Gel du périmètre (G1) | acceptée par délégation | 2026-12-02 |
-| H-007 | H | Une soumission Jupiter échouée de façon ambiguë se relit par signature, sans resoumission | non vérifiée | 2026-12-02 |
+| H-007 | H | Une soumission Jupiter échouée de façon ambiguë se relit par signature, sans resoumission | remplacée par H-007bis | 2026-12-02 |
 | R-005 | R | API Python de Nautilus v2 mouvante (release candidate) | ouvert | 2026-12-02 |
 | D-006 | D | Accès GitHub en écriture pour pousser la branche | en attente humain | 2026-12-02 |
 | D-007 | D | Wallet Phantom : clé exportée d'un compte dédié ; mode approbation remis à plus tard | acceptée par délégation | 2026-12-02 |
 | D-008 | D | Mode papier = SandboxExecutionClient de Nautilus pour toutes les plateformes | acceptée par délégation | 2026-12-02 |
 | D-009 | D | Jupiter : Swap V2 (/swap/v2/order + /execute) en httpx + solders, sans jup-python-sdk | acceptée par délégation | 2026-12-02 |
-| H-008 | H | Une vente Jupiter Prediction ferme la position entière | non vérifiée | 2026-12-02 |
+| H-008 | H | Une vente Jupiter Prediction ferme la position entière | invalidée (O-007) | 2026-12-02 |
 | H-009 | H | Une sous-classe de `Strategy` porte ses paramètres et intercepte `submit_order` | vérifiée (spike) | 2026-12-02 |
 | H-010 | H | Le Sandbox accepte un MARKET en quantité de quote | vérifiée (spike) | 2026-12-02 |
 | D-010 | D | Contrat de configuration `brotrading.yaml` | acceptée par délégation | 2026-12-02 |
 | D-011 | D | Politique de dépendances (lock, carence 14 j, roues binaires Windows) | acceptée par délégation | 2026-12-02 |
+| O-001 | O | pré-mortem n°1 signature JupiterZ | accommodée | 2026-12-02 |
+| O-002 | O | pré-mortem n°2 Polymarket/Kalshi onboarding et preuve | accommodée en partie | 2026-12-02 |
+| O-003 | O | pré-mortem n°3 webhook et thread | accommodée | 2026-12-02 |
+| O-004 | O | pré-mortem n°4 papier sans clé, plateforme défaillante | accommodée | 2026-12-02 |
+| O-005 | O | pré-mortem n°5 exception de stratégie | accommodée | 2026-12-02 |
+| O-006 | O | pré-mortem n°6 trous du RiskGuard | accommodée | 2026-12-02 |
+| O-007 | O | pré-mortem n°7 contrat Jupiter Prediction | accommodée | 2026-12-02 |
+| O-008 | O | pré-mortem n°8 divergence d état | accommodée en partie | 2026-12-02 |
+| O-009 | O | pré-mortem n°9 UX Phantom, coffre Windows | accommodée en partie | 2026-12-02 |
+| O-010 | O | pré-mortem n°10 Windows non exécuté | accommodée en partie | 2026-12-02 |
+| O-011 | O | pré-mortem n°hors top 10 ExactIn, matrice | accommodée | 2026-12-02 |
+| H-007bis | H | `/execute` ambigu résolu sans nouvel ordre | à prouver par test | 2026-12-02 |
+| R-006 | R | Ordres au repos après fermeture brutale de la console | ouvert | 2026-12-02 |
 
 ---
 
@@ -175,3 +188,99 @@
 ### R-005 · ouvert · priorité M
 - **Énoncé** : parce que Nautilus v2 est en release candidate, une mise à jour peut casser l'API Python utilisée, ce qui casserait BroTrading à la mise à jour (CA-1).
 - **Réponse** : réduire. Version épinglée + lockfile ; tests qui couvrent l'usage de l'API ; consigne de mise à jour dans le README.
+
+## O — Objections (P4, 2026-12-02T22:35Z)
+
+Source : pré-mortem isolé (sous-agent neuf, lecture seule), rapport reçu à 22:33Z. Vérifications du sous-agent V1 à V10, recontrôlées ici quand elles changent le plan : V9, V10 (spec lue), V7 (SDK Polymarket lu), rc10 sans réglage d'état de trading en Python.
+
+### O-001 · pré-mortem n°1 · signature Jupiter multi-signataires (JupiterZ) · accommodée
+- **Objection** : une route JupiterZ produit une transaction à 2 signataires ; `VersionedTransaction(message, [keypair])` lève `SignerError` (V2). Les doublures ne contiennent pas ce cas. La relecture par resoumission (H-007) s'appuie sur la doc Ultra, pas Swap V2.
+- **Réponse** :
+  - IT-08 signe partiellement (`VersionedTransaction.populate`, signature du taker à son index) et est testé avec une fixture à 2 signataires.
+  - `doctor --deep` ajoute une sonde « signature à blanc » : `GET /order` avec taker = wallet, signature locale vérifiée, aucun `/execute`.
+  - H-007 est reformulée (voir H-007bis) : la doc Swap V2 ne décrit pas la resoumission (`swap/order-and-execute.mdx`, `api-reference/swap/execute.mdx` lus à 22:31Z). La sûreté repose sur Solana : les mêmes octets signés gardent la même signature et ne s'exécutent qu'une fois. Un `/execute` ambigu → on resoumet les mêmes octets une fois → sinon statut inconnu, kill switch posé, alerte CRITICAL, jamais de nouvel `/order`.
+
+### O-002 · pré-mortem n°2 · Polymarket et Kalshi inutilisables par l'humain ; CA-4 et CA-5 non prouvés · accommodée en partie
+- **Objection** : les identifiants CLOB L2 ne se créent que par un binaire Rust (V7) ; IT-11 et IT-12 ne testent que la config.
+- **Réponse** :
+  - **Accommodée** : nouvel item IT-19, `brotrading polymarket setup` (SDK officiel `polymarket-client` 0.20.0, MIT). Il dérive les identifiants L2, affiche le funder et l'état des approbations, et range les identifiants dans le coffre. Il est lancé par l'humain seulement, car il peut créer une clé API et déployer le Deposit Wallet (écriture distante) : c'est un geste de `GESTES_PROD`.
+  - **Accommodée** : `doctor` dit quelle étape manque.
+  - **Accommodée** : sonde humaine `brotrading probe kalshi` (environnement démo : ordre limite loin du marché, puis annulation, puis lecture des positions) et sonde Polymarket en lecture seule, plus un premier ordre minuscule documenté.
+  - **Non accommodée** : prouver localement le cycle ordre / annulation de Polymarket et Kalshi. Raison : il passe par les clients Rust de Nautilus, que seul un faux serveur CLOB et WebSocket permettrait de doubler. Le coût est hors tolérance. Ces clients sont testés en amont, et la démo Kalshi donne une preuve réelle sans argent. La preuve de CA-4 et CA-5 = tests de câblage + sondes humaines (`GESTES_PROD`), dit franchement au rapport.
+
+### O-003 · pré-mortem n°3 · le webhook dans un thread tue le processus · accommodée
+- **Objection** : appeler l'API Nautilus depuis un thread → `PyStrategy is unsendable` → abort, code 134 (V3).
+- **Réponse** :
+  - Le thread HTTP ne touche jamais un objet Nautilus : il dépose dans une `queue.Queue` bornée.
+  - Une minuterie de `BroStrategy` (thread du nœud) vide la file et appelle `on_signal`.
+  - IT-13 ajoute un test d'intégration : vrai POST HTTP sur un nœud papier, `on_signal` exécuté sur le thread du nœud.
+  - PLANNING §7 le dit explicitement.
+
+### O-004 · pré-mortem n°4 · papier sans clé = FAKE seulement ; une plateforme défaillante bloque tout · accommodée
+- **Réponse** :
+  - **Pré-vol** avant la construction du nœud : une plateforme activée sans ses prérequis (clés Kalshi, clé Jupiter Prediction) est exclue avec un WARN explicite, et le nœud tourne avec les autres. Test dans IT-06.
+  - **Config d'exemple « premier lancement »** : Jupiter Swap sans clé (cotation lente) + FAKE. Des données réelles sont donc possibles sans clé.
+  - **Kalshi** : `environment` vaut démo, sauf `mode: live` et `environment: production` explicites. Test dans IT-12.
+
+### O-005 · pré-mortem n°5 · une exception de stratégie n'arrête rien · accommodée
+- **Réponse** :
+  - `BroStrategy.__init_subclass__` enveloppe chaque callback `on_*` défini par la stratégie (compteur d'erreurs, journalisation).
+  - Au-delà de `risk.max_strategy_errors` (défaut 3), le kill switch est posé, les ordres sont annulés et un CRITICAL est écrit.
+  - Le registre de stratégies refuse une classe qui n'hérite pas de `BroStrategy`.
+  - Test dans IT-05.
+
+### O-006 · pré-mortem n°6 · trous du RiskGuard · accommodée
+- **Réponse** :
+  - **Surcharges** : la garde surcharge `submit_order`, `submit_order_list`, `modify_order(s)`. `close_position`, `close_all_positions` et `market_exit` réduisent le risque : ils sont permis même sous kill switch, et journalisés. I3 est reformulé : « tout ordre qui ouvre ou augmente une exposition ».
+  - **Second filet** : `RiskEngineConfig.max_notional_per_order` côté Nautilus.
+  - **Kill switch** : `cancel_all_orders` plus refus des nouveaux ordres ; `brotrading kill --flatten` pour sortir des positions.
+  - **Perte du jour** : valeur de marché (réalisé + latent). Conversion en USD par une liste de devises équivalentes (USD, USDC, pUSD, JupUSD) ou par le dernier prix `X/USDC`. Un instrument sans conversion est refusé.
+  - **État** : `risk-state.json` écrit de façon atomique (fichier temporaire + `os.replace`).
+  - Tests dans IT-05.
+
+### O-007 · pré-mortem n°7 · contrat Jupiter Prediction faux (ventes partielles, pas de prix limite) · accommodée
+- **Réponse** :
+  - H-008 est invalidée (`prediction.yaml:685-699` : `POST /orders` avec `isBuy:false`, `positionPubkey`, `contractsMicro`). La vente partielle passe par `POST /orders` ; `DELETE /positions/{pubkey}` est réservé à « tout fermer ».
+  - Pas de prix limite côté API : garde d'écart de prix. Si le prix courant a bougé de plus de `max_slippage_bps` depuis la décision, l'ordre est refusé avant `/execute`.
+  - Minimum de 5 USD vérifié localement, avec message clair. Défaut `max_order_usd` = 10.
+  - Tests dans IT-10.
+
+### O-008 · pré-mortem n°8 · divergence d'état après un arrêt ou une exécution ambiguë · accommodée en partie
+- **Réponse** :
+  - **Accommodée** : le client d'exécution Jupiter fournit l'état de compte (soldes via RPC Solana public en lecture, `solana_rpc_url` configurable) et des rapports de réconciliation vides : un swap est atomique, sans ordre au repos. Un statut inconnu pose le kill switch.
+  - **Accommodée** : `BroStrategy.on_stop` annule ses ordres ouverts par défaut.
+  - **Accommodée** : Ctrl+C documenté.
+  - **Non accommodée** : gestionnaire de fermeture de la console Windows (`SetConsoleCtrlHandler`). Raison : coût et fragilité. Risque résiduel nommé R-006 : des ordres limites Polymarket et Kalshi peuvent rester au repos, puis Nautilus les réimporte à la réconciliation du démarrage suivant.
+
+### O-009 · pré-mortem n°9 · UX Phantom et limites du coffre Windows · accommodée en partie
+- **Réponse** :
+  - **Accommodée** : la clé PEM Kalshi n'entre jamais dans `keyring`. Le Gestionnaire d'identification limite un secret à 2 560 octets ; `keyring` stocke en UTF-16, soit ≈ 1 280 caractères, moins qu'un PEM RSA 2048. La clé passe donc par `private_key_path` (fichier hors dépôt) ou `KALSHI_PRIVATE_KEY`. Test qui refuse une clé longue dans le coffre.
+  - **Accommodée** : chaque démarrage live affiche une bannière (plateformes, limites, adresses) et attend une confirmation saisie, sauf si `BROTRADING_I_UNDERSTAND_LIVE=yes`.
+  - **Accommodée** : le README explique pourquoi Phantom passe par une clé exportée (pas d'API pour un bot ; Server SDK sur invitation) et recommande un compte dédié peu provisionné.
+  - **Non accommodée** : supprimer la variable d'environnement (D-002 la garde pour un usage sans surveillance, choix de l'humain).
+
+### O-010 · pré-mortem n°10 · aucun lancement Windows réel · accommodée en partie
+- **Réponse** :
+  - **Accommodée** : `scripts/install.ps1` (vérifie et installe uv, puis `uv sync` et `brotrading doctor`).
+  - **Accommodée** : sortie console en UTF-8 forcée par le CLI, sans couleurs ANSI par défaut.
+  - **Accommodée** : workflow CI `.github/workflows/ci.yml` (ubuntu-latest + windows-latest, actions épinglées par SHA). Il tournera sur GitHub dès que la branche y sera poussée.
+  - **Accommodée** : `GESTES_PROD` contient un test manuel Windows de 10 minutes.
+  - **Non accommodée** : exécution Windows depuis ce conteneur (impossible ici). Dit au rapport.
+
+### O-011 · pré-mortem, hors top 10 · ExactIn seul, matrice MCP/CLI incomplète · accommodée
+- **Réponse** :
+  - Jupiter Swap V2 n'accepte que `ExactIn` (`swap.yaml:198-204`). Un achat se donne en quantité de quote (`quote_quantity=True`), une vente en quantité de base. Toute autre forme est refusée par `BroStrategy`, en papier comme en live, pour que les deux modes ne divergent pas. Test dans IT-08.
+  - La matrice CA-11 cite le CLI officiel `jup` (pré-v1) et le MCP officiel de la doc Jupiter (lecture de doc seulement). Ajouté à IT-17.
+
+### H-007bis · Un `/execute` ambigu se résout sans nouvel ordre · vérifiée par raisonnement sur Solana, à prouver par test
+- Remplace H-007 (dont la seule source F-004 vient de la doc Ultra).
+- **Énoncé** : resoumettre les mêmes octets signés ne peut pas exécuter deux fois : la signature identifie la transaction, et Solana rejette un doublon tant que le blockhash est valide. Un nouvel `/order` créerait une nouvelle transaction : il est interdit tant que le statut est inconnu.
+- **Test** : `test_jupiter_swap.py::test_ambiguous_execute_never_reorders` (IT-08) ; sonde humaine.
+
+### H-008 · invalidée (2026-12-02T22:31Z)
+- `openapi-spec/prediction/prediction.yaml:685-699` : la vente partielle existe (`contractsMicro`). Voir O-007.
+
+### R-006 · ouvert · priorité M
+- **Énoncé** : parce que la fermeture brutale de la console Windows ne laisse pas le temps d'annuler, des ordres limites Polymarket ou Kalshi peuvent rester au repos, ce qui exposerait l'humain à un fill non suivi (CA-4, CA-5, CA-10).
+- **Réponse** : réduire et accepter le reste. `on_stop` annule ; Ctrl+C documenté ; réconciliation au démarrage suivant ; ordres de taille bornée par le RiskGuard.
+- **Détection** : `doctor` (lecture des ordres ouverts par plateforme, si clés).
