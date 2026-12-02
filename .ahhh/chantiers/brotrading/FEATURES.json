@@ -191,10 +191,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it03_modes.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify.py --item IT-03 → VERT : test_it03_modes.py 11 passés, 0 échec (log .ahhh/run/verify/20261202T231310Z-item-IT-03.log). Rouge au P5 : erreur de collecte. Verrou msvcrt : prouvé par la CI Windows (geste humain, D-006).",
+      "maj": "2026-12-02T23:13Z"
     },
     {
       "id": "IT-04",
