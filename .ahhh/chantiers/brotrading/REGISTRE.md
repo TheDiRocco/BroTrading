@@ -57,6 +57,8 @@
 | O-024 à O-034 | O | Relecture indépendante du lot 0 : 1 bloquant, 3 majeurs, 7 mineurs | triées | 2026-12-02 |
 | D-020 | D | Renfort des oracles du lot 1 et de IT-18 (nouveau fichier `test_d020_renfort_lot1.py`) | acceptée par délégation | 2026-12-02 |
 | O-035 à O-049 | O | Relecture indépendante du lot 1 : 0 bloquant, 5 majeurs, 10 mineurs | triées | 2026-12-02 |
+| D-021 | D | Lot 3 : point d'injection `brotrading.net.TRANSPORT`, schéma `venues.jupiter`, papier sans clé, live avec le wallet seul | acceptée par délégation | 2026-12-02 |
+| O-050 à O-060 | O | Pré-mortem du lot 3 (Jupiter Swap) : 11 causes d'échec, toutes outillées sauf O-058 | accommodées (O-058 en part) | 2026-12-02 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -623,3 +625,30 @@ Le nœud enregistre la clé brute et sa forme `str(Keypair)` dans le filtre du j
 ### O-049 · m · coffre mémoire et `api_key_env` · accommodée
 - Le coffre mémoire est indexé par le chemin résolu.
 - `*_env` est permis comme nom de clé : c'est le nom d'une variable, pas un secret (D-010).
+
+## Lot 3 : décision de cadrage et pré-mortem (2026-12-02T23:56Z)
+
+### D-021 · Point d'injection HTTP et schéma de config Jupiter · acceptée par délégation · 2026-12-02T23:56Z
+- **Décision** :
+  - Tous les clients HTTP de BroTrading passent par `brotrading.net` ; `brotrading.net.TRANSPORT` (défaut `None` = réseau réel) permet aux oracles de brancher une doublure `httpx.MockTransport`, en processus ou dans le script d'un sous-processus. Rien d'autre n'est propre aux tests dans le code livré.
+  - Schéma `venues.jupiter` : `pairs` (`BASE/QUOTE`), `tokens` (`SYMBOLE: {mint, decimals}`, en plus de SOL, USDC et USDT intégrés), `poll_secs`, `max_requests_per_sec` (défaut 0,5 sans clé, F-005), `rpc_url` (RPC Solana public en lecture), `probe_amount` (montant de cotation, en monnaie de cotation).
+  - Papier : données publiques sans clé (PLANNING §8). Live : seule la clé Solana du wallet est exigée ; sans clé API Jupiter, un WARN annonce le débit limité.
+  - Les fixtures sont une seule doublure gelée, `tests/fixtures/jupiter/jupiter_double.py` (formes de la spec, transaction à 2 signataires construite à l'exécution, aucune clé réelle). Elle est gelée comme les oracles (sha256 dans `FEATURES.json`).
+- **Retour arrière** : faible (un module, des clés de config additives).
+
+### Pré-mortem du lot 3
+Question : « dans 3 mois, le swap Jupiter a perdu de l'argent ou n'a jamais marché : pourquoi ? ». Chaque cause a sa réponse, outillée par un oracle gelé avant le code (`test_it07_jupiter_data.py`, `test_it08_jupiter_exec.py`, 21 tests, rouges à 23:55Z).
+
+| # | Cause | Réponse | Oracle |
+|---|---|---|---|
+| O-050 | `/execute` ambigu suivi d'un nouvel `/order` : double achat | Exécution en série par plateforme ; ambigu = une resoumission des mêmes octets, puis statut inconnu, kill switch, CRITICAL, arrêt interne des nouveaux ordres sans attendre la lecture du fichier KILL | IT-08 (timeout ×2 ; 500 puis succès) |
+| O-051 | Unités fausses : Nautilus donne 8 décimales à SOL et à USDC, la chaîne 9 et 6 | Montants convertis depuis les décimales déclarées, en `Decimal`, jamais depuis la précision Nautilus ; `size_precision` = décimales | IT-07 (précisions), IT-08 (vente de 13 293 334 lamports exacts) |
+| O-052 | Signature à la mauvaise place, ou signature d'une transaction piégée | Signature partielle à l'index du wallet ; refus si le wallet n'est pas signataire, si `inAmount` ≠ montant demandé, ou si le message n'est pas v0 | IT-08 (2 signataires, `foreign`, `wrong_amount`) |
+| O-053 | Fill aux montants cotés au lieu des montants réels | Fill tiré de `totalInputAmount` / `totalOutputAmount` | IT-08 (0.013293334, pas 0.013333333) |
+| O-054 | 429 et rafales : clé bannie, données gelées | Limiteur partagé, `Retry-After` respecté pour tous les appelants, recul exponentiel borné, essais bornés ; `/execute` a son propre limiteur | IT-07 (3 tests de débit) |
+| O-055 | Fuite de `x-api-key` ou de la clé privée | Clé dans l'en-tête seulement, enregistrée au masque des journaux ; le journal `httpx` n'est pas branché | IT-08 (journal, sorties, fichier de log) |
+| O-056 | Glissement non borné | `slippageBps` = `risk.max_slippage_bps` sur chaque `/order` signé | IT-08 (`slippageBps=75`) |
+| O-057 | Transaction non constructible (fonds, ATA manquant côté JupiterZ) traitée comme un succès ou une panne | Rejet avec la raison de Jupiter relayée | IT-08 (`unbuildable`) |
+| O-058 | Doublures fidèles à la spec mais pas à l'API réelle (R-001 à R-003) | Formes tirées de la spec ; preuve réelle par `doctor --deep` (signature à blanc) puis un petit swap, gestes de l'humain. **Non accommodée localement** : le proxy refuse `api.jup.ag` | — (GESTES_PROD) |
+| O-059 | RPC de soldes en panne au démarrage : ordres sur un compte inconnu | Sans état de compte, aucun ordre (refus net) ; nouvel essai périodique, ERROR lisible | test unitaire du lot |
+| O-060 | Papier sur données Jupiter avec un solde en USD au lieu d'USDC : ordres refusés | Sandbox JUPITER crédité dans la monnaie de cotation des paires | IT-07 (achat puis vente en papier) |

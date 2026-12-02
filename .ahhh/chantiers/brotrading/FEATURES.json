@@ -63,12 +63,20 @@
     {
       "item": "IT-07",
       "chemin": "tests/acceptance/test_it07_jupiter_data.py",
-      "sha256": null
+      "sha256": "edaa30a6488e7ee0a9d2b0824343c8e73204d46f825ed064cc669c23eb4becd9",
+      "gele": "2026-12-02 (lot 3, avant le code)"
     },
     {
       "item": "IT-08",
       "chemin": "tests/acceptance/test_it08_jupiter_exec.py",
-      "sha256": null
+      "sha256": "1d6644348f4d362a6d9feefd163f0b335b8695784813d8f4c8b3f0869298331e",
+      "gele": "2026-12-02 (lot 3, avant le code)"
+    },
+    {
+      "item": "IT-07, IT-08",
+      "chemin": "tests/fixtures/jupiter/jupiter_double.py",
+      "sha256": "32f30b05e19ee9bd185d49cb987ef0f9943ac38d11d9f925d5646d4b6543d6b2",
+      "gele": "2026-12-02 (lot 3, avant le code)"
     },
     {
       "item": "IT-09",
