@@ -25,6 +25,10 @@
 | H-007 | H | Une soumission Jupiter échouée de façon ambiguë se relit par signature, sans resoumission | non vérifiée | 2026-12-02 |
 | R-005 | R | API Python de Nautilus v2 mouvante (release candidate) | ouvert | 2026-12-02 |
 | D-006 | D | Accès GitHub en écriture pour pousser la branche | en attente humain | 2026-12-02 |
+| D-007 | D | Wallet Phantom : clé exportée d'un compte dédié ; mode approbation remis à plus tard | acceptée par délégation | 2026-12-02 |
+| D-008 | D | Mode papier = SandboxExecutionClient de Nautilus pour toutes les plateformes | acceptée par délégation | 2026-12-02 |
+| D-009 | D | Jupiter : Swap V2 (/swap/v2/order + /execute) en httpx + solders, sans jup-python-sdk | acceptée par délégation | 2026-12-02 |
+| H-008 | H | Une vente Jupiter Prediction ferme la position entière | non vérifiée | 2026-12-02 |
 
 ---
 
@@ -82,6 +86,25 @@
 - **Bloqué** : seulement la livraison par push (G7). Tout le reste avance.
 - **Ping** : message groupé + notification du 2026-12-02T22:30Z.
 
+### D-007 · Wallet Phantom par clé exportée · acceptée par délégation · 2026-12-02T22:50Z
+- **Classe** : T1 interne → contrat à relire (format de stockage des clés).
+- **Options** : (1) clé exportée d'un compte Phantom dédié, signée localement ; (2) signature dans l'extension par une page locale (approbation humaine par trade) ; (3) Server SDK de Phantom.
+- **Décision** : (1). La clé Solana (base58) et la clé EVM (hex) sont lues depuis le coffre de Windows (`keyring`, service `brotrading`) ou depuis l'environnement, jamais depuis un fichier suivi. (2) est remis à plus tard (déclencheur : l'humain veut valider chaque trade). (3) est écarté (F-052).
+- **Pourquoi** : un bot sans surveillance doit signer seul ; c'est la méthode de la doc Jupiter (`BS58_PRIVATE_KEY`, F-051) ; (2) est intestable ici ; (3) ne pilote pas un wallet d'extension existant.
+- **Coût de retour** : faible (module `wallet` isolé).
+
+### D-008 · Mode papier par le SandboxExecutionClient · acceptée par délégation · 2026-12-02T22:51Z
+- **Classe** : T2.
+- **Décision** : en mode papier, chaque plateforme garde son client de données réel et reçoit un `SandboxExecutionClient` (frais explicites) au lieu du client d'exécution réel.
+- **Pourquoi** : spike `.ahhh/run/tmp/rc10/spike_sandbox.py` → `('submitted',), ('filled', '1.12349', '1.12 USD')` avec un client de données Python maison.
+- **Coût de retour** : faible.
+
+### D-009 · Jupiter Swap V2 en httpx + solders · acceptée par délégation · 2026-12-02T22:52Z
+- **Classe** : T2.
+- **Décision** : `GET /swap/v2/order` + signature locale + `POST /swap/v2/execute` ; statut relu par resoumission du même couple dans les 2 minutes (F-004) ; jamais de nouvel `/order` après un `/execute` ambigu sans relecture.
+- **Pourquoi** : F-001 à F-006 ; le SDK officiel vise l'API Ultra, remplacée.
+- **Coût de retour** : faible.
+
 ## H — Hypothèses
 
 ### H-001 · Fuseau Europe/Zurich · non vérifiée
@@ -104,6 +127,9 @@
 
 ### H-007 · Pas de resoumission après un échec ambigu · non vérifiée
 - **Pourquoi** : une transaction Solana porte un blockhash récent ; la relire par signature dit si elle a abouti. **Si fausse** : double exécution. **Test** : test de l'adaptateur Jupiter (lot Jupiter).
+
+### H-008 · Vente = fermeture de la position entière · non vérifiée
+- **Pourquoi** : `DELETE /positions/{positionPubkey}` ne prend que `ownerPubkey` (F-013). **Si fausse** : ventes partielles possibles, à exposer plus tard. **Test** : sonde humaine.
 
 ## R — Risques
 
