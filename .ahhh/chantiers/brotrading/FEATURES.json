@@ -124,6 +124,12 @@
       "item": "IT-17",
       "chemin": "tests/acceptance/test_it17_docs.py",
       "sha256": null
+    },
+    {
+      "item": "IT-01, IT-02, IT-03, IT-18",
+      "chemin": "tests/acceptance/test_d020_renfort_lot1.py",
+      "sha256": "d33fbfa1ee686963b6c1279c202cf1942a8b852f0645656aaa821c3687f27f57",
+      "gele": "2026-12-02 (lot 2, ajouté par D-020)"
     }
   ],
   "items": [
@@ -150,7 +156,8 @@
       "verification": [
         "uv export --frozen --no-dev --no-hashes --no-emit-project -o .ahhh/run/tmp/req-lock.txt",
         "uv pip compile .ahhh/run/tmp/req-lock.txt --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: -q -o .ahhh/run/tmp/win-requirements.txt",
-        "uv run pytest tests/acceptance/test_it18_windows.py -q"
+        "uv run pytest tests/acceptance/test_it18_windows.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -163,7 +170,8 @@
       "critere": "CA-1, CA-2",
       "description": "`brotrading init` écrit une config d'exemple en `mode: paper` ; `brotrading config check` valide `brotrading.yaml` (pydantic, extra=forbid y compris les Params de stratégie, aucun secret accepté, erreurs lisibles en français) ; `run` sans config propose `init`.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it01_config.py -q"
+        "uv run pytest tests/acceptance/test_it01_config.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -176,7 +184,8 @@
       "critere": "CA-8",
       "description": "`brotrading wallet import` range une clé Phantom (Solana base58 ou tableau JSON, EVM hex) dans le coffre ou la lit depuis l'environnement ; `wallet show` n'affiche que les adresses ; aucun secret dans un repr, un journal ou une exception ; un secret trop long pour le coffre Windows (PEM) est refusé avec un message qui indique le fichier PEM.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it02_wallet.py -q"
+        "uv run pytest tests/acceptance/test_it02_wallet.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -189,7 +198,8 @@
       "critere": "CA-10",
       "description": "Le live n'est retenu qu'avec `mode: live` + `--live` + confirmation (saisie, ou `BROTRADING_I_UNDERSTAND_LIVE=yes`), après une bannière ; sinon papier + WARN ; `kill` / `unkill` posent et retirent le kill switch ; un second `run` est refusé par le verrou d'instance.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it03_modes.py -q"
+        "uv run pytest tests/acceptance/test_it03_modes.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,

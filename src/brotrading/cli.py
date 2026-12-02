@@ -6,6 +6,7 @@ import argparse
 import getpass
 import os
 import sys
+from typing import NoReturn
 
 from brotrading import __version__
 from brotrading.config import ConfigError, load_config, strategies_dir, write_example
@@ -31,6 +32,32 @@ def _utf8_console() -> None:
                 stream.reconfigure(encoding="utf-8", errors="replace")
             except (OSError, ValueError):
                 pass
+
+
+_ARGPARSE_FR = {
+    "unrecognized arguments": "arguments inconnus",
+    "the following arguments are required": "arguments obligatoires manquants",
+    "invalid choice": "choix invalide",
+    "choose from": "choix possibles :",
+    "expected one argument": "une valeur attendue",
+    "not allowed with argument": "incompatible avec",
+    "invalid float value": "nombre invalide",
+    "invalid int value": "nombre entier invalide",
+    "one of the arguments": "un des arguments",
+    "is required": "est obligatoire",
+}
+
+
+class BroArgumentParser(argparse.ArgumentParser):
+    """Erreurs d'usage en français, et jamais une valeur qui ressemble à un secret (O-036)."""
+
+    def error(self, message: str) -> NoReturn:
+        from brotrading.redact import mask_secrets
+
+        for english, french in _ARGPARSE_FR.items():
+            message = message.replace(english, french)
+        self.print_usage(sys.stderr)
+        self.exit(EXIT_USAGE, f"{self.prog} : erreur : {mask_secrets(message)}\n")
 
 
 # --- Commandes -------------------------------------------------------------------------------------
@@ -91,6 +118,14 @@ def _read_key(prompt: str) -> str:
     return sys.stdin.readline() if sys.stdin is not None else ""
 
 
+def _env_override_note(name: str, label: str) -> None:
+    from brotrading.secrets import env_name
+
+    if os.environ.get(env_name(name)):
+        _out(f"attention : la variable {env_name(name)} est définie ; elle l'emporte sur le coffre "
+             f"pour la clé {label} tant qu'elle existe")
+
+
 def cmd_wallet_import(args: argparse.Namespace) -> int:
     from brotrading.secrets import EVM_KEY, SOLANA_KEY, SecretStore, SecretStoreError
     from brotrading.wallet import WalletError, evm_address_from_key, normalize_evm_key, parse_solana_secret
@@ -102,11 +137,13 @@ def cmd_wallet_import(args: argparse.Namespace) -> int:
             keypair = parse_solana_secret(_read_key(prompt))
             store.set(SOLANA_KEY, str(keypair))
             _out(f"clé Solana rangée dans le coffre. Adresse : {keypair.pubkey()}")
+            _env_override_note(SOLANA_KEY, "Solana")
         else:
             raw = _read_key("Clé privée EVM exportée de Phantom (rien ne s'affiche) : ")
             address = evm_address_from_key(raw)
             store.set(EVM_KEY, normalize_evm_key(raw))
             _out(f"clé EVM rangée dans le coffre. Adresse : {address}")
+            _env_override_note(EVM_KEY, "EVM")
     except (WalletError, SecretStoreError) as exc:
         _err(f"erreur : {exc}")
         return EXIT_USAGE
@@ -114,42 +151,53 @@ def cmd_wallet_import(args: argparse.Namespace) -> int:
 
 
 def cmd_wallet_show(args: argparse.Namespace) -> int:
-    from brotrading.secrets import EVM_KEY, SOLANA_KEY, SecretStore, SecretStoreError
+    from brotrading.secrets import EVM_KEY, SOLANA_KEY, SecretStore, SecretStoreError, env_name
     from brotrading.wallet import WalletError, evm_address_from_key, parse_solana_secret
 
+    rows = [
+        ("Solana", SOLANA_KEY, lambda v: str(parse_solana_secret(v).pubkey())),
+        ("EVM", EVM_KEY, evm_address_from_key),
+    ]
+    failures = 0
     try:
         store = SecretStore()
-        rows = [
-            ("Solana", SOLANA_KEY, lambda v: str(parse_solana_secret(v).pubkey())),
-            ("EVM", EVM_KEY, evm_address_from_key),
-        ]
-        for label, name, address_of in rows:
-            secret = store.get(name)
-            if secret is None:
-                _out(f"{label} : non configuré (brotrading wallet import --{label.lower()})")
-                continue
-            try:
-                _out(f"{label} : {address_of(secret.get_secret_value())} ({store.source(name)})")
-            except WalletError:
-                _out(f"{label} : clé illisible, réimportez-la (brotrading wallet import --{label.lower()})")
     except SecretStoreError as exc:
         _err(f"erreur : {exc}")
         return EXIT_ERROR
-    return EXIT_OK
+    for label, name, address_of in rows:
+        flag = f"--{label.lower()}"
+        try:
+            secret = store.get(name)
+            source = store.source(name) if secret is not None else None
+        except SecretStoreError as exc:
+            _out(f"{label} : coffre illisible ({exc})")
+            failures += 1
+            continue
+        if secret is None:
+            _out(f"{label} : non configuré (brotrading wallet import {flag})")
+            continue
+        try:
+            _out(f"{label} : {address_of(secret.get_secret_value())} ({source})")
+        except WalletError:
+            if source == "environnement":
+                _out(f"{label} : clé illisible dans la variable {env_name(name)} : corrigez-la ou retirez-la")
+            else:
+                _out(f"{label} : clé illisible, réimportez-la (brotrading wallet import {flag})")
+    return EXIT_ERROR if failures == len(rows) else EXIT_OK
 
 
 def cmd_wallet_forget(args: argparse.Namespace) -> int:
-    from brotrading.secrets import EVM_KEY, SOLANA_KEY, SecretStore, SecretStoreError
+    from brotrading.secrets import EVM_KEY, SOLANA_KEY, SecretStore, SecretStoreError, env_name
 
     both = not args.solana and not args.evm
     try:
         store = SecretStore()
-        if args.solana or both:
-            store.delete(SOLANA_KEY)
-            _out("clé Solana retirée du coffre")
-        if args.evm or both:
-            store.delete(EVM_KEY)
-            _out("clé EVM retirée du coffre")
+        for wanted, name, label in ((args.solana, SOLANA_KEY, "Solana"), (args.evm, EVM_KEY, "EVM")):
+            if wanted or both:
+                store.delete(name)
+                _out(f"clé {label} retirée du coffre")
+                if os.environ.get(env_name(name)):
+                    _out(f"attention : la variable {env_name(name)} reste définie et fournit encore la clé")
     except SecretStoreError as exc:
         _err(f"erreur : {exc}")
         return EXIT_ERROR
@@ -190,7 +238,7 @@ def _confirm_live(banner: str) -> bool:
 
 def cmd_run(args: argparse.Namespace) -> int:
     from brotrading.app import prepare
-    from brotrading.lock import AlreadyRunning, InstanceLock
+    from brotrading.lock import InstanceLock, LockError
     from brotrading.modes import resolve_mode
 
     try:
@@ -206,7 +254,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     base = data_dir()
     try:
         lock = InstanceLock(lock_path(base)).acquire()
-    except AlreadyRunning as exc:
+    except LockError as exc:
         _err(f"erreur : {exc}")
         return EXIT_USAGE
     try:
@@ -227,7 +275,7 @@ def _add_config(parser: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = BroArgumentParser(
         prog="brotrading",
         description="Bot de trading multi-plateformes (Jupiter, Jupiter Prediction, Polymarket, Kalshi).",
     )

@@ -9,7 +9,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from brotrading.redact import is_secret_key_name, looks_like_secret
+from brotrading.redact import MASKED, is_secret_key_name, looks_like_secret, mask_secrets
 
 
 class ConfigError(ValueError):
@@ -17,7 +17,7 @@ class ConfigError(ValueError):
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class RiskConfig(_Strict):
@@ -118,6 +118,9 @@ _MESSAGES = {
     "less_than": "doit être strictement inférieur à {lt}",
     "less_than_equal": "doit être inférieur ou égal à {le}",
     "int_parsing": "nombre entier attendu",
+    "int_from_float": "nombre entier attendu (sans décimales)",
+    "finite_number": "nombre fini attendu",
+    "dict_keys": "clé de section invalide",
     "int_type": "nombre entier attendu",
     "float_parsing": "nombre attendu",
     "float_type": "nombre attendu",
@@ -130,13 +133,23 @@ _MESSAGES = {
 }
 
 
+_ENGLISH = {
+    "Keys should be strings": "les clés doivent être du texte",
+    "Input should be a valid": "valeur invalide, attendu :",
+    "Field required": "champ obligatoire manquant",
+}
+
+
 def format_validation_error(exc: ValidationError, prefix: str = "") -> str:
     lines = []
     for err in exc.errors():
-        loc = ".".join(str(part) for part in (prefix, *err["loc"]) if part != "")
+        parts = (prefix, *err["loc"])
+        loc = ".".join(
+            MASKED if looks_like_secret(part) else mask_secrets(str(part)) for part in parts if part != ""
+        )
         template = _MESSAGES.get(err["type"])
         if template is None:
-            message = err["msg"].removeprefix("Value error, ")
+            message = mask_secrets(_translate(err["msg"].removeprefix("Value error, ")))
         else:
             message = template.format(**(err.get("ctx") or {}))
             if err["type"] == "literal_error" and err.get("ctx", {}).get("expected"):
@@ -146,10 +159,20 @@ def format_validation_error(exc: ValidationError, prefix: str = "") -> str:
     return "\n".join(lines)
 
 
+def _translate(message: str) -> str:
+    for english, french in _ENGLISH.items():
+        message = message.replace(english, french)
+    return message
+
+
 def _find_secrets(node: Any, path: str = "") -> list[str]:
     found: list[str] = []
     if isinstance(node, dict):
         for key, value in node.items():
+            if looks_like_secret(key):
+                where = path or "(racine)"
+                found.append(f"{where} ({MASKED} utilisée comme nom de clé)")
+                continue
             child = f"{path}.{key}" if path else str(key)
             if is_secret_key_name(str(key)):
                 found.append(f"{child} (nom de clé réservé aux secrets)")
@@ -166,7 +189,16 @@ def read_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise ConfigError(f"configuration introuvable : {path}\nCréez-en une avec : brotrading init")
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise ConfigError(
+            f"configuration illisible : {path} n'est pas en UTF-8 (réenregistrez-le en UTF-8)"
+        ) from None
+    except OSError as exc:
+        why = "c'est un dossier, pas un fichier" if path.is_dir() else (exc.strerror or str(exc))
+        raise ConfigError(f"configuration illisible : {path} ({why})") from None
+    try:
+        data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f" (ligne {mark.line + 1}, colonne {mark.column + 1})" if mark else ""

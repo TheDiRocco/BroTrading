@@ -10,9 +10,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from brotrading.lock import InstanceLock, LockError
 from brotrading.logs import register_secret, setup_logging
 from brotrading.risk import DailyPnl, KillSwitch
 from brotrading.secrets import KNOWN_SECRETS, SOLANA_KEY, SecretStore, SecretStoreError
@@ -136,6 +138,32 @@ def run_node(prepared: Prepared, decision: ModeDecision, base: Path, duration: f
     for chain, address in addresses.items():
         log.info("wallet %s : %s", chain, address)
 
+    wallet_lock = None
+    if decision.mode == "live" and addresses:
+        # Le coffre est commun à tous les dossiers de données : un seul bot live par wallet (O-041).
+        address = addresses.get("solana") or addresses["evm"]
+        path = Path(tempfile.gettempdir()) / f"brotrading-wallet-{address}.lock"
+        try:
+            wallet_lock = InstanceLock(path, what=f"ce wallet ({address})").acquire()
+        except LockError as exc:
+            log.error("%s", exc)
+            return EXIT_USAGE
+    try:
+        return _run_ready(prepared, decision, base, duration, store, addresses)
+    finally:
+        if wallet_lock is not None:
+            wallet_lock.release()
+
+
+def _run_ready(
+    prepared: Prepared,
+    decision: ModeDecision,
+    base: Path,
+    duration: float | None,
+    store: SecretStore | None,
+    addresses: dict[str, str],
+) -> int:
+    config = prepared.config
     ctx = VenueContext(config=config, mode=decision.mode, base=base, store=store)
     ready, excluded = preflight(ctx)
     for name, reason in excluded:

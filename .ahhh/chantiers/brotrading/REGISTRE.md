@@ -55,6 +55,8 @@
 | D-018 | D | Correction de l'oracle IT-00 avant son premier commit (en-tête PEM littéral) | acceptée par délégation | 2026-12-02 |
 | D-019 | D | Renforcement de l'oracle IT-18 (constat M2 du relecteur du lot 0) | acceptée par délégation | 2026-12-02 |
 | O-024 à O-034 | O | Relecture indépendante du lot 0 : 1 bloquant, 3 majeurs, 7 mineurs | triées | 2026-12-02 |
+| D-020 | D | Renfort des oracles du lot 1 et de IT-18 (nouveau fichier `test_d020_renfort_lot1.py`) | acceptée par délégation | 2026-12-02 |
+| O-035 à O-049 | O | Relecture indépendante du lot 1 : 0 bloquant, 5 majeurs, 10 mineurs | triées | 2026-12-02 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -541,3 +543,83 @@ Ajouté au `.gitignore` racine.
 - `!.env.example` ajouté.
 - Les motifs .NET, venus du dépôt de l'humain, sont gardés. Aucun dossier `log/` ni `bin/` n'est prévu : le journal est écrit hors du dépôt, dans le dossier de données.
 
+
+## Relecture indépendante du lot 1 (rapport reçu à 2026-12-02T23:34Z)
+
+Verdict du relecteur : « conforme avec réserves », aucun bloquant. Ses essais ont été rejoués sur un export de `1308b5f`. Ses scripts sont dans le scratchpad de la session, `review-lot1/`.
+
+### D-020 · Renfort des oracles du lot 1 et de IT-18 · acceptée par délégation · 2026-12-02T23:40Z
+- **Constat** (M4) : 10 des 12 versions fausses du relecteur passaient les oracles d'IT-01 à IT-03.
+- **Décision** : un nouveau fichier d'oracles, `tests/acceptance/test_d020_renfort_lot1.py` (22 tests), gelé dès son ajout et lancé par la vérification d'IT-01, IT-02, IT-03 et IT-18. Aucun test existant n'est modifié ni retiré. Il exige :
+  - le live par la ligne de commande seulement avec les trois consentements, et « LIVE » sur une entrée qui n'est pas un terminal ne vaut pas confirmation ;
+  - `kill --flatten` écrit `flatten` ;
+  - la variable d'environnement l'emporte sur le coffre ;
+  - la limite de 1 200 caractères, exacte ;
+  - `wallet show` et les erreurs d'arguments ne réaffichent jamais une clé ;
+  - la config refuse 10 formes de secret sans les réafficher : hex `0x`, `0X`, 128 caractères, entier YAML, tableau de 64 octets (liste ou texte), phrase BIP39, URL avec identifiants, clé en nom de clé ;
+  - le contrôle des noms de clés, même dans `strategies:` ;
+  - un `condition_id` Polymarket accepté dans un identifiant d'instrument ;
+  - les erreurs en français, y compris entier, fini et clé inconnue ;
+  - une config illisible (dossier, cp1252) sans trace Python ;
+  - les noms de stratégie maison en double refusés ;
+  - la CI déclenchée par `push` et `pull_request`, sans `exclude` ni `include` dans la matrice.
+- **Preuves** :
+  - Sur le code d'avant les correctifs (`HEAD` = `25020ad`, copie `.ahhh/run/tmp/d020/`) : 14 échecs, 8 passés.
+  - Sur le code corrigé : 22 passés.
+  - 11 mutants du code corrigé, tous tués, dont les 8 tests déjà verts avant (copie `.ahhh/run/tmp/d020m/`) : coffre avant l'environnement, live forcé, confirmation lue hors terminal, limite à 1 999, `flatten` jamais écrit, noms de clés non contrôlés, tableau JSON, hex `0x`, `wallet show` qui affiche la clé, argparse sans masque, doublons silencieux.
+- **Relecture isolée** : le fichier de test entier est remis au relecteur du lot 2.
+- **Coût de retour** : nul.
+
+### O-035 · M1 · la config accepte des secrets · accommodée
+`redact.py` reprend les motifs de `scripts/secret_scan.py` : PEM, hex 64 ou 128 avec ou sans `0x`/`0X`, base58, base64, tableau de 64 octets (aussi en texte), phrase BIP39, URL avec identifiants. S'y ajoutent les entiers de plus de 64 bits, venus d'un `0x…` sans guillemets. Les noms de clés sont contrôlés aussi.
+
+### O-036 · M2 · des messages d'erreur réaffichaient la clé · accommodée
+- `format_validation_error` masque tout fragment de chemin ou de message qui ressemble à un secret.
+- Un nom de clé secret est signalé sans être recopié.
+- `BroArgumentParser.error` traduit les erreurs d'argparse et masque les secrets.
+
+### O-037 · M3 · faux positif sur le `condition_id` Polymarket · accommodée
+Une valeur de la forme `0x<64 hex>…​.POLYMARKET` (motifs glob permis) est un identifiant d'instrument, pas un secret. Une clé `0x…` nue reste refusée.
+
+### O-038 · M4 · oracles trop lâches · accommodée par D-020
+
+### O-039 · M5 · nom de stratégie maison en double · accommodée
+Les deux entrées sont refusées : « nom en double dans a.py, b.py ».
+
+### O-040 · m · messages en anglais · accommodée en partie
+- Traduits : `int_from_float`, `finite_number`, `dict_keys`, « Keys should be strings », « Input should be a valid », « Field required », et les erreurs courantes d'argparse.
+- L'aide d'argparse (`usage:`, `-h`) reste en anglais : ce sont les libellés de la bibliothèque.
+
+### O-041 · m · verrou par dossier de données, coffre commun · accommodée
+En live, un second verrou est posé par wallet : `<temp>/brotrading-wallet-<adresse>.lock`. Deux dossiers de données ne peuvent donc pas lancer deux bots live sur le même wallet. En papier, rien ne change.
+
+### O-042 · m · toute `OSError` du verrou devenait « déjà » · accommodée
+- Seuls `EAGAIN`, `EWOULDBLOCK`, `EACCES` et `EDEADLK` signifient « déjà tenu ».
+- Les autres erreurs donnent `LockError` (« verrou impossible »), une erreur claire.
+
+### O-043 · m · config illisible (cp1252, dossier) : trace Python · accommodée
+Message en français : « n'est pas en UTF-8 », « c'est un dossier ».
+
+### O-044 · m · `.inf` accepté · accommodée
+`allow_inf_nan=False` sur la config et sur les `Params` des stratégies.
+
+### O-045 · m · registre : `sys.exit()`, `demo.py` maison cassé, import relatif · accommodée
+- `sys.exit()` à l'import devient l'erreur « le fichier appelle sys.exit() à l'import ».
+- L'erreur d'un fichier dont le nom est déjà pris reste listée, sous le nom du fichier.
+- Le paquet parent `brotrading_strategies_maison` existe, donc `from .outils import f` marche.
+- Un fichier qui commence par `_` sert d'outil commun et n'est pas une stratégie.
+
+### O-046 · m · variable d'environnement et `wallet` · accommodée
+- `wallet import` et `wallet forget` préviennent quand la variable l'emporte ou reste définie.
+- Une clé illisible venue de la variable conseille de corriger la variable.
+- Si keyring est indisponible, `wallet show` rend 0 dès qu'une ligne est lisible.
+
+### O-047 · m · `KILL` corrompu : `flatten` perdu · non accommodée
+Le kill reste posé, ce qui est le point de sûreté. Sans contenu lisible, ne pas liquider est le choix prudent : une liquidation est un geste fort, qui ne doit pas sortir d'un fichier abîmé.
+
+### O-048 · m · `str(Keypair)` rend la clé privée · accommodée par le journal
+Le nœud enregistre la clé brute et sa forme `str(Keypair)` dans le filtre du journal (`logs.register_secret`) : elles sont masquées partout. `Wallet.solana_keypair()` n'est appelé que par les adaptateurs (lot 3).
+
+### O-049 · m · coffre mémoire et `api_key_env` · accommodée
+- Le coffre mémoire est indexé par le chemin résolu.
+- `*_env` est permis comme nom de clé : c'est le nom d'une variable, pas un secret (D-010).

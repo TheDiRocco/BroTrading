@@ -1,23 +1,36 @@
-"""Verrou d'instance : un seul `brotrading run` à la fois par dossier de données."""
+"""Verrou d'instance : un seul `brotrading run` à la fois par dossier de données (et par wallet en live)."""
 
 from __future__ import annotations
 
+import errno
 import os
 from pathlib import Path
 
+# Codes d'erreur d'un verrou déjà tenu : flock (EAGAIN, EWOULDBLOCK), msvcrt.locking (EACCES, EDEADLK).
+_HELD = {errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, getattr(errno, "EDEADLK", -1),
+         getattr(errno, "EDEADLOCK", -1)}
 
-class AlreadyRunning(RuntimeError):
+
+class LockError(RuntimeError):
+    """Verrou impossible à poser (droits, disque…)."""
+
+
+class AlreadyRunning(LockError):
     """Une autre instance tient le verrou."""
 
 
 class InstanceLock:
-    def __init__(self, path: str | os.PathLike[str]) -> None:
+    def __init__(self, path: str | os.PathLike[str], what: str = "ce dossier de données") -> None:
         self.path = Path(path)
+        self.what = what
         self._fh = None
 
     def acquire(self) -> InstanceLock:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fh = open(self.path, "a+b")  # noqa: SIM115 - gardé ouvert tant que le verrou est tenu
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fh = open(self.path, "a+b")  # noqa: SIM115 - gardé ouvert tant que le verrou est tenu
+        except OSError as exc:
+            raise LockError(f"verrou impossible à créer ({self.path}) : {exc.strerror or exc}") from None
         try:
             fh.seek(0)
             if os.name == "nt":
@@ -28,10 +41,12 @@ class InstanceLock:
                 import fcntl
 
                 fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+        except OSError as exc:
             fh.close()
+            if exc.errno not in _HELD:
+                raise LockError(f"verrou impossible à poser ({self.path}) : {exc.strerror or exc}") from None
             raise AlreadyRunning(
-                f"BroTrading tourne déjà avec ce dossier de données (verrou {self.path}) : "
+                f"BroTrading tourne déjà avec {self.what} (verrou {self.path}) : "
                 "arrêtez l'autre instance d'abord"
             ) from None
         self._fh = fh

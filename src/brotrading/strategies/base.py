@@ -48,7 +48,7 @@ EPSILON = 1e-9
 class BroParams(BaseModel):
     """Paramètres d'une stratégie : validés strictement (un paramètre inconnu est refusé)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 @dataclass

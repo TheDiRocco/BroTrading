@@ -107,7 +107,7 @@ class SecretStore:
             if self._env.get(KEYRING_ENV, "").lower() == "memory":
                 from brotrading.paths import data_dir
 
-                backend = MemoryBackend(str(data_dir(self._env)))
+                backend = MemoryBackend(str(data_dir(self._env).resolve()))
             else:
                 backend = KeyringBackend()
         self._backend = backend
