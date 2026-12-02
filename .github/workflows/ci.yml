@@ -31,6 +31,8 @@ jobs:
           enable-cache: true
       - name: Installation verrouillée
         run: uv sync --locked
+      - name: Scan de secrets des fichiers suivis
+        run: uv run python scripts/secret_scan.py
       - name: Vérification rapide (oracles des items passing, tests unitaires)
         run: uv run python scripts/verify.py --fast
       - name: Parcours de bout en bout en papier

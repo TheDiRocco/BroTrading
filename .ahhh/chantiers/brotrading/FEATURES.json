@@ -21,8 +21,8 @@
     {
       "item": "IT-18",
       "chemin": "tests/acceptance/test_it18_windows.py",
-      "sha256": "74a28e3bbfd421b12f619c7c1cb9a25f1cadb32bbdc3f96579dc9f83a6fb042f",
-      "gele": "2026-12-02 (P5)"
+      "sha256": "178f2a4cfff61bfe89fc1dafbbc87a7871619b057067fcae6e18d3ca03175637",
+      "gele": "2026-12-02 (P5, renforcé par D-019)"
     },
     {
       "item": "IT-01",
@@ -464,5 +464,5 @@
     "CA-6": "premier achat de 5 USD",
     "CA-8": "wallet show = adresses Phantom attendues"
   },
-  "_gel_des_oracles": "D-016 : les oracles des lots 0 à 2 et tests/conftest.py sont gelés en P5. Ceux des lots 3 à 8 sont écrits, vérifiés rouges et gelés au début de leur lot, avant tout code du lot ; leur sha256 est alors renseigné ici. scripts/verify.py contrôle les empreintes à chaque niveau (étape « oracles gelés »)."
+  "_gel_des_oracles": "D-016 : les oracles des lots 0 à 2 et tests/conftest.py sont gelés en P5. Ceux des lots 3 à 8 sont écrits, vérifiés rouges et gelés au début de leur lot, avant tout code du lot ; leur sha256 est alors renseigné ici. scripts/verify.py contrôle les empreintes à chaque niveau (étape « oracles gelés »). Les empreintes sont calculées sur le fichier en fins de ligne LF (une extraction Windows en CRLF donne la même)."
 }

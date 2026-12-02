@@ -55,9 +55,12 @@ class Report:
         self.log_lines.append(output)
 
 
-def run(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 900) -> tuple[int, str]:
+def run_split(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 900) -> tuple[int, str, str]:
+    """Lance une commande ; rend (code, stdout, stderr). `UV_LOCKED=1` : uv ne réécrit jamais le lock."""
     full_env = dict(os.environ)
     full_env.setdefault("PYTHONUTF8", "1")
+    if "--frozen" not in cmd:  # `--frozen` lit déjà le lock tel quel ; uv refuse les deux ensemble
+        full_env["UV_LOCKED"] = "1"
     if env:
         full_env.update(env)
     try:
@@ -66,13 +69,19 @@ def run(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 900) -
             errors="replace",
         )
     except subprocess.TimeoutExpired as exc:
-        return 124, f"timeout après {timeout} s : {exc}"
+        return 124, "", f"timeout après {timeout} s : {exc}"
     except FileNotFoundError as exc:
-        return 127, f"commande introuvable : {exc}"
-    return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+        return 127, "", f"commande introuvable : {exc}"
+    return proc.returncode, proc.stdout or "", proc.stderr or ""
+
+
+def run(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 900) -> tuple[int, str]:
+    rc, out, err = run_split(cmd, env, timeout)
+    return rc, out + err
 
 
 def pytest_counts(output: str) -> dict[str, int]:
+    """Compteurs de la ligne de résumé de pytest (sur stdout seul : uv écrit sur stderr)."""
     counts: dict[str, int] = {}
     tail = "\n".join(output.strip().splitlines()[-5:])
     for number, kind in PYTEST_SUMMARY.findall(tail):
@@ -93,12 +102,12 @@ def judge_pytest(rc: int, output: str) -> tuple[bool, str]:
 
 def run_command(cmd: str) -> tuple[bool, str, str]:
     argv = shlex.split(cmd)
-    rc, output = run(argv)
+    rc, out, err = run_split(argv)
     if "pytest" in argv:
-        ok, detail = judge_pytest(rc, output)
+        ok, detail = judge_pytest(rc, out)
     else:
         ok, detail = rc == 0, f"rc={rc}"
-    return ok, detail, output
+    return ok, detail, out + err
 
 
 def load_features(path: Path) -> dict:
@@ -134,6 +143,11 @@ def verify_item(report: Report, item: dict, expect_red: bool = False) -> None:
     report.add(step, "\n".join(outputs))
 
 
+def oracle_digest(path: Path) -> str:
+    """sha256 du fichier en fins de ligne LF : une extraction Windows (CRLF) donne la même empreinte."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def frozen_oracles(report: Report, features: dict) -> None:
     """Un oracle gelé (sha256 renseigné dans FEATURES.json) ne change plus : sinon c'est un échec."""
     changed: list[str] = []
@@ -144,7 +158,7 @@ def frozen_oracles(report: Report, features: dict) -> None:
             continue
         frozen += 1
         path = ROOT / entry["chemin"]
-        actual = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "absent"
+        actual = oracle_digest(path) if path.is_file() else "absent"
         if actual != digest:
             changed.append(f"{entry['chemin']} ({entry['item']})")
     detail = f"{frozen} oracle(s) gelé(s), " + (f"modifiés : {', '.join(changed)}" if changed else "intacts")
@@ -156,9 +170,9 @@ def unit_tests(report: Report) -> None:
     if not any(unit_dir.glob("test_*.py")):
         report.add(Step("tests unitaires", True, "aucun test unitaire pour l'instant"), "")
         return
-    rc, output = run(["uv", "run", "pytest", "tests/unit", "-q"])
-    ok, detail = judge_pytest(rc, output)
-    report.add(Step("tests unitaires", ok, detail), output)
+    rc, out, err = run_split(["uv", "run", "pytest", "tests/unit", "-q"])
+    ok, detail = judge_pytest(rc, out)
+    report.add(Step("tests unitaires", ok, detail), out + err)
 
 
 def simple(report: Report, name: str, cmd: list[str]) -> None:
@@ -185,7 +199,12 @@ def level_full(report: Report, features: dict) -> None:
             verify_item(report, item, expect_red=True)
 
 
-def level_e2e(report: Report) -> None:
+def level_e2e(report: Report, features: dict) -> None:
+    """Parcours réel. Non applicable tant que l'item du parcours papier (IT-06) n'est pas `passing`."""
+    e2e_item = item_by_id(features, "IT-06")
+    if e2e_item["statut"] != "passing":
+        report.add(Step("e2e", True, f"non applicable : IT-06 est {e2e_item['statut']}"), "")
+        return
     with tempfile.TemporaryDirectory(prefix="brotrading-e2e-") as tmp:
         home = Path(tmp)
         env = {"BROTRADING_HOME": str(home), "BROTRADING_KEYRING": "memory"}
@@ -252,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
         level_full(report, features)
     else:
         report = Report(level="e2e")
-        level_e2e(report)
+        level_e2e(report, features)
     return summarize(report, write_log(report))
 
 

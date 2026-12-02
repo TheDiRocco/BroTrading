@@ -53,6 +53,8 @@
 | D-016 | D | Gel des oracles lot par lot (lots 0 à 2 en P5, lots 3 à 8 au début de leur lot) | acceptée par délégation | 2026-12-02 |
 | D-017 | D | Contrat visible des lots 1 et 2 fixé par les oracles (CLI, journal, BroStrategy, FAKE) | acceptée par délégation | 2026-12-02 |
 | D-018 | D | Correction de l'oracle IT-00 avant son premier commit (en-tête PEM littéral) | acceptée par délégation | 2026-12-02 |
+| D-019 | D | Renforcement de l'oracle IT-18 (constat M2 du relecteur du lot 0) | acceptée par délégation | 2026-12-02 |
+| O-024 à O-034 | O | Relecture indépendante du lot 0 : 1 bloquant, 3 majeurs, 7 mineurs | triées | 2026-12-02 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -478,4 +480,64 @@ Source : pré-mortem isolé (sous-agent neuf, lecture seule), rapport reçu à 2
 - **Relecture isolée** : le diff de ce seul test (une ligne) est remis au relecteur indépendant du lot 0. Copie d'avant : `.ahhh/run/tmp/test_it00_socle.avant.py`.
 - **Leçon** : scanner après `git add`, avant de geler un oracle.
 - **Coût de retour** : nul.
+
+## Relecture indépendante du lot 0 (rapport reçu à 2026-12-02T23:19Z)
+
+Verdict du relecteur : « non conforme » à `7483c7d`. Copies de travail du relecteur : scratchpad de la session, `review-lot0/`.
+
+### D-019 · Renforcement de l'oracle IT-18 · acceptée par délégation · 2026-12-02T23:19Z
+- **Constat** (M2) : l'oracle passait sur un workflow faux. Le mutant du relecteur avait `runs-on: ubuntu-latest` malgré la matrice, une étape `--fast` en `if: false`, et `echo "scripts/verify.py --e2e"`.
+- **Décision** : l'oracle exige désormais :
+  - `runs-on` littéral, ou `${{ matrix.os }}` avec une matrice qui contient les deux OS ;
+  - des `run:` exacts pour `uv sync --locked`, le scan de secrets, `verify.py --fast` et `--e2e` ;
+  - aucun `if` ni `continue-on-error`, ni sur le job ni sur ces étapes.
+  C'est un renforcement : aucune assertion retirée.
+- **Preuve** : le workflow réel donne 3 passés ; le mutant donne 2 échecs (`.ahhh/run/tmp/mut18/`). Copie d'avant : `.ahhh/run/tmp/test_it18_windows.avant.py`. Le diff isolé du test est remis au relecteur du lot 1.
+- **Coût de retour** : nul.
+
+### O-024 · B1 · empreintes des oracles fausses sous Windows (CRLF) · accommodée
+`.gitattributes` (`* text=auto eol=lf`), et `verify.py` hache le fichier en fins de ligne LF (`oracle_digest`).
+
+### O-025 · M1 · l'étape `--e2e` de la CI échoue tant qu'IT-06 n'est pas fait · accommodée
+`verify.py --e2e` rend « non applicable » tant qu'IT-06 n'est pas `passing`. Dès qu'IT-06 passe (lot 2), le parcours est exigé.
+
+### O-026 · M2 · oracle IT-18 trop faible · accommodée → D-019
+
+### O-027 · M3 · `secret_scan.py` laisse passer des secrets plausibles · accommodée en partie
+- **Accommodé** :
+  - lecture `errors="replace"` (un fichier non UTF-8 est scanné) ;
+  - `--staged` lit l'index (`git show :chemin`) ;
+  - tableau JSON de 64 octets sur plusieurs lignes ;
+  - 128 hex ; base64 de 64 octets ;
+  - PEM DSA et PGP ;
+  - phrase de 12 mots BIP39 ou plus ;
+  - mots-clés `pk`, `key`, `wallet`, `seed` ;
+  - scan de secrets ajouté à la CI.
+  Preuve : 12 échantillons détectés, 5 contre-exemples ignorés (empreinte, adresse publique, prose française et anglaise, SHA de commit).
+- **Non accommodé** : le hook `pre-commit` local. Le dépôt est committé d'ici, et le scan `--staged` y est lancé avant chaque commit sous `set -o pipefail` (ÉCART du commit `f9c6da7`). La CI scanne chaque push.
+
+### O-028 · m1 · `uv run` réécrit le lock en silence · accommodée
+`UV_LOCKED=1` dans toutes les commandes de `verify.py`.
+
+### O-029 · m2 · résumé pytest repoussé par la sortie d'uv · accommodée
+Compteurs lus sur stdout seul.
+
+### O-030 · m3 · faux positifs à venir (signatures Solana, `condition_id`, hash de transaction) · accommodée en partie
+`signature` et `condition_id` sont exclus de la règle hexadécimale. Les fixtures des lots 3 à 6 générées à l'exécution, ou marquées `secret-scan: allow`, sont tranchées au début de chaque lot.
+
+### O-031 · m4 · Python 3.15 sous Windows sans roues (ckzg, pyyaml) · accommodée
+`.python-version` = 3.13. `scripts/install.ps1` (lot 8) installera 3.13.
+
+### O-032 · m5 · `.ahhh/run/` non ignoré sur un clone neuf · accommodée
+Ajouté au `.gitignore` racine.
+
+### O-033 · m6 · critères 1 et 2 testés de façon lâche · non accommodée
+`__version__` n'est pas comparé à la version du pyproject, et `exclude-newer` n'est testé qu'en présence. Raisons :
+- le relecteur a vérifié la valeur (dates d'upload du lock) ;
+- une dérive de version est visible par `--version` ;
+- en faire une source unique (version dynamique) réécrirait le lock pour un gain faible.
+
+### O-034 · m7 · `.gitignore` hérité de .NET (`[Ll]og/`, `[Bb]in/`), `.env.*` · accommodée en partie
+- `!.env.example` ajouté.
+- Les motifs .NET, venus du dépôt de l'humain, sont gardés. Aucun dossier `log/` ni `bin/` n'est prévu : le journal est écrit hors du dépôt, dans le dossier de données.
 
