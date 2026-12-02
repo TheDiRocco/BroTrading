@@ -230,10 +230,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify --item IT-06 VERT (3 passed, .ahhh/run/verify/20261202T233406Z-item-IT-06.log) ; run depuis init sans clé : ordre simulé, rempli, arrêt propre, journal fichier sans secret",
+      "maj": "2026-12-02T23:35Z"
     },
     {
       "id": "IT-07",

@@ -19,3 +19,22 @@ class Demo(BroStrategy):
     name = "demo"
     description = "achète puis revend une petite somme à intervalle régulier (essai du mode papier)"
     Params = DemoParams
+
+    def on_start(self) -> None:
+        self._started = False
+        if self.watch(self.params.instrument):
+            self.every(self.params.interval_secs, "alterne")
+
+    def on_quote(self, quote) -> None:
+        if not self._started and str(quote.instrument_id) == self.params.instrument:
+            self._started = True
+            self.take_usd(self.params.instrument, self.params.amount_usd)
+
+    def on_timer(self, name: str) -> None:
+        if not self._started or self.cache.orders_open_count() > 0:
+            return
+        held = self.position(self.params.instrument)
+        if held > 0:
+            self.take(self.params.instrument, "SELL", held)
+        else:
+            self.take_usd(self.params.instrument, self.params.amount_usd)
