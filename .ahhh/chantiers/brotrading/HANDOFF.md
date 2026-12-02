@@ -1,20 +1,25 @@
-# HANDOFF — brotrading — 2026-12-02T22:52Z — phase P5, gate G4 passée
+# HANDOFF — brotrading — 2026-12-02T23:06Z — phase P6, gate G5 passée
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
 ## 0. Premières actions (≈ 10 min)
 1. Lis ce fichier en entier.
 2. Lis, dans l'ordre :
-   - `docs/PLANNING.md` v2 (§0, §5 invariants, §7 conception, §13 bis lots) ;
-   - `.ahhh/chantiers/brotrading/FEATURES.json` v2 (21 items, un oracle par item) ;
-   - `REGISTRE.md` : D-012 (Kalshi maison), D-013, D-015, O-013, O-014, O-020 ;
+   - le contrat du lot en cours, `lots/LOT-<n>.md` ;
+   - `REGISTRE.md` : D-016 (gel des oracles) et D-017 (contrat visible : variables, fichiers, BroStrategy, codes, marqueurs du journal, FAKE) ;
+   - les oracles gelés du lot (`tests/acceptance/test_itNN_*.py`) et `tests/conftest.py` : **ne jamais les modifier** sans décision D- et relecture isolée du diff ;
+   - `docs/PLANNING.md` v2 §5 à §7 ;
    - les 10 dernières lignes de `JOURNAL.md`.
-3. Vérifie : `git -C /home/user/BroTrading status --short` (propre attendu) ; branche `claude/loving-einstein-ag5cc1`.
-4. Prochaine action : P5, cadrage d'implémentation.
-   - Lot 0 : `pyproject.toml` (repars de `.ahhh/run/tmp/winres/pyproject.toml`), `uv lock`, `scripts/verify.py`, `scripts/secret_scan.py`, `.gitignore` Python.
-   - Puis T0 (green field : 0 test) avant tout code produit.
-   - Puis les oracles `tests/acceptance/test_itNN_<sujet>.py` : écris-les, vérifie qu'ils sont rouges, gèle-les (sha256 dans `FEATURES.json`).
-   - Enfin les contrats de lot (`lots/LOT-<n>.md`) et G5.
+3. Vérifie :
+   - `git -C /home/user/BroTrading status --short` : propre attendu ;
+   - branche `claude/loving-einstein-ag5cc1` ;
+   - `uv run python scripts/verify.py --full` → VERT attendu (0 échec, 0 suspect).
+4. Prochaine action : **P6, lot 0** (contrat `lots/LOT-0.md`).
+   1. `src/brotrading/cli.py` (argparse ; `main(argv) -> int` ; `--version` → `brotrading <__version__>`) et `src/brotrading/__main__.py`.
+   2. `.github/workflows/ci.yml` : ubuntu-latest et windows-latest ; `actions/checkout` et `astral-sh/setup-uv` épinglés par SHA de 40 caractères (lis les SHA par `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`) ; `uv sync --locked` ; `uv run python scripts/verify.py --fast` et `--e2e`.
+   3. `verify.py --item IT-00`, puis `--item IT-18`, puis `--full` ; IT-00 et IT-18 passent à `passing` (preuve) ; un commit par item.
+   4. Relecteur indépendant (sous-agent neuf : contrat du lot et `git diff`, jamais le journal) ; constats au registre.
+   5. Puis lot 1 (`lots/LOT-1.md`).
 
 ## 1. Mandat et règles (non négociables)
 - Brief verbatim : `JOURNAL.md` §Lancement. Skill `ahhh-autonomous-bro` : autonomie de P0 à P7, sans validation intermédiaire.
@@ -45,10 +50,12 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - **Invariants** I1 à I8 : `docs/PLANNING.md` §5.
 - **Arborescence** : `src/brotrading/{cli,config,secrets,wallet,modes,lock,risk,rules,node,doctor,probe}.py`, `strategies/`, `venues/{fake,jupiter,jupiter_predict,kalshi,polymarket}/`, `signals/`, `research/`.
 
-## 4. État au 2026-12-02T22:52Z (mesuré)
-- Dernier commit avant celui de G4 : `b45d07a`. Commit G4 à suivre.
-- Items : 21, tous `failing` ; aucun code.
+## 4. État au 2026-12-02T23:06Z (mesuré)
+- Dernier commit avant celui de G5 : `67de783` (G4). Le commit de G5 suit, avec le socle, les oracles et les contrats.
+- Items : 21, tous `failing`. Les oracles des lots 0 à 2 sont gelés et rouges ; ceux des lots 3 à 8 ne sont pas encore écrits (D-016).
+- `verify.py --full` : VERT (6 verts, 21 rouges attendus, 0 suspect).
 - Push : bloqué (D-006, 403). Bundle de secours envoyé à 22:30Z (jusqu'à `cfe211e`) : à régénérer et renvoyer.
+- Pointeur : `autonomie: attente-humain` (D-006 seulement, aucun lot n'en dépend).
 
 ## 5. Ce qui est livré
 - Dossier `.ahhh/chantiers/brotrading/` :
@@ -59,6 +66,14 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
   - FEATURES.json v2 ;
   - `spikes/`.
 - `docs/PLANNING.md` v2, gelé.
+- Socle :
+  - `pyproject.toml` et `uv.lock` (61 paquets) ;
+  - `scripts/verify.py` : `--fast`, `--full`, `--e2e`, `--item` ; contrôle des oracles gelés ;
+  - `scripts/secret_scan.py` ;
+  - `.gitignore` Python ;
+  - `src/brotrading/__init__.py`.
+- Oracles gelés : `tests/conftest.py`, et `tests/acceptance/test_it{00,18,01,02,03,04,05,06}_*.py`.
+- Contrats `lots/LOT-0.md` à `LOT-8.md`.
 
 ## 6. Décisions
 - **Par délégation, les plus lourdes** :
@@ -71,11 +86,13 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - **En attente de l'humain** : D-006, accès GitHub en écriture. En attendant : tout en local, bundle, push retenté à chaque gate.
 
 ## 7. Points ouverts, dans l'ordre
-1. **P5** : lot 0 (socle), T0, oracles rouges puis gelés, contrats de lot, G5.
-2. **P6** : lots 0 à 8.
+1. **P6** : lots 0 à 8, dans l'ordre du §13 bis.
+   - Lots 0 à 2 : les oracles sont gelés, on code directement.
+   - Lots 3 à 8 : au début de chaque lot, avant tout code, écrire les oracles du contrat, les vérifier rouges et les geler (sha256 dans `FEATURES.json`).
    - Relecteur indépendant à chaque lot (sous-agent neuf, reçoit le contrat du lot + `git diff`, jamais le journal).
    - Pré-mortem refait avant le lot 3.
-3. **P7** :
+   - DoD de chaque lot : CADRAGE §5. La preuve « rouge puis vert » se fait sur une copie sous `.ahhh/run/tmp/`.
+2. **P7** :
    - revue adversariale ;
    - `GESTES_PROD.md` (install, doctor, papier, polymarket setup, sonde Kalshi démo, doctor --deep, petit live) ;
    - `RAPPORT_FINAL.md` ;
@@ -122,6 +139,10 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - `tradingview-ta` : `timeout=None` par défaut → toujours passer un timeout.
 - Coffre Windows : environ 1 280 caractères au plus, donc pas de PEM.
 - `pytest -k` sélectionne aussi par nom de module et de dossier : un fichier d'oracle par item.
+- `Strategy` (rc10) a déjà un hook `on_signal` (signaux Nautilus) : `BroStrategy` ne s'y abonne pas, et sa minuterie appelle `on_signal` avec les signaux TradingView (D-017).
+- Les tests `cli` capturent stdout et stderr à chaque appel : aucun gestionnaire de journal mis en cache sur un ancien flux (LOT-1).
+- Les scénarios nœud des oracles lancent `brotrading run` dans un sous-processus (`uv_cli`), avec l'exécutable du venv.
+- `scripts/secret_scan.py` ne voit que les fichiers suivis et indexés : `git add` avant de scanner.
 - Heures estimées ≠ horloge : toujours `date -u`.
 
 ## 11. Contexte hors périmètre

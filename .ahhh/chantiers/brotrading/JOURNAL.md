@@ -105,7 +105,8 @@
 | P2 | G2 OK : 8 fiches, 70 faits | `RECHERCHE.md` |
 | P3 | G3 OK : planning v1, 19 items, 8 lots | `docs/PLANNING.md`, `FEATURES.json` |
 | P4 | G4 OK : plan gelé v2 (23 objections répondues, D-012 à D-015) | `docs/PLANNING.md` v2, `REGISTRE.md` O-001 à O-023 |
-| P5 | à faire | — |
+| P5 | G5 OK : harnais à 3 niveaux, oracles des lots 0 à 2 gelés (D-016), 9 contrats de lot | `scripts/verify.py`, `FEATURES.json` `oracles`, `lots/LOT-0..8.md` |
+| P6 | en cours | — |
 
 ## Constats et améliorations relevés en route
 
@@ -141,3 +142,11 @@
 | 2026-12-02 22:51Z · 23:51 | P4 | GATE | `G4 : aucune question « avant le code » ouverte (PLANNING §18) ; D-006 en attente humain, aucun lot n'en dépend (seule la livraison par push) ; 23 objections toutes répondues (accommodées, en partie avec raison, ou non accommodées avec raison) ; pré-mortem traité ; risques H : R-001 → I1, I3, IT-03, IT-05 ; R-002 → I2, IT-02, scan de secrets ; plan gelé v2 → OK` | `docs/PLANNING.md` v2, `FEATURES.json` v2 |
 | 2026-12-02 22:51Z · 23:51 | P4 | DÉCISION | plan gelé v2 | `docs/PLANNING.md` |
 | 2026-12-02 22:51Z · 23:51 | P4 | HANDOFF | handoff réécrit (P5, G4 passée) | `HANDOFF.md` |
+| 2026-12-02 22:53Z · 23:53 | P5 | ACTION | T0 sur `67de783` : green field, aucun code, aucune suite de tests (fichiers suivis hors dossier : `.gitignore`, `README.md`, `docs/PLANNING.md`) ; référence de non-régression = 0 test, 0 échec | `git ls-files` |
+| 2026-12-02 23:05Z · 00:05 | P5 | ACTION | filet du lot 0 posé avant le code : `pyproject.toml` (10 dépendances épinglées, carence D-011), `uv.lock` (61 paquets), `scripts/verify.py` (`--fast`, `--full`, `--e2e`, `--item`, contrôle des oracles gelés), `scripts/secret_scan.py` | `uv lock --check` → rc 0 |
+| 2026-12-02 23:05Z · 00:05 | P5 | ACTION | oracles des lots 0 à 2 écrits et rouges, chacun lancé seul : IT-00 2 échecs et 4 passés (les 4 passés sont les contrôles du socle déjà posé, et `--version` manque) ; IT-01 10 échecs ; IT-02 8 ; IT-03 1 erreur de collecte (`brotrading.modes` absent) ; IT-04 7 ; IT-05 22 échecs et 6 erreurs ; IT-06 3 ; IT-18 3 | `uv run pytest tests/acceptance/test_itNN_*.py -q` |
+| 2026-12-02 23:05Z · 00:05 | P5 | DÉCISION | D-016 gel des oracles lot par lot ; D-017 contrat visible des lots 1 et 2 (variables, fichiers, BroStrategy, codes de refus, marqueurs du journal, FAKE) | `REGISTRE.md` |
+| 2026-12-02 23:05Z · 00:05 | P5 | ACTION | empreintes gelées : `tests/conftest.py` et 8 oracles (sha256 dans `FEATURES.json` `oracles`) ; `verify.py --full` : 6 verts (lock, lint, compileall, scan de secrets, oracles gelés, unitaires), 21 rouges attendus, 0 échec, 0 suspect → VERT | `.ahhh/run/verify/20261202T230347Z-full.log` |
+| 2026-12-02 23:05Z · 00:05 | P5 | GATE | `G5 : la vérification discrimine (21 items failing, tous rouges, aucun SUSPECT) ; T0 = 0 test sur 67de783 ; contrats LOT-0 à LOT-8 (items, critères, commandes de preuve, hors périmètre) ; oracles des lots 3 à 8 gelés au début de leur lot (D-016) → OK` | `lots/`, `FEATURES.json` |
+| 2026-12-02 23:05Z · 00:05 | P5 | HANDOFF | handoff réécrit (P6, lot 0) | `HANDOFF.md` |
+| 2026-12-02 23:06Z · 00:06 | P5 | ÉCART | le scan des fichiers indexés a trouvé un en-tête PEM littéral dans l'oracle IT-00, gelé mais pas encore committé ; corrigé par D-018 (chaîne construite à l'exécution, assertions inchangées), sha256 recalculé, diff remis au relecteur du lot 0 | `secret_scan` → 1 constat, puis 0 ; `verify --full` → VERT |

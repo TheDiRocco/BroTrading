@@ -50,6 +50,9 @@
 | D-013 | D | Révision du plan en v2 avant le gel | acceptée par délégation | 2026-12-02 |
 | D-014 | D | Preuve live de CA-4 par sonde humaine | acceptée par délégation | 2026-12-02 |
 | D-015 | D | Serveur webhook en bibliothèque standard + file | acceptée par délégation | 2026-12-02 |
+| D-016 | D | Gel des oracles lot par lot (lots 0 à 2 en P5, lots 3 à 8 au début de leur lot) | acceptée par délégation | 2026-12-02 |
+| D-017 | D | Contrat visible des lots 1 et 2 fixé par les oracles (CLI, journal, BroStrategy, FAKE) | acceptée par délégation | 2026-12-02 |
+| D-018 | D | Correction de l'oracle IT-00 avant son premier commit (en-tête PEM littéral) | acceptée par délégation | 2026-12-02 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -433,3 +436,46 @@ Source : pré-mortem isolé (sous-agent neuf, lecture seule), rapport reçu à 2
   - Sonde démo obligatoire avant tout live Kalshi (`GESTES_PROD`), sans argent réel.
   - Refus franc sur toute réponse inconnue (statut inconnu = rejet explicite).
 - **Détection** : `brotrading probe kalshi` en démo.
+
+## Décisions de P5 (cadrage d'implémentation, 2026-12-02T23:03Z)
+
+### D-016 · Gel des oracles lot par lot · acceptée par délégation · 2026-12-02T23:03Z
+- **Décision** :
+  - En P5, les oracles des lots 0 à 2 (IT-00, IT-18, IT-01 à IT-06) et `tests/conftest.py` sont écrits, vérifiés rouges, puis gelés (sha256 dans `FEATURES.json`).
+  - Les oracles des lots 3 à 8 sont écrits, vérifiés rouges et gelés **au début de leur lot**, avant toute ligne de code du lot, contre le contrat `lots/LOT-<n>.md` écrit dès P5.
+  - `scripts/verify.py` contrôle les empreintes à chaque niveau sauf `--e2e` ; une empreinte qui change rend la vérification rouge.
+- **Pourquoi** : les oracles des plateformes (Jupiter, Kalshi, Polymarket) reposent sur des doublures HTTP tirées des specs et des modèles. Les écrire tous avant le socle obligerait à figer l'interface des adaptateurs sans l'avoir confrontée au nœud réel. Ce qui reste figé dès P5 : les critères, les commandes et le hors-périmètre de chaque lot (contrats).
+- **Garde-fou** : un oracle gelé ne se modifie que par une décision D- au registre et une relecture isolée du seul diff du test (règle 9 du skill).
+- **Coût de retour** : faible.
+
+### D-017 · Contrat visible des lots 1 et 2, fixé par les oracles · acceptée par délégation · 2026-12-02T23:03Z
+- **Décision** : les oracles gelés fixent le contrat suivant, que le code devra tenir.
+  - **Variables d'environnement** :
+    - `BROTRADING_HOME` : dossier de données ; par défaut `%LOCALAPPDATA%\BroTrading` sous Windows, `~/.brotrading` ailleurs ;
+    - `BROTRADING_KEYRING=memory` : coffre en mémoire, pour les tests ;
+    - `BROTRADING_I_UNDERSTAND_LIVE=yes` : troisième consentement du live ;
+    - `BROTRADING_<NOM>` : secret lu dans l'environnement avant le coffre (exemple : `BROTRADING_SOLANA_PRIVATE_KEY`).
+  - **Fichiers dans le dossier de données** : `KILL` (JSON : raison, liquidation), `brotrading.lock`, `logs/brotrading.log`.
+  - **Stratégies maison** : fichiers `.py` dans `strategies/`, à côté de `brotrading.yaml`. Nom = attribut `name` de la classe ; une classe qui n'hérite pas de `BroStrategy` est signalée et refusée.
+  - **`BroStrategy`** :
+    - `Params` (pydantic, `extra=forbid`) et `self.params` ;
+    - `watch(instrument)` (ajouté au §6 du plan pour s'abonner aux cotations) ;
+    - `buy(instrument, qty)`, `sell(instrument, qty)`, `buy_quote(instrument, usd)`, `limit(instrument, side, qty, price)` : chacun rend un verdict `ok`/`code`/`reason` ;
+    - `submit_order` surchargé passe par les règles puis le RiskGuard.
+  - **Codes de refus** :
+    - RiskGuard : `KILL_SWITCH`, `MAX_ORDER_USD`, `NOT_WHITELISTED`, `DAILY_LOSS`, `NO_USD_PRICE` ;
+    - règles de plateforme : `ORDER_SHAPE` ;
+    - le kill switch et la perte du jour laissent passer les ordres qui réduisent l'exposition ;
+    - liste blanche `risk.whitelist` : motifs glob, par défaut `["*"]`.
+  - **Marqueurs du journal** (français) : `mode papier`, `stratégie : <nom>`, `ordre simulé`, `ordre rempli : <BUY|SELL> …`, `ordre refusé (<CODE>)`, `refusé par le moteur de risque`, `ordre annulé`, `kill switch`, `liquidation`, `exclue`, `arrêt propre`.
+  - **Plateforme FAKE** : hors ligne. Instrument `DEMO/USD.FAKE`, prix autour de 100 USD, précision 2 pour le prix et 3 pour la quantité, cadence `venues.fake.interval_ms`.
+- **Pourquoi** : rendre les oracles exacts et le comportement prévisible pour l'humain (messages stables, cherchables). Le nom `on_signal` de `BroStrategy` recouvre un hook Nautilus du même nom : `BroStrategy` ne s'abonne jamais aux signaux Nautilus, et c'est sa minuterie qui appelle `on_signal`.
+- **Coût de retour** : faible, mais il faudra réécrire les oracles par décision.
+
+### D-018 · Correction de l'oracle IT-00 avant son premier commit · acceptée par délégation · 2026-12-02T23:07Z
+- **Constat** : le scan de secrets des fichiers indexés a trouvé l'en-tête PEM littéral de `test_it00_socle.py:57`. Une fois committé, ce fichier aurait fait échouer son propre test `test_secret_scan_is_clean_on_repository` : l'oracle se contredisait. Il était gelé depuis 23:03Z et n'avait encore jamais été committé.
+- **Décision** : l'échantillon PEM est construit à l'exécution (`"-----BEGIN RSA " + "PRIVATE KEY-----"`). La chaîne testée est la même, aucune assertion ne change. Le sha256 est recalculé dans `FEATURES.json`.
+- **Relecture isolée** : le diff de ce seul test (une ligne) est remis au relecteur indépendant du lot 0. Copie d'avant : `.ahhh/run/tmp/test_it00_socle.avant.py`.
+- **Leçon** : scanner après `git add`, avant de geler un oracle.
+- **Coût de retour** : nul.
+

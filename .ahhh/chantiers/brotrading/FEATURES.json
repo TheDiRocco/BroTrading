@@ -1,453 +1,468 @@
 {
- "_lisez_moi": "Liste figée des items du chantier, v2 gelée à G4 (D-013). En P6, seuls 'statut', 'preuve', 'bloque_par' et 'maj' changent. Ajouter, retirer ou réécrire un item demande une décision au registre (D-…).",
- "_vert": "VERT = (1) aucune régression par rapport au T0 ; (2) les oracles des items 'passing' passent. Les oracles des items 'failing' et 'blocked' sont ATTENDUS rouges. Un oracle passe quand pytest rapporte N passés, 0 échec, N > 0 (le code 5, aucun test, est un échec).",
- "chantier": "brotrading",
- "version": "v2",
- "base": "909eec5 (green field : README + .gitignore)",
- "echecs_connus_T0": [],
- "oracles": [
-  {
-   "item": "IT-00",
-   "chemin": "tests/acceptance/test_it00_socle.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-18",
-   "chemin": "tests/acceptance/test_it18_windows.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-01",
-   "chemin": "tests/acceptance/test_it01_config.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-02",
-   "chemin": "tests/acceptance/test_it02_wallet.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-03",
-   "chemin": "tests/acceptance/test_it03_modes.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-04",
-   "chemin": "tests/acceptance/test_it04_strategies.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-05",
-   "chemin": "tests/acceptance/test_it05_risk.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-06",
-   "chemin": "tests/acceptance/test_it06_paper_e2e.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-07",
-   "chemin": "tests/acceptance/test_it07_jupiter_data.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-08",
-   "chemin": "tests/acceptance/test_it08_jupiter_exec.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-09",
-   "chemin": "tests/acceptance/test_it09_jupiter_predict_data.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-10",
-   "chemin": "tests/acceptance/test_it10_jupiter_predict_exec.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-11",
-   "chemin": "tests/acceptance/test_it11_polymarket.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-12",
-   "chemin": "tests/acceptance/test_it12_kalshi_data.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-20",
-   "chemin": "tests/acceptance/test_it20_kalshi_exec.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-19",
-   "chemin": "tests/acceptance/test_it19_polymarket_setup.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-13",
-   "chemin": "tests/acceptance/test_it13_tv_webhook.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-14",
-   "chemin": "tests/acceptance/test_it14_tv_ta.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-15",
-   "chemin": "tests/acceptance/test_it15_research.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-16",
-   "chemin": "tests/acceptance/test_it16_doctor.py",
-   "sha256": null
-  },
-  {
-   "item": "IT-17",
-   "chemin": "tests/acceptance/test_it17_docs.py",
-   "sha256": null
-  }
- ],
- "items": [
-  {
-   "id": "IT-00",
-   "lot": 0,
-   "critere": "CA-1",
-   "description": "Le projet s'installe avec uv (Python >=3.13,<3.16, dépendances épinglées et verrouillées, carence de 14 jours sauf Nautilus), `brotrading --version` répond, le scan de secrets passe et le .gitignore couvre *.pem, *.key, brotrading.yaml.",
-   "verification": [
-    "uv lock --check",
-    "uv run pytest tests/acceptance/test_it00_socle.py -q",
-    "uv run python scripts/secret_scan.py"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-18",
-   "lot": 0,
-   "critere": "CA-1",
-   "description": "Les dépendances verrouillées (`uv.lock`) se résolvent pour Windows x86_64 / Python 3.13 en roues binaires seulement, et le workflow CI (ubuntu-latest + windows-latest, actions épinglées par SHA) est présent et valide.",
-   "verification": [
-    "uv export --frozen --no-dev --no-hashes --no-emit-project -o .ahhh/run/tmp/req-lock.txt",
-    "uv pip compile .ahhh/run/tmp/req-lock.txt --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: -q -o .ahhh/run/tmp/win-requirements.txt",
-    "uv run pytest tests/acceptance/test_it18_windows.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-01",
-   "lot": 1,
-   "critere": "CA-1, CA-2",
-   "description": "`brotrading init` écrit une config d'exemple en `mode: paper` ; `brotrading config check` valide `brotrading.yaml` (pydantic, extra=forbid y compris les Params de stratégie, aucun secret accepté, erreurs lisibles en français) ; `run` sans config propose `init`.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it01_config.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-02",
-   "lot": 1,
-   "critere": "CA-8",
-   "description": "`brotrading wallet import` range une clé Phantom (Solana base58 ou tableau JSON, EVM hex) dans le coffre ou la lit depuis l'environnement ; `wallet show` n'affiche que les adresses ; aucun secret dans un repr, un journal ou une exception ; un secret trop long pour le coffre Windows (PEM) est refusé avec un message qui indique le fichier PEM.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it02_wallet.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-03",
-   "lot": 1,
-   "critere": "CA-10",
-   "description": "Le live n'est retenu qu'avec `mode: live` + `--live` + confirmation (saisie, ou `BROTRADING_I_UNDERSTAND_LIVE=yes`), après une bannière ; sinon papier + WARN ; `kill` / `unkill` posent et retirent le kill switch ; un second `run` est refusé par le verrou d'instance.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it03_modes.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-04",
-   "lot": 2,
-   "critere": "CA-2",
-   "description": "Changer de stratégie = changer un nom (`strategy:`, `--strategy`, fichier dans `strategies/`) ; `strategies list` montre intégrées et maison ; une classe qui n'hérite pas de `BroStrategy` est refusée ; les Params sont validés.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it04_strategies.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-05",
-   "lot": 2,
-   "critere": "CA-10",
-   "description": "Avant tout appel au marché, les règles de plateforme puis le RiskGuard refusent et journalisent : ordre > max_order_usd, hors liste blanche, perte du jour (réalisé + latent) dépassée, kill switch posé, forme d'ordre invalide (même verdict papier/live) ; kill = cancel_all_orders ; 3 erreurs de stratégie = kill ; une stratégie hostile qui appelle `Strategy.submit_order` est bornée par `LiveRiskEngineConfig.max_notional_per_order`.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it05_risk.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-06",
-   "lot": 2,
-   "critere": "CA-1",
-   "description": "`brotrading run` en papier sans aucune clé (FAKE + stratégie intégrée) passe des ordres simulés, journalise ses décisions en français sans secret, exclut avec WARN une plateforme activée sans prérequis, et s'arrête proprement après `--duration`.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-07",
-   "lot": 3,
-   "critere": "CA-3",
-   "description": "Données Jupiter Swap : paires déclarées par mint et décimales → instruments `<BASE>/<QUOTE>.JUPITER` cotés via `GET /swap/v2/order` (sans taker), attente sur 429 sans rafale, reprise après erreur réseau ; `markets jupiter <recherche>` (Tokens V2 `/search`) affiche mint et décimales.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it07_jupiter_data.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-08",
-   "lot": 3,
-   "critere": "CA-3",
-   "description": "Exécution Jupiter Swap (live) : MARKET (achat en quote, vente en base) → `/order` (taker = wallet) → signature partielle (fixture à 2 signataires) → `/execute` → fill aux montants réels ou rejet ; `/execute` ambigu = une resoumission des mêmes octets, puis statut inconnu + kill switch, jamais de second `/order` ; état de compte et rapports de réconciliation.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it08_jupiter_exec.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-09",
-   "lot": 4,
-   "critere": "CA-6",
-   "description": "Données Jupiter Prediction (`x-api-key`) : marchés configurés → BinaryOption YES/NO `<marketId>-YES|NO.JUPPRED` cotés depuis `pricing`/`orderbook` ; `markets jupiter-predict <recherche>` liste événements et marchés (`/events`, `/events/search`).",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it09_jupiter_predict_data.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-10",
-   "lot": 4,
-   "critere": "CA-6",
-   "description": "Exécution Jupiter Prediction (live) : achat `/orders` + `/execute` + `/orders/status` ; vente partielle par `POST /orders` (`contractsMicro`), tout fermer par `DELETE /positions/{pubkey}` ; minimum 5 USD et écart de prix refusés localement ; `/execute` ambigu = relecture du statut avant tout nouvel ordre, sinon kill switch ; positions et réconciliation.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it10_jupiter_predict_exec.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-11",
-   "lot": 6,
-   "critere": "CA-4",
-   "description": "Polymarket : la config produit les configs Nautilus data/exec (signature_type, funder, clé EVM, identifiants L2 depuis le coffre) ; en papier, cycle limite → annulation → positions sur Sandbox avec un instrument de fixture et des soldes en pUSD ; `markets polymarket <recherche>` affiche des instrument_id copiables.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it11_polymarket.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-12",
-   "lot": 5,
-   "critere": "CA-5",
-   "description": "Données et signature Kalshi : REST public sans clé (`/markets`, `/markets/{ticker}/orderbook`) → instruments `<ticker>-YES|NO.KALSHI` (cotation NO dérivée) ; signature RSA-PSS SHA-256 de `timestamp + METHOD + chemin sans query` vérifiée par vecteurs ; démo par défaut, production seulement en live explicite ; `markets kalshi <recherche>`.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it12_kalshi_data.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-20",
-   "lot": 5,
-   "critere": "CA-5",
-   "description": "Exécution Kalshi (live) : LIMIT seulement via `POST /portfolio/events/orders` (bid/ask du carnet YES, prix en dollars à 4 décimales, client_order_id), annulation `DELETE`, suivi des ordres et fills, positions et solde, rapports de réconciliation ; ouvrir le côté opposé d'une position existante est refusé.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it20_kalshi_exec.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-19",
-   "lot": 6,
-   "critere": "CA-4",
-   "description": "`brotrading polymarket setup` (SDK officiel `polymarket-client`, lancé par l'humain) dérive ou crée les identifiants L2, affiche le funder et l'état des approbations, et range les identifiants dans le coffre ; il demande une confirmation avant toute écriture distante.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it19_polymarket_setup.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-13",
-   "lot": 7,
-   "critere": "CA-7",
-   "description": "Webhook TradingView : bon secret (comparaison à temps constant) → 200 et signal livré à `on_signal` sur le thread du nœud (POST réel sur un nœud papier) ; mauvais secret → 401 ; corps > 64 Kio → 413 ; file pleine → 503 ; le champ `secret` n'est jamais journalisé ; aucun ordre passé par le récepteur.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it13_tv_webhook.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-14",
-   "lot": 7,
-   "critere": "CA-7",
-   "description": "Analyse technique TradingView (`tradingview-ta`, timeout explicite) dans un pool : `self.ta.latest(symbol)` ne bloque jamais ; une panne ou un blocage de 5 s donne « indisponible » journalisé sans retarder les minuteries de la stratégie.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it14_tv_ta.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-15",
-   "lot": 7,
-   "critere": "CA-9",
-   "description": "Port `ResearchProvider` et adaptateur Firecrawl (`health`, `scrape`, `search` sous ses deux formes) vers l'URL configurée (défaut `http://localhost:3002`) ; injecté dans `BroStrategy` (`self.research`), non bloquant (`on_research`) ; Firecrawl éteint = « indisponible ».",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it15_research.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-16",
-   "lot": 7,
-   "critere": "CA-9",
-   "description": "`brotrading doctor` vérifie en lecture seule la config, le wallet, Firecrawl et chaque plateforme (OK / indisponible / non configurée / étape manquante) ; `doctor --deep` fait la signature à blanc Jupiter sans `/execute` ; `probe kalshi` (démo) et `probe polymarket` (lecture) existent et demandent confirmation avant toute écriture.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it16_doctor.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  },
-  {
-   "id": "IT-17",
-   "lot": 8,
-   "critere": "CA-11, CA-12",
-   "description": "README en français (installation Windows avec `scripts/install.ps1`, papier, stratégies, wallet, live, limites connues), matrice API > CLI > MCP par plateforme (API retenue, CLI `jup` et MCP `mcp.jup.ag` cités), renvoi à l'audit open source, exemple de config en `mode: paper`.",
-   "verification": [
-    "uv run pytest tests/acceptance/test_it17_docs.py -q"
-   ],
-   "statut": "failing",
-   "bloque_par": null,
-   "preuve": null,
-   "maj": null
-  }
- ],
- "_statuts": "failing | passing | blocked. 'passing' exige une preuve datée de ce chantier (commande + code retour + extrait, et SHA du commit). 'blocked' exige 'bloque_par' et une ligne de diagnostic au journal.",
- "_couverture": {
-  "CA-1": [
-   "IT-00",
-   "IT-18",
-   "IT-01",
-   "IT-06"
+  "_lisez_moi": "Liste figée des items du chantier, v2 gelée à G4 (D-013). En P6, seuls 'statut', 'preuve', 'bloque_par' et 'maj' changent. Ajouter, retirer ou réécrire un item demande une décision au registre (D-…).",
+  "_vert": "VERT = (1) aucune régression par rapport au T0 ; (2) les oracles des items 'passing' passent. Les oracles des items 'failing' et 'blocked' sont ATTENDUS rouges. Un oracle passe quand pytest rapporte N passés, 0 échec, N > 0 (le code 5, aucun test, est un échec).",
+  "chantier": "brotrading",
+  "version": "v2",
+  "base": "909eec5 (green field : README + .gitignore)",
+  "echecs_connus_T0": [],
+  "oracles": [
+    {
+      "item": "commun",
+      "chemin": "tests/conftest.py",
+      "sha256": "9a5e7ab0ccfb7d45fd368cbf4d5f5ba6c5ec974d6bc202a252806f2e21499af0",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-00",
+      "chemin": "tests/acceptance/test_it00_socle.py",
+      "sha256": "76c9fbac87fb8daa7dcb0a5c282d481e5da315c3f8f1c253d73e4351a9a4ba96",
+      "gele": "2026-12-02 (P5, corrigé par D-018)"
+    },
+    {
+      "item": "IT-18",
+      "chemin": "tests/acceptance/test_it18_windows.py",
+      "sha256": "74a28e3bbfd421b12f619c7c1cb9a25f1cadb32bbdc3f96579dc9f83a6fb042f",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-01",
+      "chemin": "tests/acceptance/test_it01_config.py",
+      "sha256": "4b1dcd4b02e110a8619fe087938e0518158f8ddbb02a29a8362e72932120eea2",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-02",
+      "chemin": "tests/acceptance/test_it02_wallet.py",
+      "sha256": "6974d0b0dd7b71c4a021c005983142761985681cb0712d5bf06668bf8dbca8d3",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-03",
+      "chemin": "tests/acceptance/test_it03_modes.py",
+      "sha256": "5e009cb7f82fef732e76b87ef563f465faacb030fd6693682f49021e115d6d46",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-04",
+      "chemin": "tests/acceptance/test_it04_strategies.py",
+      "sha256": "f477afce04c4cddd4fb34c8633f1a847875af3170067002744fc9e43ce0fd031",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-05",
+      "chemin": "tests/acceptance/test_it05_risk.py",
+      "sha256": "8a56486a7fae644095a55d7f45582ad6f42db4678dc9c7b852cf904b854b82be",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-06",
+      "chemin": "tests/acceptance/test_it06_paper_e2e.py",
+      "sha256": "5821f5eda74731a26b4c5c7c8787a2991f276a99ce38d3e96ba03df19e8ca283",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-07",
+      "chemin": "tests/acceptance/test_it07_jupiter_data.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-08",
+      "chemin": "tests/acceptance/test_it08_jupiter_exec.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-09",
+      "chemin": "tests/acceptance/test_it09_jupiter_predict_data.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-10",
+      "chemin": "tests/acceptance/test_it10_jupiter_predict_exec.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-11",
+      "chemin": "tests/acceptance/test_it11_polymarket.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-12",
+      "chemin": "tests/acceptance/test_it12_kalshi_data.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/acceptance/test_it20_kalshi_exec.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-19",
+      "chemin": "tests/acceptance/test_it19_polymarket_setup.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-13",
+      "chemin": "tests/acceptance/test_it13_tv_webhook.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-14",
+      "chemin": "tests/acceptance/test_it14_tv_ta.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-15",
+      "chemin": "tests/acceptance/test_it15_research.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-16",
+      "chemin": "tests/acceptance/test_it16_doctor.py",
+      "sha256": null
+    },
+    {
+      "item": "IT-17",
+      "chemin": "tests/acceptance/test_it17_docs.py",
+      "sha256": null
+    }
   ],
-  "CA-2": [
-   "IT-01",
-   "IT-04"
+  "items": [
+    {
+      "id": "IT-00",
+      "lot": 0,
+      "critere": "CA-1",
+      "description": "Le projet s'installe avec uv (Python >=3.13,<3.16, dépendances épinglées et verrouillées, carence de 14 jours sauf Nautilus), `brotrading --version` répond, le scan de secrets passe et le .gitignore couvre *.pem, *.key, brotrading.yaml.",
+      "verification": [
+        "uv lock --check",
+        "uv run pytest tests/acceptance/test_it00_socle.py -q",
+        "uv run python scripts/secret_scan.py"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-18",
+      "lot": 0,
+      "critere": "CA-1",
+      "description": "Les dépendances verrouillées (`uv.lock`) se résolvent pour Windows x86_64 / Python 3.13 en roues binaires seulement, et le workflow CI (ubuntu-latest + windows-latest, actions épinglées par SHA) est présent et valide.",
+      "verification": [
+        "uv export --frozen --no-dev --no-hashes --no-emit-project -o .ahhh/run/tmp/req-lock.txt",
+        "uv pip compile .ahhh/run/tmp/req-lock.txt --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: -q -o .ahhh/run/tmp/win-requirements.txt",
+        "uv run pytest tests/acceptance/test_it18_windows.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-01",
+      "lot": 1,
+      "critere": "CA-1, CA-2",
+      "description": "`brotrading init` écrit une config d'exemple en `mode: paper` ; `brotrading config check` valide `brotrading.yaml` (pydantic, extra=forbid y compris les Params de stratégie, aucun secret accepté, erreurs lisibles en français) ; `run` sans config propose `init`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it01_config.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-02",
+      "lot": 1,
+      "critere": "CA-8",
+      "description": "`brotrading wallet import` range une clé Phantom (Solana base58 ou tableau JSON, EVM hex) dans le coffre ou la lit depuis l'environnement ; `wallet show` n'affiche que les adresses ; aucun secret dans un repr, un journal ou une exception ; un secret trop long pour le coffre Windows (PEM) est refusé avec un message qui indique le fichier PEM.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it02_wallet.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-03",
+      "lot": 1,
+      "critere": "CA-10",
+      "description": "Le live n'est retenu qu'avec `mode: live` + `--live` + confirmation (saisie, ou `BROTRADING_I_UNDERSTAND_LIVE=yes`), après une bannière ; sinon papier + WARN ; `kill` / `unkill` posent et retirent le kill switch ; un second `run` est refusé par le verrou d'instance.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it03_modes.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-04",
+      "lot": 2,
+      "critere": "CA-2",
+      "description": "Changer de stratégie = changer un nom (`strategy:`, `--strategy`, fichier dans `strategies/`) ; `strategies list` montre intégrées et maison ; une classe qui n'hérite pas de `BroStrategy` est refusée ; les Params sont validés.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it04_strategies.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-05",
+      "lot": 2,
+      "critere": "CA-10",
+      "description": "Avant tout appel au marché, les règles de plateforme puis le RiskGuard refusent et journalisent : ordre > max_order_usd, hors liste blanche, perte du jour (réalisé + latent) dépassée, kill switch posé, forme d'ordre invalide (même verdict papier/live) ; kill = cancel_all_orders ; 3 erreurs de stratégie = kill ; une stratégie hostile qui appelle `Strategy.submit_order` est bornée par `LiveRiskEngineConfig.max_notional_per_order`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it05_risk.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-06",
+      "lot": 2,
+      "critere": "CA-1",
+      "description": "`brotrading run` en papier sans aucune clé (FAKE + stratégie intégrée) passe des ordres simulés, journalise ses décisions en français sans secret, exclut avec WARN une plateforme activée sans prérequis, et s'arrête proprement après `--duration`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-07",
+      "lot": 3,
+      "critere": "CA-3",
+      "description": "Données Jupiter Swap : paires déclarées par mint et décimales → instruments `<BASE>/<QUOTE>.JUPITER` cotés via `GET /swap/v2/order` (sans taker), attente sur 429 sans rafale, reprise après erreur réseau ; `markets jupiter <recherche>` (Tokens V2 `/search`) affiche mint et décimales.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it07_jupiter_data.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-08",
+      "lot": 3,
+      "critere": "CA-3",
+      "description": "Exécution Jupiter Swap (live) : MARKET (achat en quote, vente en base) → `/order` (taker = wallet) → signature partielle (fixture à 2 signataires) → `/execute` → fill aux montants réels ou rejet ; `/execute` ambigu = une resoumission des mêmes octets, puis statut inconnu + kill switch, jamais de second `/order` ; état de compte et rapports de réconciliation.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it08_jupiter_exec.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-09",
+      "lot": 4,
+      "critere": "CA-6",
+      "description": "Données Jupiter Prediction (`x-api-key`) : marchés configurés → BinaryOption YES/NO `<marketId>-YES|NO.JUPPRED` cotés depuis `pricing`/`orderbook` ; `markets jupiter-predict <recherche>` liste événements et marchés (`/events`, `/events/search`).",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it09_jupiter_predict_data.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-10",
+      "lot": 4,
+      "critere": "CA-6",
+      "description": "Exécution Jupiter Prediction (live) : achat `/orders` + `/execute` + `/orders/status` ; vente partielle par `POST /orders` (`contractsMicro`), tout fermer par `DELETE /positions/{pubkey}` ; minimum 5 USD et écart de prix refusés localement ; `/execute` ambigu = relecture du statut avant tout nouvel ordre, sinon kill switch ; positions et réconciliation.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it10_jupiter_predict_exec.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-11",
+      "lot": 6,
+      "critere": "CA-4",
+      "description": "Polymarket : la config produit les configs Nautilus data/exec (signature_type, funder, clé EVM, identifiants L2 depuis le coffre) ; en papier, cycle limite → annulation → positions sur Sandbox avec un instrument de fixture et des soldes en pUSD ; `markets polymarket <recherche>` affiche des instrument_id copiables.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it11_polymarket.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-12",
+      "lot": 5,
+      "critere": "CA-5",
+      "description": "Données et signature Kalshi : REST public sans clé (`/markets`, `/markets/{ticker}/orderbook`) → instruments `<ticker>-YES|NO.KALSHI` (cotation NO dérivée) ; signature RSA-PSS SHA-256 de `timestamp + METHOD + chemin sans query` vérifiée par vecteurs ; démo par défaut, production seulement en live explicite ; `markets kalshi <recherche>`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it12_kalshi_data.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-20",
+      "lot": 5,
+      "critere": "CA-5",
+      "description": "Exécution Kalshi (live) : LIMIT seulement via `POST /portfolio/events/orders` (bid/ask du carnet YES, prix en dollars à 4 décimales, client_order_id), annulation `DELETE`, suivi des ordres et fills, positions et solde, rapports de réconciliation ; ouvrir le côté opposé d'une position existante est refusé.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it20_kalshi_exec.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-19",
+      "lot": 6,
+      "critere": "CA-4",
+      "description": "`brotrading polymarket setup` (SDK officiel `polymarket-client`, lancé par l'humain) dérive ou crée les identifiants L2, affiche le funder et l'état des approbations, et range les identifiants dans le coffre ; il demande une confirmation avant toute écriture distante.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it19_polymarket_setup.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-13",
+      "lot": 7,
+      "critere": "CA-7",
+      "description": "Webhook TradingView : bon secret (comparaison à temps constant) → 200 et signal livré à `on_signal` sur le thread du nœud (POST réel sur un nœud papier) ; mauvais secret → 401 ; corps > 64 Kio → 413 ; file pleine → 503 ; le champ `secret` n'est jamais journalisé ; aucun ordre passé par le récepteur.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it13_tv_webhook.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-14",
+      "lot": 7,
+      "critere": "CA-7",
+      "description": "Analyse technique TradingView (`tradingview-ta`, timeout explicite) dans un pool : `self.ta.latest(symbol)` ne bloque jamais ; une panne ou un blocage de 5 s donne « indisponible » journalisé sans retarder les minuteries de la stratégie.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it14_tv_ta.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-15",
+      "lot": 7,
+      "critere": "CA-9",
+      "description": "Port `ResearchProvider` et adaptateur Firecrawl (`health`, `scrape`, `search` sous ses deux formes) vers l'URL configurée (défaut `http://localhost:3002`) ; injecté dans `BroStrategy` (`self.research`), non bloquant (`on_research`) ; Firecrawl éteint = « indisponible ».",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it15_research.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-16",
+      "lot": 7,
+      "critere": "CA-9",
+      "description": "`brotrading doctor` vérifie en lecture seule la config, le wallet, Firecrawl et chaque plateforme (OK / indisponible / non configurée / étape manquante) ; `doctor --deep` fait la signature à blanc Jupiter sans `/execute` ; `probe kalshi` (démo) et `probe polymarket` (lecture) existent et demandent confirmation avant toute écriture.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it16_doctor.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    },
+    {
+      "id": "IT-17",
+      "lot": 8,
+      "critere": "CA-11, CA-12",
+      "description": "README en français (installation Windows avec `scripts/install.ps1`, papier, stratégies, wallet, live, limites connues), matrice API > CLI > MCP par plateforme (API retenue, CLI `jup` et MCP `mcp.jup.ag` cités), renvoi à l'audit open source, exemple de config en `mode: paper`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it17_docs.py -q"
+      ],
+      "statut": "failing",
+      "bloque_par": null,
+      "preuve": null,
+      "maj": null
+    }
   ],
-  "CA-3": [
-   "IT-07",
-   "IT-08"
-  ],
-  "CA-4": [
-   "IT-11",
-   "IT-19"
-  ],
-  "CA-5": [
-   "IT-12",
-   "IT-20"
-  ],
-  "CA-6": [
-   "IT-09",
-   "IT-10"
-  ],
-  "CA-7": [
-   "IT-13",
-   "IT-14"
-  ],
-  "CA-8": [
-   "IT-02"
-  ],
-  "CA-9": [
-   "IT-15",
-   "IT-16"
-  ],
-  "CA-10": [
-   "IT-03",
-   "IT-05"
-  ],
-  "CA-11": [
-   "IT-17"
-  ],
-  "CA-12": [
-   "G1 : AUDIT_FONDATION.md + addendum D-004 rejugée",
-   "IT-17"
-  ]
- },
- "_verification_humaine": {
-  "CA-1": "premier lancement Windows (GESTES_PROD)",
-  "CA-3": "doctor --deep puis petit swap live",
-  "CA-4": "probe polymarket + premier ordre minuscule (D-014)",
-  "CA-5": "probe kalshi en démo",
-  "CA-6": "premier achat de 5 USD",
-  "CA-8": "wallet show = adresses Phantom attendues"
- }
+  "_statuts": "failing | passing | blocked. 'passing' exige une preuve datée de ce chantier (commande + code retour + extrait, et SHA du commit). 'blocked' exige 'bloque_par' et une ligne de diagnostic au journal.",
+  "_couverture": {
+    "CA-1": [
+      "IT-00",
+      "IT-18",
+      "IT-01",
+      "IT-06"
+    ],
+    "CA-2": [
+      "IT-01",
+      "IT-04"
+    ],
+    "CA-3": [
+      "IT-07",
+      "IT-08"
+    ],
+    "CA-4": [
+      "IT-11",
+      "IT-19"
+    ],
+    "CA-5": [
+      "IT-12",
+      "IT-20"
+    ],
+    "CA-6": [
+      "IT-09",
+      "IT-10"
+    ],
+    "CA-7": [
+      "IT-13",
+      "IT-14"
+    ],
+    "CA-8": [
+      "IT-02"
+    ],
+    "CA-9": [
+      "IT-15",
+      "IT-16"
+    ],
+    "CA-10": [
+      "IT-03",
+      "IT-05"
+    ],
+    "CA-11": [
+      "IT-17"
+    ],
+    "CA-12": [
+      "G1 : AUDIT_FONDATION.md + addendum D-004 rejugée",
+      "IT-17"
+    ]
+  },
+  "_verification_humaine": {
+    "CA-1": "premier lancement Windows (GESTES_PROD)",
+    "CA-3": "doctor --deep puis petit swap live",
+    "CA-4": "probe polymarket + premier ordre minuscule (D-014)",
+    "CA-5": "probe kalshi en démo",
+    "CA-6": "premier achat de 5 USD",
+    "CA-8": "wallet show = adresses Phantom attendues"
+  },
+  "_gel_des_oracles": "D-016 : les oracles des lots 0 à 2 et tests/conftest.py sont gelés en P5. Ceux des lots 3 à 8 sont écrits, vérifiés rouges et gelés au début de leur lot, avant tout code du lot ; leur sha256 est alors renseigné ici. scripts/verify.py contrôle les empreintes à chaque niveau (étape « oracles gelés »)."
 }
