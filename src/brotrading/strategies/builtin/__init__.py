@@ -1,0 +1,1 @@
+"""Stratégies intégrées à BroTrading."""

@@ -165,10 +165,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it01_config.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify.py --item IT-01 → VERT : test_it01_config.py 10 passés, 0 échec (log .ahhh/run/verify/20261202T231309Z-item-IT-01.log). Rouge au P5 : 10 échecs.",
+      "maj": "2026-12-02T23:13Z"
     },
     {
       "id": "IT-02",
