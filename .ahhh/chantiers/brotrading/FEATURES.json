@@ -137,10 +137,10 @@
         "uv run pytest tests/acceptance/test_it00_socle.py -q",
         "uv run python scripts/secret_scan.py"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify.py --item IT-00 → VERT : uv lock --check rc=0 ; test_it00_socle.py 6 passés, 0 échec ; secret_scan 0 constat (log .ahhh/run/verify/20261202T230733Z-item-IT-00.log, ignoré par git). Rouge au P5 : 2 échecs (--version absent).",
+      "maj": "2026-12-02T23:07Z"
     },
     {
       "id": "IT-18",
