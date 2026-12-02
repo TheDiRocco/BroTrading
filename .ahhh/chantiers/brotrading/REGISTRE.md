@@ -29,7 +29,7 @@
 | D-008 | D | Mode papier = SandboxExecutionClient de Nautilus pour toutes les plateformes | acceptée par délégation | 2026-12-02 |
 | D-009 | D | Jupiter : Swap V2 (/swap/v2/order + /execute) en httpx + solders, sans jup-python-sdk | acceptée par délégation | 2026-12-02 |
 | H-008 | H | Une vente Jupiter Prediction ferme la position entière | invalidée (O-007) | 2026-12-02 |
-| H-009 | H | Une sous-classe de `Strategy` porte ses paramètres et intercepte `submit_order` | vérifiée (spike) | 2026-12-02 |
+| H-009 | H | Une sous-classe de `Strategy` porte ses paramètres et intercepte `submit_order` | vérifiée, portée réduite (voir reformulation) | 2026-12-02 |
 | H-010 | H | Le Sandbox accepte un MARKET en quantité de quote | vérifiée (spike) | 2026-12-02 |
 | D-010 | D | Contrat de configuration `brotrading.yaml` | acceptée par délégation | 2026-12-02 |
 | D-011 | D | Politique de dépendances (lock, carence 14 j, roues binaires Windows) | acceptée par délégation | 2026-12-02 |
@@ -46,6 +46,23 @@
 | O-011 | O | pré-mortem n°hors top 10 ExactIn, matrice | accommodée | 2026-12-02 |
 | H-007bis | H | `/execute` ambigu résolu sans nouvel ordre | à prouver par test | 2026-12-02 |
 | R-006 | R | Ordres au repos après fermeture brutale de la console | ouvert | 2026-12-02 |
+| D-012 | D | Kalshi par adaptateur BroTrading en Python, nœud unique | acceptée par délégation | 2026-12-02 |
+| D-013 | D | Révision du plan en v2 avant le gel | acceptée par délégation | 2026-12-02 |
+| D-014 | D | Preuve live de CA-4 par sonde humaine | acceptée par délégation | 2026-12-02 |
+| D-015 | D | Serveur webhook en bibliothèque standard + file | acceptée par délégation | 2026-12-02 |
+| O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
+| O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
+| O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
+| O-015 | O | relecteur M3 vérifications non discriminantes | accommodée | 2026-12-02 |
+| O-016 | O | relecteur M4 couverture CA-4 à CA-6 | accommodée | 2026-12-02 |
+| O-017 | O | relecteur M5 papier sans signature | accommodée | 2026-12-02 |
+| O-018 | O | relecteur M6 plan non mis à jour | accommodée | 2026-12-02 |
+| O-019 | O | relecteur M7 double achat Prediction | accommodée | 2026-12-02 |
+| O-020 | O | relecteur M8 TA bloquante | accommodée | 2026-12-02 |
+| O-021 | O | relecteur M9 verrou d instance | accommodée | 2026-12-02 |
+| O-022 | O | relecteur M10 audit à rejuger | accommodée | 2026-12-02 |
+| O-023 | O | relecteur mineurs m1 à m12 | triés | 2026-12-02 |
+| R-007 | R | API Kalshi V2 connue par le code Nautilus seulement | ouvert | 2026-12-02 |
 
 ---
 
@@ -284,3 +301,135 @@ Source : pré-mortem isolé (sous-agent neuf, lecture seule), rapport reçu à 2
 - **Énoncé** : parce que la fermeture brutale de la console Windows ne laisse pas le temps d'annuler, des ordres limites Polymarket ou Kalshi peuvent rester au repos, ce qui exposerait l'humain à un fill non suivi (CA-4, CA-5, CA-10).
 - **Réponse** : réduire et accepter le reste. `on_stop` annule ; Ctrl+C documenté ; réconciliation au démarrage suivant ; ordres de taille bornée par le RiskGuard.
 - **Détection** : `doctor` (lecture des ordres ouverts par plateforme, si clés).
+
+## Décisions et objections issues du relecteur indépendant (P4, rapport reçu à 22:38Z)
+
+### D-012 · Kalshi par un adaptateur BroTrading en Python, dans le nœud unique · acceptée par délégation · 2026-12-02T22:47Z
+- **Classe** : T2 (code local, adaptateur remplaçable).
+- **Contexte** : l'adaptateur Kalshi de Nautilus n'accepte les ordres que sur un nœud dédié Kalshi avec `LiveRiskEngineConfig.bypass=true`, « Do not enable bypass on a mixed-adapter node » (`docs10/docs/integrations/kalshi.md:649-656`, `:1282-1283`). Un seul `LiveNode` est permis par processus (relecteur, [OUTIL]). Le Sandbox ne sait pas ouvrir d'exposition NO (`kalshi.md:944`). MARKET n'est pas implémenté (`kalshi.md:596`). Le WebSocket ne se reconnecte pas tout seul (`kalshi.md:1270`).
+- **Options** (critères et poids écrits avant la notation, échelle 1/3/9) :
+  - Critères : sûreté de l'argent (moteur de risque actif, pas de bypass) ×3 ; parité papier/live ×3 ; preuve locale, dont les vecteurs de signature de CA-5, ×2 ; coût de construction et de maintenance ×2 ; un seul processus pour l'humain ×2 ; qualité de la source ×2.
+  - **K-A** : deux processus orchestrés par le CLI, adaptateur Nautilus en bypass. 3·3 + 3·3 + 2·3 + 2·3 + 2·3 + 2·9 = **54**.
+  - **K-D** : profil Kalshi séparé, deux consoles. 3·3 + 3·3 + 2·3 + 2·9 + 2·1 + 2·9 = **62**.
+  - **K-B** : adaptateur Python maison. 3·9 + 3·9 + 2·9 + 2·1 + 2·9 + 2·3 = **98**.
+- **Décision** : K-B.
+  - **Données** : REST public, sans clé (F-032) : `GET /markets`, `/markets/{ticker}`, `/markets/{ticker}/orderbook`, interrogés à intervalle avec reprise sur erreur.
+  - **Instruments** : `<ticker>-YES.KALSHI` et `<ticker>-NO.KALSHI` (BinaryOption USD). La cotation NO est dérivée du carnet YES (bid_no = 1 − ask_yes).
+  - **Ordres** : LIMIT seulement (assistant « limite marketable »), API V2 `POST /portfolio/events/orders` (`side` bid/ask du carnet YES, `price` en dollars à 4 décimales, `count`, `client_order_id`, `reduce_only`). Acheter NO à p = ask YES à 1 − p.
+  - **Netting** : refus d'ouvrir le côté opposé tant qu'une position existe sur le même ticker, car Kalshi nette YES et NO.
+  - **Signature** : RSA-PSS SHA-256 de `timestamp_ms + METHOD + chemin sans query` (bibliothèque `cryptography`).
+  - **Annulation** : `DELETE /portfolio/events/orders/{order_id}`.
+  - **Lecture** : `GET /portfolio/orders`, `/portfolio/positions`, `/portfolio/fills`, `/portfolio/balance`.
+- **Sources** : code de l'adaptateur Rust de Nautilus au commit `c448352` (`crates/adapters/kalshi/src/http/client.rs`, `http/query.rs:265`, `http/models.rs`, `common/credential.rs`), lu comme référence d'API (LGPL : aucune recopie de code) ; `kalshi.md`.
+- **Sensibilité** : si l'API V2 diffère de ce code, le live Kalshi échoue. La sonde démo de l'humain le détecte sans argent (R-007).
+- **Coût de retour** : moyen (remplacer l'adaptateur par le nœud dédié K-D).
+
+### D-004 · rejugée le 2026-12-02T22:47Z avec les faits du relecteur (O-022) · maintenue
+- Barème d'`AUDIT_FONDATION.md` §2, réappliqué. K1 pour A passe de 3 à 1 : seul Polymarket est encore couvert nativement, Kalshi passant par D-012. K1 pour D passe de 3 à 1 : Kalshi en HTTP direct n'est pas natif.
+- **A** = 3·1 + 3·9 + 2·9 + 2·9 + 2·9 + 2·3 + 1·1 = **91**.
+- **D** = 3·1 + 3·1 + 2·9 + 2·1 + 2·9 + 2·9 + 1·9 = **71**.
+- **Point de bascule** : si K2 de A tombait à 3 (Sandbox inutilisable pour les marchés de prédiction), A = 73 contre D = 71. Jalon : IT-06, IT-10 et IT-12 prouvent le papier sur BinaryOption ; sinon, rouvrir D-004.
+
+### D-013 · Révision du plan en v2 avant le gel · acceptée par délégation · 2026-12-02T22:47Z
+- **Changements d'items** (avant le gel, tracés ici pour M6) :
+  - nouveaux items IT-19 (`polymarket setup`) et IT-20 (exécution Kalshi) ;
+  - IT-12 = données, découverte et signature Kalshi ;
+  - un fichier d'oracle par item, qui remplace les sélections `-k` non discriminantes (O-015) ;
+  - découverte des marchés dans chaque item de plateforme ;
+  - réconciliation dans chaque item d'exécution ;
+  - nouveau lot 5 Kalshi, soit 9 lots (0 à 8, dans la tolérance) ;
+  - IT-10 : vente partielle par `POST /orders` (O-007) ;
+  - IT-08 : signature partielle, fixture à 2 signataires (O-001) ;
+  - IT-03 : verrou d'instance (O-021) ;
+  - IT-14 et IT-15 non bloquants (O-020).
+- **Interprétation de CA-4** (« live via le client officiel ») : l'adaptateur Polymarket de Nautilus implémente le protocole officiel CLOB V2. Le SDK officiel `polymarket-client` sert à l'accueil (identifiants L2, wallet). `py-clob-client` est archivé (F-020).
+
+### D-014 · Preuve live de CA-4 par sonde humaine · acceptée par délégation · 2026-12-02T22:47Z
+- **Décision** :
+  - En local : câblage, découverte des marchés et cycle limite / annulation / positions en papier (Sandbox, instrument Polymarket tiré d'une fixture).
+  - En live : la colonne « vérification » de CA-4 prévoyait déjà la vérification humaine. Sonde `brotrading probe polymarket` (lecture), puis premier ordre minuscule décrit dans `GESTES_PROD`.
+  - CA-5 se prouve en local grâce à D-012 (doublures HTTP + vecteurs de signature), puis par la sonde démo.
+- **Coût de retour** : nul.
+
+### D-015 · Serveur webhook en bibliothèque standard · acceptée par délégation · 2026-12-02T22:47Z
+- **Décision** : `http.server.ThreadingHTTPServer` dans un thread démon. Le thread ne fait que valider la requête et déposer le signal dans une `queue.Queue` bornée. Le thread du nœud vide la file (O-003). Pas de liste d'IP : derrière un tunnel, l'IP vue est celle du tunnel (O-023, m2).
+- **Pourquoi** : aucune dépendance ajoutée. Tranche l'alternative laissée ouverte par `RECHERCHE.md:98` (aiohttp ou starlette).
+- **Coût de retour** : faible.
+
+### H-009 · reformulée le 2026-12-02T22:47Z
+- La surcharge intercepte `self.submit_order(...)` et les appels de la classe de base, mais pas un appel délibéré `Strategy.submit_order(self, o)`, ni `close_*`, ni les chemins internes Rust (relecteur, [OUTIL]). La garde protège contre les erreurs, pas contre une stratégie hostile. Le second filet est `LiveRiskEngineConfig.max_notional_per_order` (O-014).
+
+### O-012 · relecteur B1 · Kalshi live incompatible avec un nœud mixte avec risque · accommodée → D-012
+
+### O-013 · relecteur M1 · papier ≠ live pour Kalshi et Polymarket · accommodée
+- Des règles de forme d'ordre par plateforme (`venues/<plateforme>/rules.py`) s'appliquent dans `BroStrategy`, à l'identique en papier et en live. Test : la même stratégie reçoit le même refus dans les deux modes.
+  - **Jupiter** : MARKET ; achat en quantité de quote, vente en quantité de base.
+  - **Jupiter Prediction** : achat en quote (≥ 5 USD), vente en contrats.
+  - **Kalshi** : LIMIT seulement ; YES et NO sans les deux côtés à la fois.
+  - **Polymarket** : MARKET BUY en quote (`polymarket.md:850-852`).
+
+### O-014 · relecteur M2 · RiskGuard contournable, mauvais type de config · accommodée en partie
+- **Accommodée** :
+  - `LiveRiskEngineConfig(max_notional_per_order=…)`, dérivé de `max_order_usd` pour chaque instrument coté en USD ou équivalent, passé par `with_risk_engine_config` (vérifié à 22:42Z). Un instrument sans conversion en USD est refusé à la config.
+  - Test avec une stratégie hostile (`Strategy.submit_order(self, o)` sur un ordre trop gros) : l'ordre est refusé par le moteur (`NOTIONAL_EXCEEDS_MAX_PER_ORDER`).
+  - `close_*` et `market_exit` sont surchargés dans `BroStrategy` pour être journalisés. Ils restent permis sous kill switch, parce qu'ils réduisent l'exposition.
+- **Non accommodée** : empêcher un appel délibéré à la classe Nautilus. Les stratégies sont le code de l'humain ; le filet du moteur borne la taille. Écrit dans le README.
+
+### O-015 · relecteur M3 · vérifications non discriminantes · accommodée
+- Un fichier d'oracle par item ; la commande de vérification lance ce fichier seul. Le harnais compte « N passés, 0 échec, N > 0 » : le code 5 (aucun test) vaut échec. Q6 (429) est un test nommé de l'oracle d'IT-07.
+
+### O-016 · relecteur M4 · couverture partielle de CA-4 à CA-6, identifiants introuvables · accommodée
+- **Découverte des marchés** : `brotrading markets <plateforme> <recherche>` affiche des identifiants prêts à coller dans la config.
+  - Jupiter : recherche de jetons, mint et décimales ;
+  - Jupiter Prediction : `GET /events` ;
+  - Kalshi : `GET /markets` public ;
+  - Polymarket : client public du SDK officiel.
+- **CA-5** : D-012 + vecteurs de signature.
+- **CA-4** : D-014.
+- **Réconciliation** : chaque client d'exécution maison fournit ses rapports (ordres, fills, positions, compte), testés sur fixtures ; le live active la réconciliation.
+
+### O-017 · relecteur M5 · le papier ne signe jamais Jupiter · accommodée (= O-001), maintenant dans IT-08 et IT-16
+
+### O-018 · relecteur M6 · plan non mis à jour · accommodée → D-013, PLANNING v2, FEATURES v2
+
+### O-019 · relecteur M7 · `/execute` ambigu Prediction = double achat · accommodée
+- Invariant I4 étendu : avant tout nouvel `/orders` sur le même marché, relire `GET /orders/status/{orderPubkey}`. Statut illisible → kill switch. Test dans IT-10.
+
+### O-020 · relecteur M8 · TA et recherche bloquent la boucle du nœud · accommodée
+- TA et Firecrawl tournent dans un pool de threads avec un délai maximal. `tradingview-ta` est appelé avec `timeout` explicite, car `None` par défaut (`main.py:245`). Les résultats reviennent à la stratégie par la file vidée sur le thread du nœud (`on_research`) ou par un cache lu sans blocage (`self.ta.latest`).
+- Test : un fournisseur qui bloque 5 s ne retarde pas les minuteries de la stratégie.
+
+### O-021 · relecteur M9 · aucun verrou d'instance · accommodée
+- Verrou exclusif `<data_dir>/brotrading.lock` (`msvcrt.locking` sous Windows, `fcntl` ailleurs) ; un second `run` est refusé avec un message clair. Test dans IT-03.
+
+### O-022 · relecteur M10 · audit à rejuger · accommodée → D-004 rejugée (91 contre 71), addendum dans AUDIT_FONDATION
+
+### O-023 · relecteur, mineurs m1 à m12 · triés
+- **m1** · accommodée : données Kalshi publiques et réelles en papier (D-012).
+- **m2** · accommodée : liste d'IP retirée (D-015).
+- **m3** · accommodée : I2 couvre tous les secrets (secret du webhook, clé Jupiter, identifiants L2, PEM Kalshi). Le champ `secret` est retiré avant toute journalisation ; aucune config Nautilus n'est journalisée. Test : journaux d'une exécution papier sans aucun des secrets factices.
+- **m4** · accommodée : scan de secrets dans la vérification d'IT-00 ; `.gitignore` Python + `*.pem`, `*.key`, `brotrading.yaml`.
+- **m5** · accommodée : IT-18 résout depuis `uv.lock` (`uv export --frozen` puis `uv pip compile`) ; `requires-python = ">=3.13,<3.16"` ; Windows ARM exclu, écrit au README.
+- **m6** · accommodée : chaque stratégie déclare un modèle `Params` pydantic avec `extra = forbid`.
+- **m7** · accommodée : soldes papier dans la devise de règlement de chaque plateforme (USD Kalshi, pUSD Polymarket, USDC Jupiter).
+- **m8** · accommodée en partie :
+  - `brotrading init` écrit la config d'exemple, et un `run` sans config le propose en français ;
+  - la console affiche les journaux BroTrading en français, ceux de Nautilus à partir de WARN, sans couleurs ;
+  - l'arrêt d'environ 10 s est documenté. Non accommodé : le texte anglais de Nautilus dans le fichier journal.
+- **m9** · accommodée : matrice CA-11 corrigée (MCP Jupiter officiel en lecture-écriture `mcp.jup.ag`, CLI `jup` ; l'API reste le choix, selon l'ordre du brief).
+- **m10** · accommodée : paires Jupiter déclarées par mint et décimales ; `markets jupiter` les trouve.
+- **m11** · sans objet : pas de WebSocket Kalshi (D-012) ; les pollers reprennent après une erreur réseau (test).
+- **m12** · accommodée :
+  - CA-4 : D-013 ;
+  - IT-01 rattaché à CA-1 et CA-2 ;
+  - « journalise » et « refus journalisé » ajoutés aux descriptions d'IT-06 et IT-05 ;
+  - injection de `self.research` testée dans IT-15 ;
+  - http.server tranché (D-015).
+
+### R-007 · ouvert · priorité M
+- **Énoncé** : parce que l'API Kalshi V2 n'est connue ici que par le code de l'adaptateur Nautilus (docs officielles injoignables), l'adaptateur maison peut mal former un ordre, ce qui ferait échouer le live Kalshi (CA-5).
+- **Réponse** : réduire.
+  - Doublures tirées des modèles Rust.
+  - Sonde démo obligatoire avant tout live Kalshi (`GESTES_PROD`), sans argent réel.
+  - Refus franc sur toute réponse inconnue (statut inconnu = rejet explicite).
+- **Détection** : `brotrading probe kalshi` en démo.

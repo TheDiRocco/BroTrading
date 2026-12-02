@@ -104,7 +104,8 @@
 | P1 | G1 OK : base NautilusTrader v2 rc10 (D-004) | `AUDIT_FONDATION.md` |
 | P2 | G2 OK : 8 fiches, 70 faits | `RECHERCHE.md` |
 | P3 | G3 OK : planning v1, 19 items, 8 lots | `docs/PLANNING.md`, `FEATURES.json` |
-| P4 | en cours | — |
+| P4 | G4 OK : plan gelé v2 (23 objections répondues, D-012 à D-015) | `docs/PLANNING.md` v2, `REGISTRE.md` O-001 à O-023 |
+| P5 | à faire | — |
 
 ## Constats et améliorations relevés en route
 
@@ -133,3 +134,10 @@
 | 2026-12-02 22:25Z · 23:25 | P3 | GATE | `G3 : CA-1..CA-11 reliés à 19 items (FEATURES.json _couverture), CA-12 à G1 ; chaque item a sa commande de vérification ; 8 lots ordonnés par dépendances puis risque (socle, cœur, exécution signée Jupiter avant le reste) ; section mise en production (PLANNING §14) → OK` | `docs/PLANNING.md`, `FEATURES.json` |
 | 2026-12-02 22:25Z · 23:25 | P3 | ÉCART | les heures des entrées marquées 22:26Z à 22:53Z (G1 à G2) ont été estimées, pas lues à l'horloge : `date -u` donne 22:25Z à G3. L'ordre des entrées est juste, leurs heures non ; elles restent telles quelles (journal en ajout seul). Désormais chaque entrée prend l'heure de `date -u`. | `date -u +%Y-%m-%dT%H:%MZ` → `2026-12-02T22:25Z` |
 | 2026-12-02 22:30Z · 23:30 | P4 | BLOCAGE | push refusé à nouveau (403) ; `add_repo` (accès push) refusé par le classifieur du mode auto, non contourné ; bundle git régénéré (`cfe211e`) et envoyé à l'humain ; D-006 reste en attente | `git push` → `remote: Claude doesn't have GitHub access to TheDiRocco/BroTrading` |
+| 2026-12-02 22:33Z · 23:33 | P4 | ACTION | pré-mortem isolé reçu : 10 causes + V1 à V10 outillées ; recontrôlé V9, V10 (spec), V7 (SDK Polymarket), absence de réglage d'état de trading rc10 | `REGISTRE.md` O-001 à O-011 |
+| 2026-12-02 22:38Z · 23:38 | P4 | ACTION | relecteur indépendant reçu : 1 bloquant, 10 majeurs, 12 mineurs ; B1 recontrôlé dans `kalshi.md:649-656` ; `LiveRiskEngineConfig` + `with_risk_engine_config` vérifiés | `REGISTRE.md` O-012 à O-023 |
+| 2026-12-02 22:47Z · 23:47 | P4 | DÉCISION | D-012 Kalshi par adaptateur BroTrading (98 contre 62 et 54) ; D-004 rejugée et maintenue (91 contre 71) ; D-013 plan v2 ; D-014 preuve live CA-4 par sonde ; D-015 serveur webhook stdlib | `REGISTRE.md`, `AUDIT_FONDATION.md` §9 |
+| 2026-12-02 22:51Z · 23:51 | P4 | ACTION | checklist des modes d'échec (MAST) : spec respectée (`FEATURES.json` _couverture : CA-1 à CA-12) ; pas de boucle (push retenté à chaque gate, bloqué par D-006, pas une boucle) ; état non perdu (handoff réécrit à cette gate, relu seul) ; questions humaines posées (D-006) ou rangées en GESTES_PROD (polymarket setup, sondes) ; vérifications réelles (spikes, recontrôles ci-dessus) ; décisions appliquées au plan (D-012 à D-015 dans PLANNING v2) ; aucune victoire déclarée (0 item passing) ; aucun test encore écrit | ce journal |
+| 2026-12-02 22:51Z · 23:51 | P4 | GATE | `G4 : aucune question « avant le code » ouverte (PLANNING §18) ; D-006 en attente humain, aucun lot n'en dépend (seule la livraison par push) ; 23 objections toutes répondues (accommodées, en partie avec raison, ou non accommodées avec raison) ; pré-mortem traité ; risques H : R-001 → I1, I3, IT-03, IT-05 ; R-002 → I2, IT-02, scan de secrets ; plan gelé v2 → OK` | `docs/PLANNING.md` v2, `FEATURES.json` v2 |
+| 2026-12-02 22:51Z · 23:51 | P4 | DÉCISION | plan gelé v2 | `docs/PLANNING.md` |
+| 2026-12-02 22:51Z · 23:51 | P4 | HANDOFF | handoff réécrit (P5, G4 passée) | `HANDOFF.md` |

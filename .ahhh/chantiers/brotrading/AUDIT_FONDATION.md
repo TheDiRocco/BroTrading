@@ -121,3 +121,27 @@ Aucune plateforme n'exige le repli MCP.
 ## 8. Baseline
 
 Green field : sans objet pour BroTrading. Baseline des voisins : `nautilus_trader==2.0.0rc10` installé et fonctionnel (§4).
+
+## 9. Addendum P4 (2026-12-02T22:50Z) : faits nouveaux et choix rejugé
+
+Source : relecteur indépendant (O-012, O-022), faits vérifiés dans la doc rc10.
+
+**Faits nouveaux** :
+- L'adaptateur Kalshi de Nautilus n'accepte les ordres que sur un nœud dédié Kalshi en `LiveRiskEngineConfig.bypass=true` (`docs10/docs/integrations/kalshi.md:649-656`).
+- Un seul `LiveNode` est permis par processus.
+- Le Sandbox ne sait pas ouvrir d'exposition NO Kalshi (`kalshi.md:944`).
+- MARKET n'est pas implémenté pour Kalshi (`kalshi.md:596`).
+
+**Choix rejugé** :
+- Kalshi passe par un adaptateur BroTrading en Python (D-012).
+- Avec le même barème (§2), K1 de A et K1 de D valent 1. Résultat : A = **91**, D = **71**, et D-004 est maintenue.
+- Point de bascule : K2 de A à 3 (A = 73). Jalon : le papier sur BinaryOption, prouvé par IT-06, IT-10 et IT-12.
+
+**Matrice d'interaction, v2** (remplace §6 pour Jupiter et Kalshi) :
+
+| Plateforme | Mode retenu | Pourquoi | Alternatives officielles écartées |
+|---|---|---|---|
+| Jupiter Swap | API REST Swap V2 + signature locale partielle (solders) | API d'abord, selon le brief | CLI officielle `jup` (pré-v1 : Spot, Perps, Lend) ; MCP officiel `https://mcp.jup.ag` (lecture-écriture, 72 outils, dont Swap et Prediction : `ai/trading-mcp.mdx:5`) |
+| Jupiter Prediction | API REST `prediction/v1` (bêta) + signature locale | API d'abord | MCP officiel `mcp.jup.ag` |
+| Polymarket | API CLOB V2 via l'adaptateur Nautilus ; accueil par le SDK officiel `polymarket-client` | API, adaptateur maintenu | `py-clob-client` (archivé) |
+| Kalshi | API REST V2 via l'adaptateur BroTrading (D-012) | API d'abord ; un seul nœud avec le risque actif | adaptateur Nautilus (nœud dédié en bypass) ; SDK `kalshi_python_sync` (propriétaire) |
