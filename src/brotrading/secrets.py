@@ -22,10 +22,10 @@ SOLANA_KEY = "solana_private_key"
 EVM_KEY = "evm_private_key"
 JUPITER_API_KEY = "jupiter_api_key"
 KALSHI_API_KEY_ID = "kalshi_api_key_id"
-POLYMARKET_API_KEY = "polymarket_api_key"
-POLYMARKET_API_SECRET = "polymarket_api_secret"  # noqa: S105 - nom du secret
-POLYMARKET_PASSPHRASE = "polymarket_passphrase"  # noqa: S105 - nom du secret
-WEBHOOK_SECRET = "tradingview_webhook_secret"  # noqa: S105 - nom du secret
+POLYMARKET_API_KEY = "polymarket_api_key"  # secret-scan: allow nom
+POLYMARKET_API_SECRET = "polymarket_api_secret"  # noqa: S105  secret-scan: allow nom
+POLYMARKET_PASSPHRASE = "polymarket_passphrase"  # noqa: S105  secret-scan: allow nom
+WEBHOOK_SECRET = "tradingview_webhook_secret"  # noqa: S105  secret-scan: allow nom
 
 KNOWN_SECRETS = (
     SOLANA_KEY, EVM_KEY, JUPITER_API_KEY, KALSHI_API_KEY_ID,
