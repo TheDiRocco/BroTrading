@@ -178,10 +178,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it02_wallet.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify.py --item IT-02 → VERT : test_it02_wallet.py 8 passés, 0 échec (log .ahhh/run/verify/20261202T231310Z-item-IT-02.log). Rouge au P5 : 8 échecs. Coffre Windows réel : vérification humaine (wallet show).",
+      "maj": "2026-12-02T23:13Z"
     },
     {
       "id": "IT-03",
