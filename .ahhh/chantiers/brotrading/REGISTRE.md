@@ -24,6 +24,7 @@
 | D-005 | D | Gel du périmètre (G1) | acceptée par délégation | 2026-12-02 |
 | H-007 | H | Une soumission Jupiter échouée de façon ambiguë se relit par signature, sans resoumission | non vérifiée | 2026-12-02 |
 | R-005 | R | API Python de Nautilus v2 mouvante (release candidate) | ouvert | 2026-12-02 |
+| D-006 | D | Accès GitHub en écriture pour pousser la branche | en attente humain | 2026-12-02 |
 
 ---
 
@@ -72,6 +73,14 @@
 - **Décision** : périmètre = CA-1 à CA-12 (`JOURNAL.md` §Lancement), avec ces précisions issues de l'audit : Polymarket et Kalshi par les adaptateurs Nautilus ; Jupiter Swap et Jupiter Prediction par des adaptateurs Python BroTrading ; mode papier via `SandboxExecutionClient` ; TradingView par webhook → signal du bus ; Firecrawl = port + adaptateur minimal + sonde.
 - **Hors** : client Firecrawl complet, interface web, stratégie LLM, serveur MCP.
 - **Coût de retour** : nul.
+
+### D-006 · Accès GitHub pour le push · en attente humain · 2026-12-02T22:29Z
+- **Classe** : T1 frontière externe (cas c : accès que seul l'humain détient).
+- **Contexte** : `git push -u origin claude/loving-einstein-ag5cc1` → 403, « Claude doesn't have GitHub access to TheDiRocco/BroTrading ». La machine est éphémère : sans push, le travail est perdu quand le conteneur est récupéré.
+- **Options** : (1) l'humain connecte GitHub et installe l'app Claude sur le dépôt, puis je pousse ; (2) repli : un `git bundle` de la branche, envoyé comme fichier à l'humain.
+- **Recommandation** : (1), et (2) en filet à chaque gate tant que (1) n'est pas fait.
+- **Bloqué** : seulement la livraison par push (G7). Tout le reste avance.
+- **Ping** : message groupé + notification du 2026-12-02T22:30Z.
 
 ## H — Hypothèses
 

@@ -120,3 +120,4 @@
 | 2026-12-02 22:19Z · 23:19 | P1 | CONSTAT | `py-clob-client` (Polymarket) archivé et « no longer functional » ; remplacé par `polymarket-client` | `py-clob-client/README.md:1-7` |
 | 2026-12-02 22:25Z · 23:25 | P1 | DÉCISION | D-004 base NautilusTrader v2 rc10 ; D-005 gel du périmètre | `REGISTRE.md` |
 | 2026-12-02 22:26Z · 23:26 | P1 | GATE | `G1 : grille §7 répondue (AUDIT_FONDATION.md) ; incertitudes H-002..H-007 sous budget, aucune sous veto non traitée (intégrité des ordres → H-007 testée en P6 ; secrets → R-002) ; baseline voisins = spike rc10 OK ; périmètre gelé D-005 → OK` | `AUDIT_FONDATION.md` |
+| 2026-12-02 22:29Z · 23:29 | P1 | BLOCAGE | push refusé (403, aucun accès GitHub de Claude au dépôt) ; ping D-006 ; bloqué : livraison par push seulement ; en attendant : P2 à P6 en local, bundle git en filet | `git push` → `remote: Claude doesn't have GitHub access to TheDiRocco/BroTrading` |
