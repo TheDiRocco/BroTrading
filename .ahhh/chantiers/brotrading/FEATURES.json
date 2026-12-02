@@ -28,8 +28,8 @@
     },
     {
       "id": "IT-18", "lot": 0, "critere": "CA-1",
-      "description": "Les dépendances se résolvent pour Windows x86_64 / Python 3.13 (roues binaires disponibles pour nautilus_trader et solders).",
-      "verification": ["uv pip compile pyproject.toml --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary nautilus-trader --only-binary solders -q -o .ahhh/run/tmp/win-requirements.txt"],
+      "description": "Les dépendances se résolvent pour Windows x86_64 / Python 3.13 (roues binaires pour toutes les dépendances : aucun compilateur requis sur le poste).",
+      "verification": ["uv pip compile pyproject.toml --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: -q -o .ahhh/run/tmp/win-requirements.txt"],
       "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
     },
     {

@@ -12,10 +12,10 @@
 | D-003 | D | Pas de validation contre les vraies API depuis le conteneur ; doublures fidèles à la doc | acceptée par délégation | 2026-12-02 |
 | H-001 | H | Fuseau de l'humain : Europe/Zurich | non vérifiée | 2026-12-02 |
 | H-002 | H | Bot = moteur à stratégies enfichables (règles, puis LLM) | non vérifiée | 2026-12-02 |
-| H-003 | H | TradingView = webhooks d'alertes + lecture TA non officielle | non vérifiée | 2026-12-02 |
-| H-004 | H | Firecrawl : port + adaptateur minimal maintenant, client complet en phase 2 | non vérifiée | 2026-12-02 |
-| H-005 | H | Phantom : clé d'un compte dédié exportée, ou signature manuelle | non vérifiée | 2026-12-02 |
-| H-006 | H | Windows natif, Python ≥ 3.11, sans WSL | non vérifiée | 2026-12-02 |
+| H-003 | H | TradingView = webhooks d'alertes + lecture TA non officielle | vérifiée (P2, sources C/D) | 2026-12-02 |
+| H-004 | H | Firecrawl : port + adaptateur minimal maintenant, client complet en phase 2 | vérifiée (P2, code Firecrawl) | 2026-12-02 |
+| H-005 | H | Phantom : clé d'un compte dédié exportée, ou signature manuelle | vérifiée → D-007 | 2026-12-02 |
+| H-006 | H | Windows natif, Python ≥ 3.11, sans WSL | partiellement vérifiée (roues win_amd64) | 2026-12-02 |
 | R-001 | R | Perte d'argent réel par un ordre non voulu | ouvert | 2026-12-02 |
 | R-002 | R | Fuite d'une clé privée | ouvert | 2026-12-02 |
 | R-003 | R | Écart entre doublures et API réelles | ouvert | 2026-12-02 |
@@ -29,6 +29,10 @@
 | D-008 | D | Mode papier = SandboxExecutionClient de Nautilus pour toutes les plateformes | acceptée par délégation | 2026-12-02 |
 | D-009 | D | Jupiter : Swap V2 (/swap/v2/order + /execute) en httpx + solders, sans jup-python-sdk | acceptée par délégation | 2026-12-02 |
 | H-008 | H | Une vente Jupiter Prediction ferme la position entière | non vérifiée | 2026-12-02 |
+| H-009 | H | Une sous-classe de `Strategy` porte ses paramètres et intercepte `submit_order` | vérifiée (spike) | 2026-12-02 |
+| H-010 | H | Le Sandbox accepte un MARKET en quantité de quote | vérifiée (spike) | 2026-12-02 |
+| D-010 | D | Contrat de configuration `brotrading.yaml` | acceptée par délégation | 2026-12-02 |
+| D-011 | D | Politique de dépendances (lock, carence 14 j, roues binaires Windows) | acceptée par délégation | 2026-12-02 |
 
 ---
 
@@ -105,6 +109,19 @@
 - **Pourquoi** : F-001 à F-006 ; le SDK officiel vise l'API Ultra, remplacée.
 - **Coût de retour** : faible.
 
+### D-010 · Contrat de configuration `brotrading.yaml` · acceptée par délégation · 2026-12-02T22:28Z
+- **Classe** : T2 en local ; devient un contrat avec l'humain dès qu'il écrit sa config (à relire en tête du rapport).
+- **Décision** : un seul fichier YAML validé par pydantic (`extra = forbid`) : `mode`, `strategy`, `strategies.<nom>`, `venues.<plateforme>`, `risk`, `tradingview`, `research`, `paper`. Aucune clé privée ni secret dans ce fichier : seulement des noms de variables d'environnement ou des chemins de fichiers. `mode: paper` par défaut.
+- **Pourquoi** : CA-2 (changer de stratégie = changer un nom), CA-8 et R-002 (secrets hors config).
+- **Coût de retour** : faible avant le premier usage ; ensuite, migration de la config de l'humain.
+
+### D-011 · Politique de dépendances · acceptée par délégation · 2026-12-02T22:28Z
+- **Classe** : T2.
+- **Décision** : uv + `uv.lock` (hachages) ; Python `>=3.13,<3.14` ; délai de carence de 14 jours (`[tool.uv] exclude-newer`), sauf `nautilus-trader` épinglé à `2.0.0rc10` (D-004, publiée le 2026-11-30, spikée) ; résolution Windows en roues binaires seulement (IT-18).
+- **Preuve** : `uv pip compile … --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all:` → rc=0, 43 paquets (2026-12-02T22:27Z).
+- **Pourquoi** : chaîne d'approvisionnement (versions trop récentes non éprouvées), installation sans compilateur sur le poste de l'humain.
+- **Coût de retour** : faible.
+
 ## H — Hypothèses
 
 ### H-001 · Fuseau Europe/Zurich · non vérifiée
@@ -113,23 +130,29 @@
 ### H-002 · Moteur à stratégies enfichables · non vérifiée
 - **Pourquoi** : « changer de stratégie simplement » + mention MCP et recherche web. **Si fausse** (l'humain voulait un agent LLM d'abord) : le moteur reste la base ; une stratégie LLM s'ajoute comme plugin. **Test** : relecture humaine du rapport.
 
-### H-003 · TradingView par webhooks + TA non officielle · non vérifiée
-- **Test** : fiche P2 TradingView.
+### H-003 · TradingView par webhooks + TA non officielle · vérifiée (P2)
+- **Test** : fiche P2 TradingView. **Preuve** : `RECHERCHE.md` fiche 5 (aucune API de trading publique ; webhooks d'alertes ; `tradingview-ta` archivé, anneau Caution). Sources C/D : reconfirmation en P7.
 
-### H-004 · Firecrawl : port + adaptateur minimal · non vérifiée
-- **Test** : fiche P2 Firecrawl (forme de l'API auto-hébergée).
+### H-004 · Firecrawl : port + adaptateur minimal · vérifiée (P2)
+- **Test** : fiche P2 Firecrawl. **Preuve** : `RECHERCHE.md` fiche 7 (routes `/v2/scrape`, `/v2/search`, `/health/*`, port 3002, sans auth par défaut, lues dans le code source).
 
-### H-005 · Phantom : clé exportée d'un compte dédié, ou signature manuelle · non vérifiée
-- **Test** : fiche P2 Phantom.
+### H-005 · Phantom : clé exportée d'un compte dédié, ou signature manuelle · vérifiée → D-007
+- **Test** : fiche P2 Phantom. **Preuve** : `RECHERCHE.md` fiche 6 ; tranchée par D-007.
 
-### H-006 · Windows natif · non vérifiée
-- **Test** : P1 (support Windows de la base retenue), vérification humaine.
+### H-006 · Windows natif · partiellement vérifiée
+- **Test** : P1 (support Windows de la base retenue), vérification humaine. **Preuve partielle** (2026-12-02T22:22Z) : PyPI publie `nautilus_trader-2.0.0rc10-cp313-cp313-win_amd64.whl` et `solders-0.29.0-cp310-abi3-win_amd64.whl`. Python 3.13 exigé par Nautilus v2 (≥ 3.11 du CA-1 satisfait). Reste : résolution complète (IT-18) et premier lancement par l'humain (GESTES_PROD).
 
 ### H-007 · Pas de resoumission après un échec ambigu · non vérifiée
 - **Pourquoi** : une transaction Solana porte un blockhash récent ; la relire par signature dit si elle a abouti. **Si fausse** : double exécution. **Test** : test de l'adaptateur Jupiter (lot Jupiter).
 
 ### H-008 · Vente = fermeture de la position entière · non vérifiée
 - **Pourquoi** : `DELETE /positions/{positionPubkey}` ne prend que `ownerPubkey` (F-013). **Si fausse** : ventes partielles possibles, à exposer plus tard. **Test** : sonde humaine.
+
+### H-009 · Sous-classe de `Strategy` avec paramètres et garde · vérifiée (spike)
+- **Pourquoi** : la classe de base `BroStrategy` doit recevoir ses paramètres et services, et faire passer tout ordre par le RiskGuard, même un appel direct à `submit_order`. **Preuve** : `spikes/spike_h009_h010.py` (`no allow` → `('guard','ok')` puis fill ; `no deny` → aucun fill). `Strategy.__new__` (PyO3) n'accepte que la config : surcharger `__new__`. **Si fausse** : garde contournable.
+
+### H-010 · MARKET en quantité de quote dans le Sandbox · vérifiée (spike)
+- **Pourquoi** : un achat Jupiter s'exprime en montant de quote (« acheter pour 20 USDC de SOL »). **Preuve** : `spikes/spike_h009_h010.py qq allow` → fill, frais 1.00 USD = 0,1 % de 1000 USD. **Si fausse** : achats exprimés en base, conversion par le dernier prix.
 
 ## R — Risques
 
