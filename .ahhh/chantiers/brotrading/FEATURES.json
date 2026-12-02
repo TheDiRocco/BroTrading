@@ -152,10 +152,10 @@
         "uv pip compile .ahhh/run/tmp/req-lock.txt --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: -q -o .ahhh/run/tmp/win-requirements.txt",
         "uv run pytest tests/acceptance/test_it18_windows.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify.py --item IT-18 → VERT : uv export --frozen rc=0 ; uv pip compile --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: rc=0 ; test_it18_windows.py 3 passés (log .ahhh/run/verify/20261202T230733Z-item-IT-18.log). Rouge au P5 : 3 échecs (workflow absent). Exécution réelle de la CI : geste humain (push bloqué, D-006).",
+      "maj": "2026-12-02T23:07Z"
     },
     {
       "id": "IT-01",
