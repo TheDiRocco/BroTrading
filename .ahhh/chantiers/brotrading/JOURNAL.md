@@ -1,0 +1,117 @@
+# Journal du chantier brotrading
+
+> **Écrit pour** : le propriétaire de BroTrading, et pour toi après une compaction. **Ajouts seulement, en fin de fichier.** La reprise lit les 40 dernières lignes.
+> **Fuseaux** : heures en UTC, plus l'heure de l'humain, Europe/Zurich, supposée (H-001).
+> **Sorties brutes** : `.ahhh/chantiers/brotrading/raw/`, ignoré par git.
+
+## Lancement
+
+- **Mandat (verbatim)** :
+
+> « Je veux un bot de trading
+>
+> Il doit avoir accèas à Trading view, pour la recherche Web j'ai un firecrawl local, on fera le client en phase 2 mais il doit etre pret a s'y connecter. Il doit pouvoir agir sur Jupiter : [Jupiter: The Home of Onchain Finance](https://jup.ag/?lang=fr) et sur Polymarket (jupiter a aussi un marché de prédction il doit aussi pouvoir agir dessus)
+> idem pour Kalshi. Si existant : privilégie l'interaction Via API, puis CLI et dernier fallback : MCP
+>
+> JE dois pouvoir lui changer de stratégie simplement et le connecter à un wallet : Phantom
+>
+> check ce qui existe coté OpenSource cela doit etre la base du projet, fais tes audit et check et détermine lequel est le meilleur puis go autonomie
+>
+> Le projet s'appelle : BroTrading
+>
+> Tu fais tout dans ton environnement Cloud Anthropic et une fois prêt on le runnera sur mon host Windows »
+
+- **Procédure suivie** : ahhh-autonomous-bro, tier L, branche `claude/loving-einstein-ag5cc1` (imposée par la machine, C-001).
+- **Règles tenues** : aucun ordre réel, aucune écriture sur une plateforme de trading, aucun secret dans le dépôt ; le seul geste distant est le push de la branche de session, imposé par la machine.
+
+### Interprétation
+
+| Phrase | Lecture retenue | Pourquoi | Hypothèse |
+|---|---|---|---|
+| « bot de trading » | un moteur qui exécute des stratégies interchangeables. Une stratégie peut être à règles (signaux TradingView, indicateurs) ou, plus tard, pilotée par un LLM à partir de la recherche web. | La mention de MCP et de la recherche web suggère un agent IA ; la demande « changer de stratégie simplement » suggère des stratégies à règles. Un moteur à stratégies enfichables couvre les deux : c'est la lecture la plus réversible. | H-002 |
+| « accès à Trading view » | (a) recevoir les alertes TradingView par webhook, la seule intégration officielle ; (b) lire les indicateurs et l'analyse technique par une bibliothèque open source non officielle | TradingView n'a pas d'API publique de données | H-003 |
+| « firecrawl local … prêt à s'y connecter » | un port `ResearchProvider` + configuration (`FIRECRAWL_URL`) + un adaptateur minimal et sa sonde de santé. Le client complet (crawl, extraction, usage par les stratégies) est en phase 2. | « on fera le client en phase 2 » | H-004 |
+| « agir sur Jupiter » | swaps spot via l'API officielle de Jupiter (aggrégateur Solana), signés par le wallet | jup.ag = agrégateur de swaps | — |
+| « marché de prédiction Jupiter » | l'API Prediction de Jupiter : lister, acheter, vendre, positions | brief | — |
+| « idem pour Kalshi » | lister, carnet, ordres, positions via l'API REST officielle de Kalshi | brief | — |
+| « API, puis CLI, puis MCP » | ordre de préférence par plateforme, documenté dans une matrice ; chaque choix est justifié | brief | — |
+| « connecter à un wallet Phantom » | Phantom est une extension de navigateur : un bot ne peut pas lui faire signer sans clic humain. Deux modes : (1) clé d'un compte Phantom dédié, exportée et lue depuis le coffre de Windows ou une variable d'environnement, signature automatique ; (2) mode « approbation » : la transaction est signée dans Phantom par l'humain. Décision en P2. | contrainte technique d'un wallet non custodial | H-005 |
+| « runner sur mon host Windows » | Python natif sous Windows, sans WSL ni Docker obligatoires ; procédure PowerShell | brief | H-006 |
+
+### Variables
+
+| Variable | Valeur | Classe | Source |
+|---|---|---|---|
+| Périmètre inclus | moteur, stratégies enfichables, connecteurs Jupiter swap, Jupiter Prediction, Polymarket, Kalshi, TradingView (webhook + TA), port Firecrawl, wallet Phantom, mode papier, garde-fous de risque | explicite + déduite | brief |
+| Périmètre exclu | client Firecrawl complet (phase 2), interface graphique, hébergement, stratégies rentables « garanties » | explicite (Firecrawl) / déduite | brief |
+| Dépôt, branche de départ | `TheDiRocco/BroTrading`, `909eec5` (README + .gitignore .NET) | explicite | `git log` |
+| Critères de succès | tourne sur Windows, stratégie changeable simplement, agit sur les 4 marchés, wallet Phantom | explicite | brief |
+| Contraintes | base open source auditée ; API > CLI > MCP ; Windows | explicite | brief |
+| Profondeur de tests | non dite : unitaires + contrats contre doublures HTTP + bout en bout en mode papier | inconnue → défaut | — |
+| Échéance | non dite | inconnue → aucune | — |
+| Orchestration | non dite : Ultracode OFF, un sous-agent à la fois | inconnue → défaut | SKILL.md §Orchestration |
+| Pings supplémentaires | non dits : grille par défaut | inconnue → défaut | — |
+| Langue du produit | français pour la doc ; code et identifiants en anglais | déduite | brief en français |
+
+### Critères d'acceptation
+
+| # | Quand… | Alors… | Vérifié par |
+|---|---|---|---|
+| CA-1 | on installe BroTrading sous Windows (Python ≥ 3.11) et lance `brotrading run` sans clé | le bot démarre en mode papier, exécute la stratégie configurée et journalise ses décisions, sans aucun ordre réel | test e2e papier (Linux) + vérification humaine Windows (GESTES_PROD) |
+| CA-2 | l'humain change `strategy:` dans la config, passe `--strategy <nom>`, ou dépose un fichier dans `strategies/` | la nouvelle stratégie tourne sans autre changement de code ; `brotrading strategies list` la montre | tests |
+| CA-3 | une stratégie demande un swap sur Jupiter | le connecteur obtient un devis, construit la transaction, la signe avec le wallet et l'envoie (live) ou la simule (papier) | tests de contrat contre doublure HTTP + vérification humaine |
+| CA-4 | une stratégie agit sur Polymarket | marchés listés, carnet lu, ordre limite placé et annulé, positions lues (live via le client officiel, papier simulé) | tests de contrat + vérification humaine |
+| CA-5 | une stratégie agit sur Kalshi | marchés, carnet, ordre, annulation, positions ; requêtes signées selon la doc officielle ; environnement démo sélectionnable | tests (dont vecteurs de signature) + vérification humaine en démo |
+| CA-6 | une stratégie agit sur le marché de prédiction de Jupiter | événements et marchés listés, achat et vente de positions, positions lues | tests de contrat + vérification humaine |
+| CA-7 | TradingView envoie une alerte webhook, ou une stratégie demande un indicateur | l'alerte authentifiée par secret devient un signal livré à la stratégie, une alerte non authentifiée est rejetée ; l'analyse technique est lue | tests |
+| CA-8 | l'humain relie son wallet Phantom | le bot signe avec le compte Phantom choisi (Solana, et EVM/Polygon pour Polymarket) sans jamais journaliser ni committer la clé ; adresse affichée par `brotrading wallet show` | tests + vérification humaine |
+| CA-9 | `FIRECRAWL_URL` est configurée | `brotrading doctor` sonde Firecrawl et le port `ResearchProvider` est disponible aux stratégies ; sans URL, le bot tourne sans lui | tests contre doublure |
+| CA-10 | une stratégie dépasse une limite de risque, ou le kill switch est actif | l'ordre est refusé avant tout appel au marché, et le refus est journalisé ; le mode live exige un double consentement explicite | tests |
+| CA-11 | on lit la doc | une matrice dit, par plateforme, le mode d'interaction retenu (API, CLI, MCP) et pourquoi | gate G3 + doc |
+| CA-12 | on lit le dossier | les bases open source candidates sont auditées, comparées sur critères écrits, la meilleure choisie avec preuves | gate G1 |
+
+### Périmètre provisoire (gelé à G1)
+
+- **Dans** : CA-1 à CA-12.
+- **Hors** : client Firecrawl complet ; interface web ; déploiement serveur ; garantie de rentabilité ; trading sur des marchés non nommés.
+- **Remis à plus tard** : stratégie pilotée par LLM (déclencheur : client Firecrawl de phase 2) ; serveur MCP exposant le bot (déclencheur : demande de l'humain).
+- **Autorisations distantes** : push de la branche `claude/loving-einstein-ag5cc1`, imposé par la machine. Aucune autre.
+
+### Tolérances
+
+| Dimension | Cible | Tolérance |
+|---|---|---|
+| Temps | 6 à 9 lots | ± 3 lots |
+| Coût | 0 dépense externe | aucune |
+| Périmètre | liste « Dans » | retrait possible du « souhaitable » ; aucun ajout |
+| Qualité | vérification verte, aucune régression | aucune |
+| Risque | aucun risque H sans réponse | aucune |
+
+### Matrice de délégation
+
+| Classe de décision | Décide | Non négociable |
+|---|---|---|
+| Réversible, dans les tolérances | agent (registre) | aucun ordre réel ; aucune clé dans le dépôt ; licences compatibles |
+| Contrat qui devient irréversible au premier usage réel (format de config, stockage des clés) | agent, en tête du rapport | idem |
+| Cas a à f | humain (ping) | — |
+| Premier passage en live, dépôt de fonds, comptes Kalshi et Polymarket | humain (`GESTES_PROD.md`) | — |
+
+## Synthèse (réécrite à chaque gate)
+
+| Phase / lot | État | Preuve |
+|---|---|---|
+| P0 | en cours | ce fichier |
+
+## Constats et améliorations relevés en route
+
+1. Le `.gitignore` initial est celui de .NET (`.gitignore:1-5`) alors que le projet sera en Python : il sera complété, pas remplacé (les entrées .NET ne gênent pas).
+
+## Entrées
+
+| Quand (UTC · Zurich) | Phase | Type | Action | Résultat et preuve |
+|---|---|---|---|---|
+| 2026-12-02 22:06Z · 23:06 | P0 | LANCEMENT | brief reçu, dossier créé | `/home/user/BroTrading/.ahhh/chantiers/brotrading` |
+| 2026-12-02 22:07Z · 23:07 | P0 | ACTION | sonde réseau : api.github.com 200, pypi 200, npm 200 ; api.jup.ag, clob.polymarket.com, gamma-api.polymarket.com, api.elections.kalshi.com, demo-api.kalshi.co, scanner.tradingview.com, api.mainnet-beta.solana.com, docs.* → refus du proxy | `curl -sS https://api.jup.ag/swap/v1/quote` → `CONNECT tunnel failed, response 403` ; `git ls-remote https://github.com/hummingbot/hummingbot HEAD` → `3351adad…` |
+| 2026-12-02 22:07Z · 23:07 | P0 | ACTION | outils : Python 3.13.18, uv 0.11.32, node v22.23.5, docker 29.9.3, rustc 1.97.0, gh 2.89.0 | `<outil> --version` |
+| 2026-12-02 22:12Z · 23:12 | P0 | GATE | `G0 : dépôt cible confirmé (pwd = /home/user/BroTrading) ; intention + périmètre provisoire écrits ; CA-1..12 avec mode de vérification ; variables rangées ; profil + sonde (PROFIL_PROJET.md) ; tier L (D-001) ; tolérances et matrice ; branche claude/loving-einstein-ag5cc1 (C-001), dossier et pointeur ; pings P0 : aucun bloquant (R-004 info pour le rapport) → OK` | ce dossier |
+| 2026-12-02 22:12Z · 23:12 | P0 | HANDOFF | handoff v0 (P1) | `HANDOFF.md` |
