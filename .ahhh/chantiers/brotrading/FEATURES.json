@@ -217,10 +217,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it05_risk.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify --item IT-05 VERT (28 passed, .ahhh/run/verify/20261202T233351Z-item-IT-05.log) ; mutants garde contournée (3 échecs), kill jamais lu (1), erreurs non comptées (1) sur copie .ahhh/run/tmp/mut2",
+      "maj": "2026-12-02T23:35Z"
     },
     {
       "id": "IT-06",
