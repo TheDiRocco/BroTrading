@@ -100,7 +100,11 @@
 
 | Phase / lot | État | Preuve |
 |---|---|---|
-| P0 | en cours | ce fichier |
+| P0 | G0 OK | §Lancement, `PROFIL_PROJET.md` |
+| P1 | G1 OK : base NautilusTrader v2 rc10 (D-004) | `AUDIT_FONDATION.md` |
+| P2 | G2 OK : 8 fiches, 70 faits | `RECHERCHE.md` |
+| P3 | G3 OK : planning v1, 19 items, 8 lots | `docs/PLANNING.md`, `FEATURES.json` |
+| P4 | en cours | — |
 
 ## Constats et améliorations relevés en route
 
@@ -125,3 +129,6 @@
 | 2026-12-02 22:50Z · 23:50 | P2 | ACTION | spike mode papier : SandboxExecutionClient + données Python maison → fill 1.12349, frais 1.12 USD ; minuteries en `timedelta` | `.ahhh/run/tmp/rc10/spike_sandbox.py` |
 | 2026-12-02 22:52Z · 23:52 | P2 | DÉCISION | D-007 wallet par clé exportée ; D-008 papier = Sandbox ; D-009 Jupiter Swap V2 | `REGISTRE.md` |
 | 2026-12-02 22:53Z · 23:53 | P2 | GATE | `G2 : 8 fiches (Jupiter Swap, Jupiter Prediction, Polymarket, Kalshi, TradingView, Phantom, Firecrawl, géo) ; décisions structurantes D-004, D-007..D-009 sur N0-N3 (spikes, specs OpenAPI officielles, docs rc10, code Firecrawl) ; TradingView et Phantom en D/C (pages injoignables) → faits non porteurs de code critique, reconfirmation V2 en P7 ; critères d'arrêt notés → OK` | `RECHERCHE.md` |
+| 2026-12-02 22:22Z · 23:22 | P3 | ACTION | roues Windows vérifiées sur PyPI : `nautilus_trader-2.0.0rc10-cp313-cp313-win_amd64.whl`, `solders-0.29.0-cp310-abi3-win_amd64.whl` | `curl https://pypi.org/pypi/nautilus-trader/2.0.0rc10/json` |
+| 2026-12-02 22:25Z · 23:25 | P3 | GATE | `G3 : CA-1..CA-11 reliés à 19 items (FEATURES.json _couverture), CA-12 à G1 ; chaque item a sa commande de vérification ; 8 lots ordonnés par dépendances puis risque (socle, cœur, exécution signée Jupiter avant le reste) ; section mise en production (PLANNING §14) → OK` | `docs/PLANNING.md`, `FEATURES.json` |
+| 2026-12-02 22:25Z · 23:25 | P3 | ÉCART | les heures des entrées marquées 22:26Z à 22:53Z (G1 à G2) ont été estimées, pas lues à l'horloge : `date -u` donne 22:25Z à G3. L'ordre des entrées est juste, leurs heures non ; elles restent telles quelles (journal en ajout seul). Désormais chaque entrée prend l'heure de `date -u`. | `date -u +%Y-%m-%dT%H:%MZ` → `2026-12-02T22:25Z` |

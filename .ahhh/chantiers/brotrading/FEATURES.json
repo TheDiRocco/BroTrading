@@ -1,0 +1,153 @@
+{
+  "_lisez_moi": "Liste figée des items du chantier, écrite en P3. En P6, seuls 'statut', 'preuve', 'bloque_par' et 'maj' changent. Ajouter, retirer ou réécrire un item demande une décision au registre (D-…). Un diff qu'on ne peut rattacher à aucun id est une dérive de périmètre.",
+  "_vert": "La vérification est VERTE quand : (1) aucune régression par rapport au T0 ; (2) les oracles des items 'passing' passent. Les oracles des items 'failing' et 'blocked' sont ATTENDUS rouges.",
+  "chantier": "brotrading",
+  "base": "909eec5 (green field : README + .gitignore)",
+  "echecs_connus_T0": [],
+  "oracles": [
+    {"chemin": "tests/acceptance/test_socle.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_config.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_wallet.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_risk_and_modes.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_strategies.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_paper_e2e.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_jupiter_swap.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_jupiter_predict.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_polymarket_kalshi.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_tradingview.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_research.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_doctor.py", "sha256": null},
+    {"chemin": "tests/acceptance/test_docs.py", "sha256": null}
+  ],
+  "items": [
+    {
+      "id": "IT-00", "lot": 0, "critere": "CA-1",
+      "description": "Le projet s'installe avec uv (Python 3.13, dépendances épinglées et verrouillées) et `brotrading --version` répond.",
+      "verification": ["uv lock --check", "uv run pytest tests/acceptance/test_socle.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-18", "lot": 0, "critere": "CA-1",
+      "description": "Les dépendances se résolvent pour Windows x86_64 / Python 3.13 (roues binaires disponibles pour nautilus_trader et solders).",
+      "verification": ["uv pip compile pyproject.toml --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary nautilus-trader --only-binary solders -q -o .ahhh/run/tmp/win-requirements.txt"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-01", "lot": 1, "critere": "CA-2",
+      "description": "`brotrading config check` valide `brotrading.yaml` (schéma typé, erreurs lisibles, `mode: paper` par défaut, aucune clé acceptée dans la config).",
+      "verification": ["uv run pytest tests/acceptance/test_config.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-02", "lot": 1, "critere": "CA-8",
+      "description": "`brotrading wallet import` range une clé Phantom (Solana base58 ou tableau JSON, EVM hex) dans le coffre ou la lit depuis l'environnement ; `wallet show` n'affiche que les adresses ; la clé n'apparaît dans aucun repr, log ni exception.",
+      "verification": ["uv run pytest tests/acceptance/test_wallet.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-03", "lot": 1, "critere": "CA-10",
+      "description": "Le mode live n'est retenu qu'avec `mode: live` + `--live` + confirmation (variable `BROTRADING_I_UNDERSTAND_LIVE=yes` ou saisie) ; sinon papier avec avertissement ; `brotrading kill` / `unkill` posent et retirent le kill switch.",
+      "verification": ["uv run pytest tests/acceptance/test_risk_and_modes.py -q -k mode_or_kill"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-04", "lot": 2, "critere": "CA-2",
+      "description": "Changer de stratégie = changer un nom : `strategy:` dans la config, `brotrading run --strategy <nom>`, ou un fichier `.py` déposé dans `strategies/` ; `brotrading strategies list` montre intégrées et maison.",
+      "verification": ["uv run pytest tests/acceptance/test_strategies.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-05", "lot": 2, "critere": "CA-10",
+      "description": "Le RiskGuard refuse avant tout appel au marché un ordre au-delà de `max_order_usd`, hors liste blanche, après `max_daily_loss_usd`, ou si le kill switch est posé ; le RiskEngine Nautilus est configuré en plus.",
+      "verification": ["uv run pytest tests/acceptance/test_risk_and_modes.py -q -k risk"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-06", "lot": 2, "critere": "CA-1",
+      "description": "`brotrading run` en papier, sans aucune clé, avec la plateforme hors ligne FAKE et une stratégie intégrée, passe des ordres simulés et s'arrête proprement au bout de `--duration`.",
+      "verification": ["uv run pytest tests/acceptance/test_paper_e2e.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-07", "lot": 3, "critere": "CA-3",
+      "description": "Données Jupiter Swap : les paires configurées deviennent des instruments `<BASE>/<QUOTE>.JUPITER` et reçoivent des cotations tirées de `GET /swap/v2/order` (sans taker), avec gestion du 429.",
+      "verification": ["uv run pytest tests/acceptance/test_jupiter_swap.py -q -k data"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-08", "lot": 3, "critere": "CA-3",
+      "description": "Exécution Jupiter Swap (live) : ordre MARKET → `/order` (taker = wallet) → signature solders → `/execute` → fill aux quantités réelles ou rejet ; une exécution ambiguë est relue sans jamais recommander.",
+      "verification": ["uv run pytest tests/acceptance/test_jupiter_swap.py -q -k exec"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-09", "lot": 4, "critere": "CA-6",
+      "description": "Données Jupiter Prediction : les marchés configurés deviennent des BinaryOption YES/NO `<marketId>-YES.JUPPRED` cotés depuis `pricing` / `orderbook`, avec `x-api-key`.",
+      "verification": ["uv run pytest tests/acceptance/test_jupiter_predict.py -q -k data"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-10", "lot": 4, "critere": "CA-6",
+      "description": "Exécution Jupiter Prediction (live) : achat `/orders` + `/execute` + suivi de statut ; vente via `DELETE /positions/{pubkey}` ; minimum 5 USD refusé localement ; positions lisibles.",
+      "verification": ["uv run pytest tests/acceptance/test_jupiter_predict.py -q -k exec"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-11", "lot": 5, "critere": "CA-4",
+      "description": "Polymarket : la config produit les configs Nautilus data/exec (signature_type, funder, clé EVM du wallet, identifiants API depuis l'environnement) ; en papier, données Polymarket + exécution simulée.",
+      "verification": ["uv run pytest tests/acceptance/test_polymarket_kalshi.py -q -k polymarket"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-12", "lot": 5, "critere": "CA-5",
+      "description": "Kalshi : la config produit les configs Nautilus data/exec (environnement démo par défaut, clé PEM lue depuis un fichier ou l'environnement, instruments obligatoires) ; en papier, exécution simulée.",
+      "verification": ["uv run pytest tests/acceptance/test_polymarket_kalshi.py -q -k kalshi"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-13", "lot": 6, "critere": "CA-7",
+      "description": "Le récepteur de webhooks TradingView accepte un corps JSON avec le bon secret (comparaison à temps constant), refuse le reste (401, 413), et transmet le signal aux stratégies sans jamais passer d'ordre lui-même.",
+      "verification": ["uv run pytest tests/acceptance/test_tradingview.py -q -k webhook"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-14", "lot": 6, "critere": "CA-7",
+      "description": "Lecture de l'analyse technique TradingView (`tradingview-ta`) derrière une interface ; une panne donne un résultat « indisponible » journalisé, sans arrêter le bot.",
+      "verification": ["uv run pytest tests/acceptance/test_tradingview.py -q -k ta"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-15", "lot": 6, "critere": "CA-9",
+      "description": "Port `ResearchProvider` et adaptateur Firecrawl (`health`, `scrape`, `search`, deux formes de réponse) vers l'URL configurée (défaut `http://localhost:3002`) ; Firecrawl éteint = « indisponible ».",
+      "verification": ["uv run pytest tests/acceptance/test_research.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-16", "lot": 6, "critere": "CA-9",
+      "description": "`brotrading doctor` vérifie en lecture seule la config, le wallet, Firecrawl et chaque plateforme activée, et dit pour chacune OK / indisponible / non configurée, sans jamais écrire.",
+      "verification": ["uv run pytest tests/acceptance/test_doctor.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    },
+    {
+      "id": "IT-17", "lot": 7, "critere": "CA-11",
+      "description": "README en français (installation Windows, papier, stratégies, wallet, live), matrice d'interaction API > CLI > MCP par plateforme, renvoi à l'audit open source (CA-12), exemple de config en `mode: paper`.",
+      "verification": ["uv run pytest tests/acceptance/test_docs.py -q"],
+      "statut": "failing", "bloque_par": null, "preuve": null, "maj": null
+    }
+  ],
+  "_statuts": "failing | passing | blocked. 'passing' exige une preuve datée de ce chantier (commande + code retour + extrait, et SHA du commit). 'blocked' exige 'bloque_par' et une ligne de diagnostic au journal.",
+  "_couverture": {
+    "CA-1": ["IT-00", "IT-18", "IT-06"],
+    "CA-2": ["IT-01", "IT-04"],
+    "CA-3": ["IT-07", "IT-08"],
+    "CA-4": ["IT-11"],
+    "CA-5": ["IT-12"],
+    "CA-6": ["IT-09", "IT-10"],
+    "CA-7": ["IT-13", "IT-14"],
+    "CA-8": ["IT-02"],
+    "CA-9": ["IT-15", "IT-16"],
+    "CA-10": ["IT-03", "IT-05"],
+    "CA-11": ["IT-17"],
+    "CA-12": ["G1 : AUDIT_FONDATION.md (fait), renvoi vérifié par IT-17"]
+  }
+}
