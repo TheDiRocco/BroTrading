@@ -204,10 +204,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it04_strategies.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify --item IT-04 VERT (7 passed, .ahhh/run/verify/20261202T233330Z-item-IT-04.log) ; config strategy: puis --strategy lancent ma_strat sur nœud réel",
+      "maj": "2026-12-02T23:35Z"
     },
     {
       "id": "IT-05",

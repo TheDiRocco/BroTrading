@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import logging
+
 from pydantic import Field
 
 from brotrading.strategies.base import BroParams, BroStrategy
+
+log = logging.getLogger("brotrading.strategy")
 
 
 class TvSignalParams(BroParams):
@@ -16,3 +20,27 @@ class TvSignal(BroStrategy):
     name = "tv_signal"
     description = "passe les ordres demandés par les alertes TradingView (webhook)"
     Params = TvSignalParams
+
+    def on_signal(self, signal) -> None:
+        """Signal : dictionnaire (ou objet) avec `action` (buy, sell, close), `instrument`, et en option
+        `amount_usd`. Le format exact du webhook est fixé au lot 7."""
+        get = (
+            signal.get
+            if isinstance(signal, dict)
+            else lambda key, default=None: getattr(signal, key, default)
+        )
+        action = str(get("action", "")).lower()
+        instrument = str(get("instrument", ""))
+        if self.params.symbols and instrument not in self.params.symbols:
+            log.info("signal ignoré : %s n'est pas dans symbols", instrument)
+            return
+        if action == "buy":
+            self.take_usd(instrument, float(get("amount_usd", None) or self.params.amount_usd))
+        elif action in ("sell", "close"):
+            held = self.position(instrument)
+            if held > 0:
+                self.take(instrument, "SELL", held)
+            else:
+                log.info("signal %s ignoré : aucune position sur %s", action, instrument)
+        else:
+            log.warning("signal ignoré : action inconnue %r", action)

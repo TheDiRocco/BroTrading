@@ -26,3 +26,17 @@ class Threshold(BroStrategy):
     name = "threshold"
     description = "achète sous buy_below et revend au-dessus de sell_above (marchés de prédiction)"
     Params = ThresholdParams
+
+    def on_start(self) -> None:
+        self.watch(self.params.instrument)
+
+    def on_quote(self, quote) -> None:
+        instrument = self.params.instrument
+        mid = self.last_price(instrument)
+        if str(quote.instrument_id) != instrument or mid is None or self.cache.orders_open_count() > 0:
+            return
+        held = self.position(instrument)
+        if mid <= self.params.buy_below and held <= 0:
+            self.take(instrument, "BUY", self.params.quantity)
+        elif mid >= self.params.sell_above and held > 0:
+            self.take(instrument, "SELL", held)

@@ -24,3 +24,30 @@ class EmaCross(BroStrategy):
     name = "ema_cross"
     description = "achète quand la moyenne rapide passe au-dessus de la lente, revend au croisement inverse"
     Params = EmaCrossParams
+
+    def on_start(self) -> None:
+        self._fast: float | None = None
+        self._slow: float | None = None
+        self._samples = 0
+        self._above: bool | None = None
+        self.watch(self.params.instrument)
+
+    def on_quote(self, quote) -> None:
+        instrument = self.params.instrument
+        mid = self.last_price(instrument)
+        if str(quote.instrument_id) != instrument or mid is None:
+            return
+        fast_k, slow_k = 2 / (self.params.fast + 1), 2 / (self.params.slow + 1)
+        self._fast = mid if self._fast is None else self._fast + fast_k * (mid - self._fast)
+        self._slow = mid if self._slow is None else self._slow + slow_k * (mid - self._slow)
+        self._samples += 1
+        if self._samples < self.params.slow:
+            return
+        above = self._fast > self._slow
+        if self._above is not None and above != self._above and self.cache.orders_open_count() == 0:
+            held = self.position(instrument)
+            if above and held <= 0:
+                self.take_usd(instrument, self.params.amount_usd)
+            elif not above and held > 0:
+                self.take(instrument, "SELL", held)
+        self._above = above
