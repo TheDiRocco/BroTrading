@@ -6,6 +6,12 @@ sinon il tourne jusqu'à Ctrl+C.
 
 SIGTERM et SIGHUP (POSIX), ou Ctrl+Pause (Windows, SIGBREAK), arrêtent proprement à tout moment du
 lancement : reçus avant que le nœud tourne, ils sont notés et le lancement s'arrête là (O-107).
+
+À la demande d'arrêt, le webhook TradingView cesse d'accepter (503) avant l'arrêt du nœud : aucune alerte
+n'est acceptée puis perdue pendant l'arrêt. Les alertes restées en file sont comptées au journal (D-037).
+
+Coffre du système absent ou en panne : le bot tourne avec les secrets des variables d'environnement
+`BROTRADING_<NOM>`, chacun enregistré au masque du journal.
 """
 
 from __future__ import annotations
@@ -49,27 +55,31 @@ log = logging.getLogger("brotrading")
 
 
 def _load_secrets(store: SecretStore | None) -> dict[str, str]:
-    """Enregistre chaque secret présent pour le masquer dans le journal ; rend les adresses du wallet."""
-    if store is None:
-        return {}
-    for name in KNOWN_SECRETS:
-        try:
-            value = store.get(name)
-        except SecretStoreError:
-            continue
-        if value is not None:
-            register_secret(value.get_secret_value())
+    """Enregistre chaque secret présent (coffre ou environnement) pour le masquer dans le journal ; rend les
+    adresses du wallet. Un coffre en panne n'arrête pas le bot : l'environnement seul est lu."""
     from brotrading.wallet import WalletError, load_wallet, parse_solana_secret
 
-    solana = store.get(SOLANA_KEY)
+    failure = None
+    for name in KNOWN_SECRETS:
+        try:
+            _read_secret(store, name)
+        except SecretStoreError as exc:
+            failure = failure or exc
+    if failure is not None:
+        log.warning("%s", failure)
+    solana = _secret(store, SOLANA_KEY)
     if solana is not None:
         with contextlib.suppress(WalletError):
-            register_secret(str(parse_solana_secret(solana.get_secret_value())))
+            register_secret(str(parse_solana_secret(solana)))
+    if store is None:
+        return {}
     try:
         wallet = load_wallet(store)
     except WalletError as exc:
         log.warning("wallet illisible, ignoré : %s", exc)
         return {}
+    except SecretStoreError:
+        return {}  # coffre en panne, déjà signalé
     addresses = {}
     if wallet.solana_address:
         addresses["solana"] = wallet.solana_address
@@ -78,15 +88,25 @@ def _load_secrets(store: SecretStore | None) -> dict[str, str]:
     return addresses
 
 
-def _secret(store: SecretStore | None, name: str) -> str | None:
-    """Valeur d'un secret (environnement puis coffre) ; l'environnement seul si le coffre manque."""
+def _read_secret(store: SecretStore | None, name: str) -> str | None:
+    """Valeur d'un secret (environnement puis coffre ; l'environnement seul si le coffre manque),
+    enregistrée au masque du journal. Lève `SecretStoreError` si le coffre est en panne et que
+    l'environnement ne l'a pas."""
     if store is None:
-        return os.environ.get(env_name(name)) or None
+        value = os.environ.get(env_name(name)) or None
+    else:
+        found = store.get(name)
+        value = found.get_secret_value() if found is not None else None
+    register_secret(value)
+    return value
+
+
+def _secret(store: SecretStore | None, name: str) -> str | None:
+    """Comme `_read_secret`, mais un coffre en panne vaut « secret absent »."""
     try:
-        value = store.get(name)
+        return _read_secret(store, name)
     except SecretStoreError:
         return None
-    return value.get_secret_value() if value is not None else None
 
 
 def _start_webhook(config, store: SecretStore | None, hub: SignalHub):
@@ -105,16 +125,18 @@ def _start_webhook(config, store: SecretStore | None, hub: SignalHub):
             MIN_SECRET_LENGTH, command,
         )
         return None
-    register_secret(secret)
-    if len(secret) < MIN_SECRET_LENGTH:
+    if len(secret.strip()) < MIN_SECRET_LENGTH:
         log.warning(
             "webhook TradingView non démarré : secret trop court, il faut au moins %d caractères. "
             "Changez-le avec %s", MIN_SECRET_LENGTH, command,
         )
         return None
-    server = WebhookServer(hub=hub, secret=secret, host=settings.host, port=settings.port)
     try:
+        server = WebhookServer(hub=hub, secret=secret, host=settings.host, port=settings.port)
         server.start()
+    except ValueError as exc:
+        log.error("webhook TradingView non démarré : %s", exc)
+        return None
     except OSError as exc:
         log.error(
             "webhook TradingView non démarré : impossible d'écouter sur %s:%d (%s). "
@@ -222,9 +244,22 @@ def _on_stop_signals(loop: asyncio.AbstractEventLoop, stop, flag: _StopFlag) -> 
             loop.add_signal_handler(sig, request, sig)
 
 
-async def _run(node, duration: float | None, flag: _StopFlag) -> None:
+async def _run(node, duration: float | None, flag: _StopFlag, before_stop=None) -> None:
+    """Fait tourner le nœud. `before_stop` est appelé à la demande d'arrêt (durée atteinte ou signal), juste
+    avant l'arrêt du nœud, et à toute sortie (Ctrl+C, nœud arrêté de lui-même) : le webhook y cesse
+    d'accepter les alertes."""
     handle = node.handle()
-    _on_stop_signals(asyncio.get_running_loop(), handle.stop, flag)
+
+    def stopping() -> None:
+        if before_stop is not None:
+            with contextlib.suppress(Exception):
+                before_stop()
+
+    def stop() -> None:
+        stopping()
+        handle.stop()
+
+    _on_stop_signals(asyncio.get_running_loop(), stop, flag)
     if flag.signum is not None:
         log.info("arrêt demandé (signal) : le nœud n'est pas lancé")
         return
@@ -240,9 +275,10 @@ async def _run(node, duration: float | None, flag: _StopFlag) -> None:
             task.result()
             return
         log.info("durée atteinte (%g s) : arrêt du nœud", duration)
-        handle.stop()
+        stop()
         await asyncio.wait_for(task, STOP_TIMEOUT_SECS)
     finally:
+        stopping()
         if timer is not None:
             timer.cancel()
 
@@ -319,6 +355,8 @@ def _run_ready(
         api_key=_secret(store, FIRECRAWL_API_KEY),
         timeout_secs=research_cfg.timeout_secs,
     )
+    if firecrawl.key_problem:
+        log.warning("%s", firecrawl.key_problem)
     services = BroServices(
         mode=decision.mode,
         risk=config.risk,
@@ -330,12 +368,15 @@ def _run_ready(
         declared=tuple(instrument for spec in ready for instrument in spec.known_instruments(ctx)),
         ta=TaProvider.from_config(config.tradingview.ta),
         research=Research(firecrawl, hub, max_parallel=research_cfg.max_parallel),
+        strategy_name=prepared.strategy.name,
     )
     try:
         return _run_services(prepared, decision, duration, flag, ctx, ready, services, store)
     finally:
-        services.ta.close()
-        services.research.close()
+        try:
+            services.ta.close()
+        finally:
+            services.research.close()
 
 
 def _run_services(
@@ -357,11 +398,12 @@ def _run_services(
         log.error("démarrage impossible : %s: %s", type(exc).__name__, exc)
         log.debug("détail", exc_info=True)
         return EXIT_ERROR
-    webhook = _start_webhook(config, store, services.hub)
+    # Arrêt demandé pendant la construction du nœud : le webhook n'est pas démarré (m-6).
+    webhook = _start_webhook(config, store, services.hub) if flag.signum is None else None
     if duration is None:
         log.info("BroTrading tourne. Ctrl+C pour arrêter ; `brotrading kill` pour couper les ordres.")
     try:
-        asyncio.run(_run(node, duration, flag))
+        asyncio.run(_run(node, duration, flag, webhook.stop_accepting if webhook is not None else None))
     except KeyboardInterrupt:
         log.info("arrêt demandé (Ctrl+C)")
     except Exception as exc:
@@ -373,10 +415,22 @@ def _run_services(
         flag.install()  # la boucle a rendu ses gestionnaires : un signal pendant la fermeture reste noté
         if webhook is not None:
             webhook.stop()
+            _report_undelivered(services.hub)
     with contextlib.suppress(Exception):
         node.dispose()
     log.info("arrêt propre")
     return EXIT_OK
+
+
+def _report_undelivered(hub: SignalHub | None) -> None:
+    """Alertes acceptées mais jamais livrées à la stratégie (arrêt, ou stratégie suspendue) : comptées au
+    journal à l'arrêt."""
+    left = hub.pending_signals() if hub is not None else 0
+    if left:
+        log.warning(
+            "webhook TradingView : %d alerte(s) non livrée(s) à la stratégie (arrêt du bot ou stratégie "
+            "suspendue)", left,
+        )
 
 
 def _stopped_early() -> int:

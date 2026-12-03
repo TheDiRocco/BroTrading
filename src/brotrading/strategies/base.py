@@ -90,12 +90,14 @@ class BroServices:
     risk: RiskConfig = field(default_factory=RiskConfig)
     kill: KillSwitch | None = None
     pnl: DailyPnl | None = None
-    hub: SignalHub | None = None
+    # File propre à la stratégie, même créée à la main : `on_research` reçoit toujours ses résultats (m-19).
+    hub: SignalHub | None = field(default_factory=SignalHub)
     wallet_addresses: dict[str, str] = field(default_factory=dict)
     data_dir: Path | None = None
     declared: tuple[str, ...] = ()  # instruments déclarés par les plateformes actives (config)
     ta: Any = None  # TaProvider : analyse technique TradingView (créée à la demande si absente)
     research: Any = None  # Research : recherche web (Firecrawl) ; résultats par `on_research`
+    strategy_name: str = ""  # nom du registre (celui de `strategy:` dans la config), posé par le nœud
 
 
 # Travail de BroTrading fait juste avant le code de la stratégie, pour certains crochets.
@@ -275,18 +277,26 @@ class BroStrategy(Strategy):
         """Recherche web : `self.research.search("…")` ou `.scrape(url)` rendent un identifiant tout de
         suite ; le résultat arrive dans `on_research(result)`."""
         if self.services.research is None:
+            from brotrading.config import ResearchConfig
             from brotrading.research import Research
             from brotrading.research.firecrawl import FirecrawlProvider
 
-            hub = self.services.hub if self.services.hub is not None else SignalHub()
-            self.services.research = Research(FirecrawlProvider("http://localhost:3002"), hub)
+            if self.services.hub is None:
+                raise RuntimeError(
+                    "recherche indisponible : services créés sans file (`BroServices(hub=None)`), "
+                    "aucun résultat ne pourrait arriver dans `on_research`"
+                )
+            cfg = ResearchConfig()
+            provider = FirecrawlProvider(cfg.firecrawl_url, timeout_secs=cfg.timeout_secs)
+            self.services.research = Research(provider, self.services.hub, max_parallel=cfg.max_parallel)
         return self.services.research
 
     def _bro_signal_for_me(self, signal: Any) -> bool:
-        """Un signal qui vise une autre stratégie (`strategy`) n'est pas livré (D-033)."""
+        """Un signal qui vise une autre stratégie (`strategy`) n'est pas livré (D-033). La stratégie qui
+        tourne répond au nom du registre (celui de `strategy:` dans la config) et à son attribut `name`."""
         target = signal.get("strategy") if isinstance(signal, dict) else None
-        mine = self.name or type(self).__name__
-        if target is None or str(target) == mine:
+        mine = {self.services.strategy_name, self.name} - {""} or {type(self).__name__}
+        if target is None or str(target) in mine:
             return True
         log.info("alerte TradingView ignorée : destinée à la stratégie %s", printable(target))
         return False
