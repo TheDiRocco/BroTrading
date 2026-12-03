@@ -31,12 +31,12 @@ explicites (voir [Passage en live](#passage-en-live-argent-réel)).
 
 ## Installation sous Windows
 
-Il faut Windows 10 ou 11 en 64 bits (x64), PowerShell, et une connexion à internet. Python n'a pas
-besoin d'être installé : le script installe **Python 3.13** par [uv](https://docs.astral.sh/uv/), sans
-toucher au Python du système.
+Il faut Windows 10 ou 11 en 64 bits sur processeur x64 (Windows sur ARM n'est pas pris en charge),
+PowerShell, et une connexion à internet. Python n'a pas besoin d'être installé : le script installe
+**Python 3.13** par [uv](https://docs.astral.sh/uv/), sans toucher au Python du système.
 
 1. Récupérez le projet (clone git ou archive décompressée), puis ouvrez PowerShell dans son dossier.
-2. Lancez le script d'installation. Windows refuse par défaut les scripts non signés :
+2. Lancez le script d'installation. Windows refuse par défaut d'exécuter les scripts PowerShell :
    `-ExecutionPolicy Bypass` lève ce refus pour cette seule commande.
 
 ```powershell
@@ -47,37 +47,47 @@ Le script `scripts/install.ps1` :
 - installe uv s'il est absent (installeur officiel d'Astral) ;
 - installe Python 3.13 ;
 - installe les dépendances exactes du fichier `uv.lock` (`uv sync --locked`) ;
-- vérifie que la commande répond (`brotrading --version`).
+- vérifie que la commande répond (`brotrading --version`) ;
+- s'arrête au premier échec, avec l'étape en cause.
 
-Ensuite, depuis le dossier du projet, chaque commande s'écrit `uv run brotrading …`. Pour taper
-seulement `brotrading …`, activez d'abord l'environnement : `.venv\Scripts\activate`. Dans la suite de
-ce document, les commandes sont écrites sans `uv run`.
+**Si uv vient d'être installé**, fermez PowerShell et rouvrez-le dans le dossier du projet : une console
+déjà ouverte ne trouve pas encore la commande `uv`. Le script le rappelle à la fin.
+
+Toutes les commandes de ce document se tapent **dans le dossier du projet**, sous la forme
+`uv run brotrading …` :
 
 ```powershell
 uv run brotrading --version
 ```
 
-Vos données (journal, kill switch, registre du PnL) vont dans `%LOCALAPPDATA%\BroTrading`. La variable
-`BROTRADING_HOME` change ce dossier.
+Mettre à jour BroTrading : `git pull` dans le dossier du projet (ou une nouvelle archive), puis relancez
+`scripts\install.ps1`.
+
+Vos données (journal, kill switch, registre des profits et pertes, ou PnL) vont dans
+`%LOCALAPPDATA%\BroTrading`. La variable `BROTRADING_HOME` change ce dossier : si vous la posez, posez-la
+dans chaque console où vous lancez BroTrading, y compris celle du kill switch.
 
 ## Premier lancement en papier
 
 ```powershell
-brotrading init
-brotrading config check
-brotrading run
+uv run brotrading init
+uv run brotrading config check
+uv run brotrading run
 ```
 
 - `init` écrit `brotrading.yaml`, une configuration d'exemple en mode papier, avec la plateforme
   simulée **FAKE** (hors ligne) et la stratégie `demo`.
-- `config check` valide le fichier et dit ce qui manque.
+- `config check` valide le fichier et dit ce qui est invalide. Ce qui manque pour qu'une plateforme
+  tourne (clé, wallet, marché déclaré), c'est `doctor` qui le dit (voir [Diagnostic](#diagnostic--doctor-et-sondes)).
 - `run` lance le bot. Ctrl+C l'arrête proprement. `--duration 60` l'arrête après 60 secondes.
 
 En mode papier :
-- les données de marché sont réelles pour Jupiter, Polymarket et Kalshi, et simulées pour FAKE ;
+- les données de marché sont réelles pour Jupiter, Jupiter Prediction, Polymarket et Kalshi, et
+  simulées pour FAKE ;
 - les ordres sont exécutés par le simulateur de NautilusTrader, avec un solde de départ fictif
   (`paper.starting_balance_usd`) ;
-- rien n'est envoyé aux plateformes, et aucune clé n'est nécessaire.
+- rien n'est envoyé aux plateformes, et aucune clé n'est nécessaire, **sauf pour Jupiter Prediction** :
+  elle exige la clé d'API Jupiter (gratuite) même en papier (voir [Jupiter Prediction](#jupiter-prediction)).
 
 Une configuration complète, en papier :
 
@@ -104,10 +114,16 @@ paper:
 log_level: INFO
 ```
 
+**Modifier la config** : changez la section qui existe déjà, ne collez pas un extrait en bas du
+fichier. Une clé de premier niveau (`venues:`, `risk:`, `tradingview:`…) ne doit apparaître qu'une fois :
+en double, la dernière l'emporte, sans message, et la première est perdue. Après chaque modification,
+`uv run brotrading config check` liste les plateformes activées.
+
 Les limites `risk` s'appliquent avant tout envoi, en papier comme en live :
 - `max_order_usd` : plafond par ordre, en USD ;
-- `max_daily_loss_usd` : perte du jour (réalisée et latente) au-delà de laquelle les achats sont
-  refusés ;
+- `max_daily_loss_usd` : perte du jour (réalisée et latente) à partir de laquelle les achats sont
+  refusés. Le jour est le jour UTC (il change à 1 h, ou 2 h en été, heure de Paris), et seuls les
+  instruments cotés en USD, USDC, USDT ou pUSD comptent ;
 - `max_strategy_errors` : nombre d'erreurs de la stratégie avant que le kill switch se pose seul ;
 - `max_slippage_bps` : écart de prix toléré (100 = 1 %) ;
 - `whitelist` : instruments permis, en motifs (par exemple `"SOL/USDC.JUPITER"`).
@@ -115,15 +131,35 @@ Les limites `risk` s'appliquent avant tout envoi, en papier comme en live :
 ## Changer de stratégie
 
 ```powershell
-brotrading strategies list
+uv run brotrading strategies list
 ```
 
-Changer de stratégie, c'est changer un nom : la clé `strategy:` du fichier, ou l'option `--strategy`
-le temps d'un lancement.
+Changer de stratégie, c'est changer un nom (la clé `strategy:` du fichier, ou l'option `--strategy`
+le temps d'un lancement) **et** activer la plateforme de l'instrument qu'elle trade. Par exemple,
+`ema_cross` sur la plateforme simulée :
+
+```yaml
+mode: paper
+strategy: ema_cross
+strategies:
+  ema_cross:
+    instrument: DEMO/USD.FAKE
+    fast: 10
+    slow: 30
+    amount_usd: 2
+venues:
+  fake:
+    enabled: true
+```
 
 ```powershell
-brotrading run --strategy ema_cross
+uv run brotrading run --duration 120
 ```
+
+Pour trader SOL sur Jupiter : `instrument: SOL/USDC.JUPITER` (le défaut d'`ema_cross`), et Jupiter
+activé (`venues:`, `jupiter:`, `enabled: true`, `pairs: ["SOL/USDC"]`, dans la section `venues:` qui
+existe déjà). Sans la plateforme de son instrument, une stratégie ne reçoit aucun prix et ne fait rien ;
+le journal le dit (« instrument inconnu »).
 
 Stratégies intégrées :
 
@@ -131,24 +167,16 @@ Stratégies intégrées :
 |---|---|
 | `demo` | achète puis revend une petite somme à intervalle régulier (essai du papier) |
 | `ema_cross` | achète quand la moyenne rapide passe au-dessus de la lente, revend au croisement inverse |
-| `threshold` | achète sous `buy_below`, revend au-dessus de `sell_above` (marchés de prédiction) |
+| `threshold` | achète sous `buy_below`, revend au-dessus de `sell_above` (marchés de prédiction ; 1 contrat par défaut, trop peu pour Jupiter Prediction qui demande 5 USD par achat) |
 | `tv_signal` | passe les ordres demandés par les alertes TradingView |
 
-Les paramètres de chaque stratégie se règlent sous `strategies:`. Un paramètre inconnu est refusé au
-démarrage :
-
-```yaml
-strategies:
-  ema_cross:
-    instrument: SOL/USDC.JUPITER
-    fast: 10
-    slow: 30
-    amount_usd: 5
-```
+Les paramètres de chaque stratégie se règlent sous `strategies:`, comme ci-dessus. Un paramètre
+inconnu est refusé au démarrage.
 
 ### Écrire sa propre stratégie
 
-Une stratégie maison est un fichier `.py` dans le dossier `strategies/`, à côté de `brotrading.yaml`.
+Une stratégie maison est un fichier `.py` dans le dossier `strategies\`, à côté de `brotrading.yaml`
+(créez ce dossier : il n'existe pas au départ).
 Elle hérite de `BroStrategy`, porte un `name`, et définit les crochets dont elle a besoin. Exemple
 complet, qui tourne tel quel sur FAKE :
 
@@ -194,7 +222,8 @@ Puis `strategy: ma_strategie` dans la config.
 Les aides de `BroStrategy` :
 - ordres : `buy`, `sell`, `buy_quote`, `limit`, `take`, `take_usd`. Chacune rend un verdict (`ok`,
   `code`, `reason`) : un ordre refusé par les règles de la plateforme ou par les limites de risque ne
-  lève pas d'exception ;
+  lève pas d'exception. `ok` veut dire « accepté par BroTrading et envoyé », pas « exécuté » : un refus
+  de la plateforme arrive ensuite dans `on_order_rejected` ;
 - état : `position`, `pending`, `last_price`, `balances`, `pnl_today`, `mode`, `wallet_addresses` ;
 - `watch(instrument)` (cotations vers `on_quote`) ; `every(secondes, nom)` (minuterie vers `on_timer`) ;
 - entrées extérieures :
@@ -222,28 +251,31 @@ approvisionné avec ce que vous acceptez de risquer.
 3. Rangez-la dans le coffre de Windows (Gestionnaire d'identification). La clé se colle, sans s'afficher :
 
 ```powershell
-brotrading wallet import --solana
-brotrading wallet import --evm
-brotrading wallet show
+uv run brotrading wallet import --solana
+uv run brotrading wallet import --evm
+uv run brotrading wallet show
 ```
 
 `wallet show` affiche les adresses publiques, jamais les clés. `brotrading wallet forget` retire les
-clés du coffre.
+clés du coffre. Après l'import, videz l'historique du presse-papiers de Windows (Win+V, « Effacer
+tout ») : il garde la clé collée.
 
-Un seul bot live peut tourner par wallet : un second lancement est refusé.
+Un seul `brotrading run` tourne à la fois par dossier de données, papier compris ; en live, un seul
+par wallet, quel que soit le dossier.
 
 ## Plateformes
 
 Chaque plateforme s'active dans `venues:`. Pour trouver les instruments :
 
 ```powershell
-brotrading markets jupiter SOL
-brotrading markets jupiter-predict bitcoin
-brotrading markets kalshi election
-brotrading markets polymarket bitcoin
+uv run brotrading markets jupiter SOL
+uv run brotrading markets jupiter-predict bitcoin
+uv run brotrading markets kalshi election
+uv run brotrading markets polymarket bitcoin
 ```
 
-Copiez l'identifiant affiché dans la config.
+`markets jupiter-predict` demande la clé d'API Jupiter (voir [Jupiter Prediction](#jupiter-prediction)) ;
+les autres recherches n'en demandent pas. Copiez l'identifiant affiché dans la config.
 
 ### Jupiter (échanges de jetons Solana)
 
@@ -255,25 +287,29 @@ venues:
 ```
 
 - Instruments : `SOL/USDC.JUPITER`. SOL, USDC et USDT sont connus ; tout autre jeton se déclare sous
-  `tokens:` (mint et décimales).
-- Live : clé Solana (`wallet import --solana`). Une clé d'API gratuite (portal.jup.ag) lève la limite
-  de 0,5 requête par seconde :
+  `tokens:` (mint et décimales). Cotez vos paires en USDC ou USDT (par exemple `BONK/USDC`) : une paire
+  cotée dans un autre jeton (`BONK/SOL`) n'a pas de valeur en USD, et tout ordre y est refusé.
+- Live : clé Solana (`wallet import --solana`). Sans clé d'API, Jupiter limite à 0,5 requête par
+  seconde ; une clé gratuite (portal.jup.ag) donne 1 requête par seconde :
 
 ```powershell
-brotrading secret set jupiter_api_key
+uv run brotrading secret set jupiter_api_key
 ```
 
 - Chaque transaction rendue par Jupiter est inspectée avant signature : programmes connus seulement
-  (`extra_programs` pour en permettre d'autres), et aucun transfert hors du wallet.
-- Une transaction envoyée dont l'issue reste inconnue est notée dans `inflight/`, sous le dossier de
-  données. Au lancement suivant, BroTrading la relit avant tout nouvel ordre. N'effacez cette trace
-  qu'après avoir vérifié la transaction sur un explorateur Solana.
-- Une seule resoumission en cas d'échec d'envoi ; une exécution est comptée aux montants cotés, puis les
+  (`extra_programs` pour en permettre d'autres), aucun virement direct de jeton depuis le wallet, et une
+  sortie de SOL bornée au montant de l'ordre plus 0,01 SOL de frais. Un programme connu qui débiterait
+  plus que prévu n'est pas détectable par cette inspection.
+- Une transaction envoyée dont l'issue reste inconnue est notée dans `inflight\`, sous le dossier de
+  données. Au lancement suivant, BroTrading pose le kill switch et l'explique : suivez
+  [Reprendre après un kill switch](#reprendre-après-un-kill-switch).
+- Une seule resoumission, et seulement quand l'issue d'un envoi est ambiguë (réseau, erreur 5xx) ; un
+  refus certain est un rejet. Une exécution est comptée aux montants réels rendus par Jupiter, puis les
   soldes sont relus.
 - RPC Solana : public par défaut (`rpc_url`) ; un RPC privé se range comme un secret :
 
 ```powershell
-brotrading secret set solana_rpc_url
+uv run brotrading secret set solana_rpc_url
 ```
 
 ### Jupiter Prediction
@@ -285,18 +321,23 @@ venues:
     markets: []
 ```
 
-- Listez les identifiants de marché avec `markets jupiter-predict` et mettez-les dans `markets`.
-- Live : clé Solana. L'API de Jupiter Prediction est en bêta.
+- **Clé d'API Jupiter exigée**, en papier comme en live, et pour `markets jupiter-predict` (gratuite
+  sur portal.jup.ag) : `uv run brotrading secret set jupiter_api_key`. Sans elle, la plateforme est
+  exclue au lancement.
+- Listez les identifiants de marché avec `markets jupiter-predict` et mettez-les dans `markets`. Les
+  instruments s'écrivent `<marketId>-YES.JUPPRED` et `<marketId>-NO.JUPPRED`.
+- Un achat engage au moins 5 USD.
+- Live : clé Solana en plus. L'API de Jupiter Prediction est en bêta.
 - Un marché résolu gagnant s'encaisse dans jup.ag : BroTrading ne fait pas l'encaissement.
 
 ### Polymarket
 
-Accueil, une fois :
+Mise en route (une fois) :
 
 ```powershell
-brotrading wallet import --evm
-brotrading polymarket setup
-brotrading markets polymarket bitcoin
+uv run brotrading wallet import --evm
+uv run brotrading polymarket setup
+uv run brotrading markets polymarket bitcoin
 ```
 
 `polymarket setup` :
@@ -312,6 +353,7 @@ venues:
     enabled: true
     instruments: []
     signature_type: deposit
+    funder: "0x…"   # adresse donnée par polymarket setup (exigée en live)
 ```
 
 À faire **vous-même sur polymarket.com**, avant le live :
@@ -340,7 +382,7 @@ venues:
   kalshi:
     enabled: true
     environment: demo
-    markets: ["KXBTCD-25DEC31-T100000"]
+    markets: ["<ticker donné par markets kalshi>"]
 ```
 
 - Instruments : `<ticker>-YES.KALSHI` et `<ticker>-NO.KALSHI`.
@@ -349,13 +391,16 @@ venues:
   `BROTRADING_KALSHI_PRIVATE_KEY`. Sur une seule ligne, les `\n` littéraux sont acceptés.
 
 ```powershell
-brotrading secret set kalshi_api_key_id
+uv run brotrading secret set kalshi_api_key_id
 ```
 
 - `environment: demo` (défaut) joue sur la démo de Kalshi ; `production` met de l'argent réel en jeu, et
-  seulement en live.
-- `take` passe un ordre limite IOC au prix opposé : jamais un ordre au repos. `limit()` passe un ordre
-  GTC par défaut (`tif="IOC"` ou `"FOK"` possibles).
+  seulement en live. La démo a ses propres comptes et ses propres clés d'API (demo.kalshi.co) : une clé
+  de production n'y marche pas.
+- `take` passe un ordre limite IOC (« immediate or cancel » : exécuté tout de suite, le reste est
+  annulé) au prix opposé : jamais un ordre au repos. `limit()` passe un ordre GTC par défaut (« good till
+  cancelled » : il reste au carnet) ; `tif="IOC"` ou `"FOK"` (« fill or kill » : tout ou rien) sont
+  possibles.
 - Position longue seulement, par instrument : acheter NON en tenant OUI est refusé. Vendez OUI d'abord.
 - Quand un marché est réglé, la position disparaît chez Kalshi ; le registre du PnL la garde jusqu'à
   une vente refusée.
@@ -370,7 +415,7 @@ BroTrading écoute les alertes de TradingView sur `http://127.0.0.1:8787/webhook
 1. Choisissez un secret d'au moins 16 caractères, et rangez-le dans le coffre :
 
 ```powershell
-brotrading secret set tradingview_webhook_secret
+uv run brotrading secret set tradingview_webhook_secret
 ```
 
 2. Activez le webhook :
@@ -385,9 +430,13 @@ tradingview:
 
 3. TradingView n'appelle que des adresses publiques, en HTTPS (ports 80 et 443). Il faut donc un
    **tunnel HTTPS** vers `127.0.0.1:8787`, par exemple Cloudflare Tunnel (`cloudflared`) ou ngrok. Dans
-   l'alerte TradingView, l'URL du webhook est alors `https://<votre-tunnel>/webhook/tradingview`.
+   l'alerte TradingView, l'URL du webhook est alors `https://<votre-tunnel>/webhook/tradingview`. Un
+   tunnel rapide (`cloudflared tunnel --url http://127.0.0.1:8787`) change d'adresse à chaque
+   lancement : l'URL de l'alerte est alors à refaire.
    Exposer le port directement (`host: 0.0.0.0`) est possible, mais déconseillé : un avertissement le
    rappelle au lancement.
+   Côté TradingView, les alertes par webhook demandent un abonnement payant et la double
+   authentification (vérifiez les conditions du moment sur votre compte).
 4. Message de l'alerte, en JSON :
 
 ```json
@@ -402,11 +451,21 @@ tradingview:
   ignorée, avec une ligne au journal.
 - Autres champs : libres. Ils arrivent tels quels dans `on_signal(signal)`, sans le secret.
 
-Le bot répond tout de suite, sans jamais passer d'ordre lui-même :
-- 200 si l'alerte est acceptée ;
-- 401 si le secret est faux ;
-- 413 au-delà de 64 Kio ;
-- 503 si la file est pleine.
+Le récepteur répond tout de suite ; c'est ensuite la stratégie qui décide de passer un ordre. Réponses :
+- 200 : alerte acceptée ;
+- 400 : message qui n'est pas un objet JSON lisible ;
+- 401 : secret absent ou faux ;
+- 411 : longueur du corps absente (votre tunnel ne transmet pas `Content-Length`) ;
+- 413 : message de plus de 64 Kio ;
+- 422 : `action`, ou `instrument` et `symbol`, absents ou vides ;
+- 503 : file pleine.
+
+Pour essayer sans TradingView, depuis une seconde console (le bot tourne avec le webhook activé) :
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8787/webhook/tradingview -ContentType application/json -Body '{"secret": "votre-secret-de-16-caracteres", "action": "buy", "instrument": "DEMO/USD.FAKE", "amount_usd": 2}'
+```
+
 Ni le secret ni le corps ne vont au journal. Sans secret, ou avec un secret trop court, le webhook ne
 démarre pas, et le bot tourne quand même.
 
@@ -440,23 +499,25 @@ research:
 
 Dans la stratégie, `self.research.search("solana etf", limit=5)` et `self.research.scrape(url)` rendent
 tout de suite un identifiant de requête. Le résultat arrive plus tard dans `on_research(result)`, avec
-`result.ok`, `result.data` (une page, ou une liste de résultats) et `result.error`. Un Firecrawl
-éteint donne un résultat « indisponible », et le bot continue.
+`result.ok`, `result.data` (une page, ou une liste de résultats) et `result.error`. Avec un Firecrawl
+éteint, `result.ok` vaut `False`, `result.error` commence par « Firecrawl indisponible », et le bot
+continue.
 
 Si votre Firecrawl demande une clé :
 
 ```powershell
-brotrading secret set firecrawl_api_key
+uv run brotrading secret set firecrawl_api_key
 ```
 
-Pour brancher un autre moteur de recherche, il suffit d'écrire une classe à trois méthodes
-(`health`, `scrape`, `search`) sur le modèle de `src/brotrading/research/firecrawl.py`.
+Un autre moteur de recherche demande une petite modification du code : une classe à trois méthodes
+(`health`, `scrape`, `search`) sur le modèle de `src/brotrading/research/firecrawl.py`, branchée à la
+place de Firecrawl dans `src/brotrading/node.py`.
 
 ## Diagnostic : doctor et sondes
 
 ```powershell
-brotrading doctor
-brotrading doctor --deep
+uv run brotrading doctor
+uv run brotrading doctor --deep
 ```
 
 `doctor` vérifie, sans rien écrire nulle part, la config, le wallet, Firecrawl, le webhook, puis chaque
@@ -469,8 +530,8 @@ localement, puis **jamais envoyé**.
 Deux sondes vérifient un compte de bout en bout :
 
 ```powershell
-brotrading probe kalshi
-brotrading probe polymarket
+uv run brotrading probe kalshi
+uv run brotrading probe polymarket
 ```
 
 - `probe kalshi`, en **démo seulement** : lecture du solde, puis, après votre « oui », un ordre d'un
@@ -480,16 +541,27 @@ brotrading probe polymarket
 
 ## Passage en live (argent réel)
 
-Le live exige **trois consentements**. Il en manque un : le bot reste en papier, et le dit.
+Le live exige **trois consentements**. S'il en manque un seul, le bot reste en papier et le dit.
 
 1. `mode: live` dans `brotrading.yaml` ;
 2. l'option `--live` sur la ligne de commande ;
-3. la saisie de `LIVE` au lancement, ou, sans console interactive, la variable
-   `BROTRADING_I_UNDERSTAND_LIVE=yes`.
+3. la saisie de `LIVE` au lancement, ou la variable `BROTRADING_I_UNDERSTAND_LIVE=yes`, qui remplace la
+   saisie. Ne définissez jamais cette variable de façon permanente (`setx`) : le live partirait sans
+   confirmation.
+
+Avant le premier ordre réel, faites les vérifications pas à pas : papier, `doctor --deep`, démo Kalshi
+(`probe kalshi`), `probe polymarket`. Puis un premier ordre de quelques dollars, avec la stratégie `demo`
+sur Jupiter : elle achète `amount_usd` dès le premier prix, puis revend la position à l'intervalle
+suivant.
 
 ```yaml
 mode: live
-strategy: tv_signal
+strategy: demo
+strategies:
+  demo:
+    instrument: SOL/USDC.JUPITER
+    amount_usd: 4
+    interval_secs: 60
 risk:
   max_order_usd: 5
   max_daily_loss_usd: 10
@@ -499,64 +571,114 @@ venues:
     pairs: ["SOL/USDC"]
 ```
 
+Gardez `amount_usd` **sous** `max_order_usd` : une revente après une hausse vaut un peu plus que l'achat,
+et une vente au-dessus du plafond est refusée.
+
 ```powershell
-brotrading doctor
-brotrading run --live
+uv run brotrading doctor --deep
+uv run brotrading run --live --duration 90
 ```
 
-Une bannière rappelle alors que l'argent est réel. Commencez petit : un premier ordre de 5 USD,
-vérifié sur la plateforme, avant toute stratégie automatique.
+Une bannière rappelle que l'argent est réel. Vous devez voir un achat d'environ 4 USD de SOL, puis sa
+revente une minute plus tard. Vérifiez les deux transactions sur un explorateur Solana (adresse de
+`wallet show`). Seulement ensuite, passez à une stratégie automatique, avec des plafonds `risk` à votre
+mesure.
 
 ## Kill switch
 
-Depuis une autre console :
+Premier geste : **Ctrl+C** dans la console du bot, qui l'arrête proprement (ordres au repos annulés).
+
+Pour bloquer les ordres sans arrêter le bot, ouvrez une **autre** fenêtre PowerShell, allez dans le
+dossier du projet (`cd C:\…\BroTrading`), puis :
 
 ```powershell
-brotrading kill
-brotrading kill --flatten
-brotrading unkill
+uv run brotrading kill
+uv run brotrading kill --flatten
+uv run brotrading unkill
 ```
 
-- `kill` : plus aucun nouvel ordre, et les ordres ouverts sont annulés. Le bot continue de tourner.
-- `kill --flatten` : en plus, liquidation des positions, par tranches sous le plafond par ordre. Un
-  instrument qui refuse trois ordres de suite est abandonné, avec un message CRITICAL : sa position reste
-  à solder à la main.
+Si vous utilisez `BROTRADING_HOME`, posez-la aussi dans cette console : sinon le kill switch part dans
+un autre dossier de données, sans effet sur le bot.
+
+- `kill` : plus aucun nouvel ordre, et les ordres ouverts sont annulés. Le bot continue de tourner, et
+  relit le kill switch chaque seconde.
+- `kill --flatten` : en plus, liquidation des positions prises par BroTrading (celles de son registre),
+  par tranches sous le plafond par ordre. Ce que vous avez acheté vous-même sur la plateforme n'est ni
+  compté ni vendu. Un instrument qui refuse trois ordres de suite est abandonné, avec un message
+  CRITICAL : sa position reste à solder à la main.
 - `unkill` retire le kill switch.
 
-Le kill switch se pose aussi tout seul après `risk.max_strategy_errors` erreurs de la stratégie. Sous
-le kill switch, les ventes qui réduisent une position restent permises.
+Sous le kill switch, les ventes qui réduisent une position restent permises. Le fichier `KILL` du
+dossier de données survit aux redémarrages, en papier comme en live : un bot relancé le signale
+(CRITICAL) et refuse les achats tant qu'il est là.
+
+### Reprendre après un kill switch
+
+Le kill switch se pose aussi tout seul :
+- après `risk.max_strategy_errors` erreurs de la stratégie ;
+- quand l'issue d'un ordre live reste inconnue (Jupiter, Jupiter Prediction, Kalshi) ;
+- au lancement, si une trace `inflight\<plateforme>.json` est restée d'un ordre dont l'issue n'a pas été
+  connue ;
+- en live, si le registre des positions (`positions.json`) est illisible.
+
+Le journal (`logs\brotrading.log` du dossier de données) dit laquelle. Pour reprendre :
+- **erreurs de stratégie** : la stratégie reste suspendue jusqu'au redémarrage. Corrigez-la, arrêtez le
+  bot, `uv run brotrading unkill`, puis relancez ;
+- **issue d'un ordre inconnue** : la plateforme reste arrêtée jusqu'au redémarrage, même après
+  `unkill`. Dans cet ordre :
+  1. arrêtez le bot ;
+  2. vérifiez le wallet ou le compte sur la plateforme (explorateur Solana pour Jupiter) ;
+  3. supprimez `inflight\<plateforme>.json` du dossier de données, s'il existe ;
+  4. `uv run brotrading unkill` ;
+  5. relancez.
+  Dans un autre ordre, la trace reposerait le kill switch au lancement.
 
 ## Sécurité des clés
 
-- Les clés privées et les clés d'API vont dans le coffre de Windows (`wallet import`, `secret set`), ou
-  dans des variables `BROTRADING_<NOM>`. Jamais dans `brotrading.yaml` : `config check` refuse une
-  valeur qui ressemble à une clé.
-- `brotrading secret list` dit quels secrets sont présents, jamais leur valeur.
-- Toute valeur secrète connue est masquée dans le journal (`logs\brotrading.log` du dossier de
-  données).
+- Les clés privées et les clés d'API vont dans le coffre de Windows (`wallet import`, `secret set`).
+  Jamais dans `brotrading.yaml` : `config check` refuse une valeur qui ressemble à une clé.
+- Une variable `BROTRADING_<NOM>` peut remplacer le coffre, le temps d'une console (`$env:…`). Jamais
+  par `setx` : la valeur serait stockée en clair dans le registre de Windows, et l'emporterait sur le
+  coffre tant qu'elle existe.
+- `brotrading secret list` dit quels secrets sont présents, jamais leur valeur ; `brotrading secret
+  forget <nom>` en retire un :
+
+```powershell
+uv run brotrading secret list
+uv run brotrading secret forget firecrawl_api_key
+```
+
+- Toute valeur secrète connue est masquée dans le journal de BroTrading (`logs\brotrading.log` du
+  dossier de données). Le journal interne de NautilusTrader (`self.log` dans une stratégie) n'est pas
+  masqué : n'y écrivez rien de secret.
 - Les secrets rangés : `solana_private_key` et `evm_private_key` (par `wallet import`),
   `jupiter_api_key`, `kalshi_api_key_id`, les trois identifiants Polymarket (par `polymarket setup`),
   `tradingview_webhook_secret`, `solana_rpc_url` et `firecrawl_api_key`.
 
 ## Matrice API > CLI > MCP
 
-La consigne était de préférer l'API, puis la CLI, puis le MCP en dernier recours. Aucune plateforme n'a
-eu besoin du repli MCP.
+BroTrading préfère l'API, puis la CLI, puis le MCP en dernier recours. Aucune plateforme n'a eu besoin
+du repli MCP.
 
-| Plateforme | Mode retenu | CLI ou MCP existants, écartés |
-|---|---|---|
-| Jupiter (échanges) | API REST Swap V2, signature locale | CLI officielle `jup` (pré-v1 : Spot, Perps, Lend) ; MCP officiel `mcp.jup.ag` |
-| Jupiter Prediction | API REST `prediction/v1` (bêta), signature locale | MCP officiel `mcp.jup.ag` |
-| Polymarket | API CLOB V2 par l'adaptateur NautilusTrader ; accueil par le SDK officiel `polymarket-client` | `py-clob-client` (archivé) |
-| Kalshi | API REST V2 par l'adaptateur BroTrading | adaptateur NautilusTrader (nœud séparé), SDK propriétaire |
-| TradingView | webhooks d'alertes (mécanisme officiel) ; analyse technique par `tradingview-ta` (aucune API publique de données) | serveurs MCP TradingView non officiels |
-| Firecrawl | API REST de votre instance auto-hébergée | MCP Firecrawl, CLI Firecrawl |
-| Phantom | clé exportée, signée localement (aucune API serveur pour un wallet d'extension) | Server SDK Phantom (expérimental, sur invitation) |
+| Plateforme | Mode retenu | Pourquoi | CLI ou MCP existants, écartés |
+|---|---|---|---|
+| Jupiter (échanges) | API REST Swap V2, signature locale | API officielle documentée ; la transaction s'inspecte avant signature | CLI officielle `jup` (pré-v1 : Spot, Perps, Lend) ; MCP officiel `mcp.jup.ag` |
+| Jupiter Prediction | API REST `prediction/v1` (bêta), signature locale | seule interface de programme ; même signature locale que Jupiter | MCP officiel `mcp.jup.ag` |
+| Polymarket | API CLOB V2 par l'adaptateur NautilusTrader ; accueil par le SDK officiel `polymarket-client` | adaptateur maintenu du moteur retenu ; SDK officiel pour les identifiants | `py-clob-client` (archivé) |
+| Kalshi | API REST V2 par l'adaptateur BroTrading | API officielle ; l'adaptateur NautilusTrader exigerait un second nœud | adaptateur NautilusTrader (nœud séparé), SDK propriétaire |
+| TradingView | webhooks d'alertes (mécanisme officiel) ; analyse technique par `tradingview-ta` | TradingView n'a aucune API publique de données ; le webhook est son mécanisme officiel | serveurs MCP TradingView non officiels |
+| Firecrawl | API REST de votre instance auto-hébergée | API documentée, en local, sans dépendance de plus | MCP Firecrawl, CLI Firecrawl |
+| Phantom | clé exportée, signée localement | aucune API serveur pour un wallet d'extension | Server SDK Phantom (expérimental, sur invitation) |
 
 Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FONDATION.md), §6 et §9.
 
 ## Limites connues
 
+- **Jamais essayé en vrai** : BroTrading n'a encore jamais été installé ni lancé sur un vrai Windows, et
+  aucune plateforme réelle (Jupiter, Jupiter Prediction, Polymarket, Kalshi, TradingView, Firecrawl)
+  n'a été contactée pendant le développement : tout a été testé contre des doublures. Avant le live,
+  faites les vérifications pas à pas : papier, `doctor --deep`, démo Kalshi, sondes, puis un premier
+  ordre de quelques dollars.
 - **Fermer la console** d'un coup (croix de la fenêtre) ne laisse pas au bot le temps d'annuler ses
   ordres au repos. Arrêtez par Ctrl+C, ou posez `brotrading kill` d'abord. Ctrl+Pause est prévu pour
   arrêter proprement aussi, mais n'a pas encore été vérifié sur un vrai Windows.
@@ -572,6 +694,9 @@ Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FOND
     impact de prix non simulé ;
   - le papier lit la production de Kalshi, alors que le live joue par défaut sur la démo ;
   - meilleur niveau du carnet seulement ;
+  - statut du marché (fermé, inactif) non contrôlé en papier ;
+  - Kalshi : OUI et NON sont deux instruments indépendants en papier, alors que Kalshi tient une
+    position nette ;
   - règlement des marchés non simulé ;
   - le live n'accepte qu'un ordre en vol à la fois par plateforme, sauf Polymarket.
   Une stratégie gagnante en papier peut perdre en live.

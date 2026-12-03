@@ -66,7 +66,7 @@
 cd BroTrading
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
-- **Attendu** : dernière ligne « BroTrading est installé. » et `brotrading 0.1.0`.
+- **Attendu** : `brotrading 0.1.0`, puis « BroTrading est installé. ». Si le script dit que uv vient d'être installé : ferme PowerShell, rouvre-le dans le dossier `BroTrading`, puis passe à B2.
 - **Critère d'arrêt** : toute erreur rouge.
 
 ### B2. Premier lancement, hors ligne
@@ -165,13 +165,13 @@ uv run brotrading doctor --deep
 ## Partie G — Premier ordre réel (≈ 15 min)
 
 - **Pourquoi** : prouver la chaîne d'un ordre réel, avec un montant que tu acceptes de perdre.
-- **Préparation** : dans `brotrading.yaml`, `mode: live`, `risk.max_order_usd: 5`, `risk.max_daily_loss_usd: 10`, Jupiter activé avec `pairs: ["SOL/USDC"]`, et la stratégie `demo` réglée sur `instrument: SOL/USDC.JUPITER`, `amount_usd: 5`, `interval_secs: 60`.
+- **Préparation** : dans `brotrading.yaml`, `mode: live`, `risk.max_order_usd: 5`, `risk.max_daily_loss_usd: 10`, Jupiter activé avec `pairs: ["SOL/USDC"]`, et la stratégie `demo` réglée sur `instrument: SOL/USDC.JUPITER`, `amount_usd: 4`, `interval_secs: 60` (l'extrait complet est dans le README, « Passage en live »). `amount_usd` reste sous `max_order_usd` : la revente après une hausse vaut un peu plus que l'achat, et une vente au-dessus du plafond est refusée.
 - **Commande** :
   ```
   uv run brotrading run --live --duration 90
   ```
   Tape `LIVE` à la demande.
-- **Attendu** : bannière « MODE LIVE », un achat d'environ 5 USD de SOL, puis sa revente une minute plus tard. Les transactions sont visibles sur un explorateur Solana (adresse du wallet).
+- **Attendu** : bannière « MODE LIVE », un achat d'environ 4 USD de SOL, puis sa revente une minute plus tard. Les transactions sont visibles sur un explorateur Solana (adresse du wallet).
 - **Critère d'arrêt** : toute ligne ERROR ou CRITICAL ⇒ `uv run brotrading kill --flatten` dans une autre console, puis envoie-moi le journal.
 - **Retour arrière** :
   ```
