@@ -69,6 +69,7 @@
 | O-109 | O | Nautilus 2.0 attend `_submit_order` avant la commande suivante : un swap attendu là laisse les ordres s'empiler puis partir après l'arrêt | corrigé (D-024, tâche propre par ordre) ; règle pour les lots 5 et 6 | 2026-12-03 |
 | D-026 | D | Contrat de l'adaptateur Kalshi : deux instruments, position longue seulement, `take` en IOC, hôtes par mode, résolution par `client_order_id` | acceptée par délégation | 2026-12-03 |
 | O-110 à O-121 | O | Pré-mortem du lot 5 (Kalshi) | parades dans D-026, oracles IT-12 et IT-20 | 2026-12-03 |
+| O-122 | O | Écart de débit mesuré à la doublure sous charge (IT-09), non reproduit au repos | surveillé | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -929,6 +930,11 @@ Verdicts :
   - **`markets kalshi <recherche>`** : marchés ouverts (`GET /markets?status=open`, pages par `cursor`, au plus 5 pages), filtrés sur le ticker et les titres ; affiche ticker, titre, prix et l'extrait de config.
 - **Hors périmètre** : WebSocket, modification d'ordre (amend, decrease), lots d'ordres, règlement des marchés (une position réglée disparaît chez Kalshi ; le registre du PnL la garde jusqu'à la vente refusée, dit au README).
 - **Coût de retour** : moyen (adaptateur remplaçable par le nœud dédié de D-012 K-D).
+
+### O-122 · Écart mesuré à la doublure sous charge · ouvert, surveillé · 2026-12-03T02:45Z
+- **Constat** : `verify --full` (02:11Z → 02:39Z) lancé pendant que le relecteur indépendant rejouait des mutants : un cas de débit d'IT-09 a mesuré 4 ms entre deux requêtes (limite 40 ms). Rejoué seul : 3/3 verts ; `verify --item IT-09` vert.
+- **Analyse** : le limiteur (`RateLimiter.wait`, sous verrou) pose `_next` sur l'heure réelle après le sommeil ; l'oracle note l'heure à l'arrivée dans la doublure, après les `await` internes de httpx. Une boucle saturée retarde une requête plus que la suivante : l'écart mesuré se resserre sans que l'envoi viole le débit.
+- **Parade** : ne jamais lancer une vérification complète en même temps qu'un travail lourd (relecteur, mutants) ; la vérification de G7 se rejoue sur une machine au repos. Si le cas retombe au repos : vrai défaut, à corriger dans le limiteur.
 
 ### Pré-mortem du lot 5 (2026-12-03T02:26Z)
 « Le lot 5 a échoué, voici pourquoi » :

@@ -104,12 +104,20 @@
     {
       "item": "IT-12",
       "chemin": "tests/acceptance/test_it12_kalshi_data.py",
-      "sha256": null
+      "sha256": "a0a81b67d9ce3456629d815ee373b9a0d3fbfa2f5a361494c7604d51b7a2cd12",
+      "gele": "2026-12-03 (lot 5, avant le code, D-026)"
     },
     {
       "item": "IT-20",
       "chemin": "tests/acceptance/test_it20_kalshi_exec.py",
-      "sha256": null
+      "sha256": "889ae2e811fce76441201424e28d7d40e8544e84b1cb81ea24fa3566e9380b04",
+      "gele": "2026-12-03 (lot 5, avant le code, D-026)"
+    },
+    {
+      "item": "IT-12, IT-20",
+      "chemin": "tests/fixtures/kalshi/kalshi_double.py",
+      "sha256": "5712d281eabeddbbc9848b1e925d3a4c2896a7fcf5116233965f2c03bb81177a",
+      "gele": "2026-12-03 (lot 5, avant le code, D-026)"
     },
     {
       "item": "IT-19",
@@ -369,27 +377,27 @@
       "id": "IT-12",
       "lot": 5,
       "critere": "CA-5",
-      "description": "Données et signature Kalshi : REST public sans clé (`/markets`, `/markets/{ticker}/orderbook`) → instruments `<ticker>-YES|NO.KALSHI` (cotation NO dérivée) ; signature RSA-PSS SHA-256 de `timestamp + METHOD + chemin sans query` vérifiée par vecteurs ; démo par défaut, production seulement en live explicite ; `markets kalshi <recherche>`.",
+      "description": "Données et signature Kalshi (D-026) : carnet public `/markets/{ticker}/orderbook` → instruments `<ticker>-YES|NO.KALSHI` (OUI = max(oui) / 1 − max(non) ; NON = max(non) / 1 − max(oui)) ; lecture publique (papier, `markets kalshi`) en production sans clé ; en live, hôte de `environment` (démo par défaut) et requêtes `/portfolio/*` signées (RSA-PSS SHA-256 ou Ed25519 sur `timestamp + METHOD + chemin sans query`), vecteurs vérifiés ; clé privée par fichier ou variable, jamais journalisée.",
       "verification": [
         "uv run pytest tests/acceptance/test_it12_kalshi_data.py -q"
       ],
       "statut": "failing",
       "bloque_par": null,
       "preuve": null,
-      "maj": null
+      "maj": "2026-12-03T02:55Z"
     },
     {
       "id": "IT-20",
       "lot": 5,
       "critere": "CA-5",
-      "description": "Exécution Kalshi (live) : LIMIT seulement via `POST /portfolio/events/orders` (bid/ask du carnet YES, prix en dollars à 4 décimales, client_order_id), annulation `DELETE`, suivi des ordres et fills, positions et solde, rapports de réconciliation ; ouvrir le côté opposé d'une position existante est refusé.",
+      "description": "Exécution Kalshi (live, D-026) : `POST /portfolio/events/orders` (bid/ask du carnet OUI, prix OUI à 4 décimales, NON = 1 − q, `exchange_index` du marché, `client_order_id`) ; `take` en IOC (vente `reduce_only`), `limit` en GTC ; fills par ordre dédoublonnés ; annulation confirmée par relecture ; position longue seulement ; POST unique, issue ambiguë résolue par `client_order_id`, sinon kill switch ; refus certains nets ; un ordre à la fois ; solde, positions et ordres au repos au démarrage.",
       "verification": [
         "uv run pytest tests/acceptance/test_it20_kalshi_exec.py -q"
       ],
       "statut": "failing",
       "bloque_par": null,
       "preuve": null,
-      "maj": null
+      "maj": "2026-12-03T02:55Z"
     },
     {
       "id": "IT-19",
