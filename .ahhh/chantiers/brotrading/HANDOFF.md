@@ -1,26 +1,41 @@
-# HANDOFF — brotrading — 2026-12-03T04:35Z — phase P6, lot 6 (Polymarket) codé et vert, non-régression et commit à faire
+# HANDOFF — brotrading — 2026-12-03T05:02Z — phase P6, lot 7a codé (29429af), non-régression propre et relectures en cours
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
 ## 0. Premières actions (≈ 10 min)
-1. Lis ce fichier en entier, puis `REGISTRE.md` : D-029 (contrat Polymarket), D-030 (tests changés par D-027), D-031 (implémentation Polymarket), O-123 à O-133 (pré-mortem du lot 6), et les 15 dernières lignes de `JOURNAL.md`.
-2. Vérifie l'arbre :
-   - `git -C /home/user/BroTrading status --short` : le code du lot 6 est **indexé, pas commité**. Fichiers : `cli.py`, `config.py`, `markets.py`, `node.py`, `redact.py`, `rules.py`, `strategies/base.py`, `venues/__init__.py`, `venues/polymarket/{__init__,setup}.py`.
-   - Derniers commits : `af79b8e` (suites de D-027), `efec3f1` (fusion D-027), `a34708a` (oracles du lot 6 gelés).
-3. **Deux relecteurs en cours** (agents neufs) :
-   - lot 5 (Kalshi) : rapport à `scratchpad/review_lot5.md`, brief `preuves/lot5/brief_relecteur.md` ; il fait tourner des mutants dans sa copie, donc pas de non-régression lourde en même temps (O-122) ;
-   - D-030 (diff des tests de D-027 seulement) : rapport à `scratchpad/review_d030.md`.
-   À leur retour : recopier chaque rapport sous `preuves/`, journaliser le verdict, inscrire les suites (D ou O), corriger.
-4. Prochaine action, quand plus aucun pytest d'agent ne tourne (`ps aux | grep [p]ytest`) :
-   - non-régression complète, suite par suite (tous les `tests/acceptance/test_*.py`, dont `test_d027_renfort.py`) ;
-   - sorties dans `preuves/lot6/` ;
-   - empreintes des oracles relues ;
-   - puis commit du code du lot 6 (chaîne `secret_scan --staged && ruff check --no-cache && git commit`).
-5. Ensuite :
-   - FEATURES IT-11/IT-19 → `passing` (preuve : `verify --item IT-11`, `--item IT-19`) ;
-   - relecteur indépendant du lot 6 : agent neuf, artefacts seuls (D-029, D-031, O-123 à O-133, oracles, code `a34708a..<commit du code>`, plus le code de D-027 `62c494b`), mutants demandés, brief à écrire sous `preuves/lot6/brief_relecteur.md` sur le modèle du lot 5 ;
-   - HANDOFF ;
-   - lot 7.
+1. Lis ce fichier en entier, puis `REGISTRE.md` (D-031, D-032, D-033, O-134), et les 20 dernières lignes de `JOURNAL.md`.
+2. Vérifie l'arbre : `git -C /home/user/BroTrading status --short` doit être propre, hors fichiers du chantier. Derniers commits :
+   - `29429af` code du lot 7a ;
+   - `4be8356` oracles IT-13/14/15 gelés ;
+   - `607eb10` relecture du lot 5 rangée, D-032 ;
+   - `903ae98` code du lot 6.
+3. **Tâches de fond** (ne pas les relancer en double) :
+   - **Non-régression complète sur une copie propre de `29429af`** : `scratchpad/regress_clean.sh 29429af lot7`, résumé dans `preuves/lot7/regress.txt`, sorties dans `raw/lot7/`. Elle prouve à la fois le lot 6 (IT-11, IT-19), le lot 7a (IT-13 à IT-15) et l'absence de régression. À son retour :
+     - relire les empreintes des oracles (`raw/lot7/sha256.txt` contre FEATURES `oracles`) ;
+     - passer IT-11, IT-13, IT-14, IT-15 et IT-19 à `passing`, avec la preuve ;
+     - journaliser.
+     La course du lot 6 dans l'arbre principal a été interrompue, parce que contaminée (journal 04:58Z, note de fin de `preuves/lot6/regress.txt`).
+   - **Agent D-032** (correctifs Kalshi, worktree `.claude/worktrees/agent-a31b399a5be5c2b1b`, branche `worktree-agent-a31b399a5be5c2b1b` partie de `607eb10`). Il doit livrer deux commits (oracle rouge, puis code) et `preuves/d032/`. À son retour :
+     - relire son diff ;
+     - fusionner sa branche (conflits possibles dans `strategies/base.py`, `_bro_drain` et voisins) ;
+     - journaliser ;
+     - inscrire les sha des oracles dans FEATURES (`test_d032_renfort.py`, `kalshi_d032.py`, nouveau sha d'IT-20) ;
+     - lancer une relecture isolée du diff d'IT-20, puis envisager un relecteur du code de D-032.
+   - **Relecteur du lot 6** : rapport `scratchpad/review_lot6.md`, brief `preuves/lot6/brief_relecteur.md`.
+   - **Relecteur du lot 7a** : rapport `scratchpad/review_lot7a.md`, brief `preuves/lot7/brief_relecteur_7a.md`.
+   Au retour d'un relecteur :
+   - recopier le rapport sous `preuves/lot6/` ou `preuves/lot7/` ;
+   - journaliser le verdict ;
+   - inscrire les suites (D ou O) ;
+   - corriger : oracle d'abord si un mutant survit, et toute modification d'un test gelé passe par une D et une relecture isolée.
+4. **O-122** : une seule course pytest lourde à la fois. Avant une course, `ps aux | grep "[p]ytest"`. **Toute course longue se fait sur une copie propre** (`git archive <commit>` + lien `.venv` + `PYTHONPATH=<copie>/src`), jamais dans l'arbre de travail que l'on modifie.
+5. Prochaines actions, dans l'ordre :
+   1. suites des retours ci-dessus ;
+   2. O-134 (oracle d'expiration JUPPRED, après la fusion de D-032) ;
+   3. lot 7b (IT-16 : oracle gelé rouge, puis code ; contrat D-033 §Doctor) ;
+   4. relecteur du lot 7b ;
+   5. lot 8 (README) ;
+   6. P7.
 
 ## 1. Mandat et règles (non négociables)
 - Brief verbatim : `JOURNAL.md` §Lancement. Skill `ahhh-autonomous-bro` : autonomie de P0 à P7, sans validation intermédiaire.
@@ -43,22 +58,22 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - **Plateformes** :
   - Jupiter Swap (D-009) : `venues/jupiter/` — fait (lot 3, renforcé par D-024) ;
   - Jupiter Prediction (D-012, D-023) : `venues/jupiter_predict/` — fait (lot 4, renforcé par D-024) ;
-  - Kalshi (D-012, D-026, D-028) : `venues/kalshi/` — fait (lot 5), relecture en cours ;
-  - Polymarket (D-029, D-031) : `venues/polymarket/`, client de données et d'exécution de Nautilus, `setup` par `polymarket-client==0.20.0` — codé (lot 6), à committer et relire ;
+  - Kalshi (D-012, D-026, D-028) : `venues/kalshi/` — fait (lot 5), relu (« non conforme » sur 5 majeurs, suites D-032 en cours) ;
+  - Polymarket (D-029, D-031) : `venues/polymarket/`, client de données et d'exécution de Nautilus, `setup` par `polymarket-client==0.20.0` — fait (lot 6, `903ae98`), relecture en cours ;
   - FAKE : hors ligne.
 - **Papier** = Sandbox ; **Live** = `mode: live` + `--live` + confirmation, avec une bannière.
 - **Chaîne d'un ordre** : stratégie → règles (`rules.py`) → RiskGuard → `submit_order` → adaptateur (un ordre à la fois, tâche propre, trace `inflight/` pour l'on-chain, inspection avant signature pour Solana).
-- **Signaux, TA, recherche** : `queue.Queue` vidées par une minuterie du nœud. Jamais d'appel Nautilus depuis un thread.
+- **Signaux, TA, recherche** (lot 7a, D-033) : `signals/webhook.py` (ThreadingHTTPServer démon, `POST /webhook/tradingview`), `signals/ta.py` (`TaProvider`, `FETCH` injectable), `research/` (port, `firecrawl.py`, façade `Research`), `pool.py` (threads démons). Les résultats passent par la `SignalHub`, vidée toutes les 0,25 s sur le thread du nœud. Jamais d'appel Nautilus depuis un thread.
 - **Invariants** I1 à I8 : `docs/PLANNING.md` §5.
 
-## 4. État au 2026-12-03T04:35Z (mesuré)
+## 4. État (mesuré, voir le journal)
 - Commits depuis le lot 5 :
-  - `4464ecf` D-029 ;
-  - `a34708a` oracles du lot 6 gelés (rouges 32 sur 34, `preuves/lot6/rouge.txt`) ;
-  - D-027 : `62c494b`, `7d08e2d`, `88b6956`, fusion `efec3f1` ;
-  - `af79b8e` suites de D-027.
-- IT-11 + IT-19 : 34/34 sur l'arbre fusionné ; ruff propre ; scan de secrets : 0 constat. Non-régression complète pas encore relancée depuis la fusion de D-027 et le code du lot 6. La preuve verte du lot 6 sera rangée avec elle.
-- Items passing : IT-00 à IT-10, IT-12, IT-18, IT-20. IT-11 et IT-19 sont encore `failing` dans FEATURES.
+  - D-027 : `62c494b`, `7d08e2d`, `88b6956`, fusion `efec3f1`, suites `af79b8e` ;
+  - lot 6 : `4464ecf` D-029, `a34708a` oracles gelés, `903ae98` code ;
+  - `607eb10` : relecture du lot 5 rangée et D-032 ;
+  - lot 7a : `4be8356` oracles gelés (rouges 48 sur 48, `preuves/lot7/rouge.txt`), `29429af` code.
+- Verts dans l'arbre : IT-13 28/28, IT-14 8/8, IT-15 12/12 ; IT-00, IT-01, IT-04, IT-06 et D-020 : 48 passés. ruff propre ; scan de secrets : 0 constat.
+- Items passing : IT-00 à IT-10, IT-12, IT-18, IT-20. IT-11, IT-13, IT-14, IT-15 et IT-19 restent `failing` dans FEATURES jusqu'à la non-régression propre. IT-16 : lot 7b.
 - Push : bloqué (D-006, 403). Retenter à chaque gate.
 - Pointeur : `autonomie: attente-humain` (D-006 seulement ; aucun lot n'en dépend).
 
@@ -80,15 +95,21 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - Live : exécution par le client de Nautilus, sans la file « un à la fois » de D-024 (D-031 point 1).
 - Variables `POLYMARKET_*` de l'environnement retirées au lancement, avec un WARN.
 
+## 4 quater. À dire au README (lot 8) pour TradingView et la recherche
+- Webhook : `tradingview.webhook.enabled: true`, secret d'au moins 16 caractères (`brotrading secret set tradingview_webhook_secret`), URL `http://127.0.0.1:8787/webhook/tradingview`. TradingView n'appelle que les ports 80 et 443 d'une adresse publique (F-041) : il faut un tunnel HTTPS (cloudflared, ngrok…) vers 127.0.0.1. Message d'alerte JSON : `{"secret": "...", "action": "buy", "instrument": "SOL/USDC.JUPITER", "amount_usd": 5}` ; `"strategy": "<nom>"` pour viser une stratégie ; `symbol` accepté à la place d'`instrument`.
+- Analyse technique : `self.ta.latest("SOLUSDT")` (ou `"COINBASE:BTCUSD"`, `interval="4h"`) rend une `TaReading` tout de suite ; `status` vaut « ok », « en attente » ou « indisponible ». Bibliothèque non officielle (`tradingview-ta`), limitée en débit par TradingView.
+- Recherche : `self.research.search("…")` ou `.scrape(url)` rendent un identifiant ; le résultat arrive dans `on_research(result)`. Firecrawl local par défaut sur `http://localhost:3002` ; clé facultative `firecrawl_api_key`.
+
 ## 5. Ce qui est livré
-- Dossier `.ahhh/chantiers/brotrading/` : JOURNAL, REGISTRE (D-001 à D-031, O-001 à O-133), PROFIL_PROJET, AUDIT_FONDATION, RECHERCHE, FEATURES.json v2, `spikes/`, `lots/LOT-0..8.md`.
+- Dossier `.ahhh/chantiers/brotrading/` : JOURNAL, REGISTRE (D-001 à D-033, O-001 à O-134), PROFIL_PROJET, AUDIT_FONDATION, RECHERCHE, FEATURES.json v2, `spikes/`, `lots/LOT-0..8.md`.
 - `docs/PLANNING.md` v2, gelé.
 - Code (`src/brotrading/`) :
-  - CLI : `init`, `config check`, `run`, `strategies list`, `wallet show|import|forget`, `secret set|…`, `markets jupiter|jupiter-predict|kalshi|polymarket`, `polymarket setup` (lot 6, à committer), `kill [--flatten]`, `unkill` ;
+  - CLI : `init`, `config check`, `run`, `strategies list`, `wallet show|import|forget`, `secret set|…`, `markets jupiter|jupiter-predict|kalshi|polymarket`, `polymarket setup`, `kill [--flatten]`, `unkill` ;
   - socle : `config.py`, `redact.py`, `secrets.py`, `wallet.py`, `modes.py`, `lock.py`, `risk.py`, `rules.py`, `verdict.py`, `logs.py`, `signals/hub.py`, `node.py` ;
   - `strategies/` (`BroStrategy`, registre, 4 intégrées) ;
-  - `venues/` : FAKE, `jupiter/`, `jupiter_predict/`, `kalshi/`, `polymarket/` (à committer), `solana_tx.py` (inspection), `inflight.py` (trace).
-- Oracles gelés : `tests/conftest.py`, `test_it{00..12,18,19,20}_*.py`, renforts D-020, D-022, D-024 (lots 2 et 3), D-027, doublures Jupiter, JUPPRED, hostiles, Kalshi, Polymarket et D-027.
+  - `venues/` : FAKE, `jupiter/`, `jupiter_predict/`, `kalshi/`, `polymarket/`, `solana_tx.py` (inspection), `inflight.py` (trace) ;
+  - `signals/` (hub, webhook, ta), `research/`, `pool.py` (lot 7a).
+- Oracles gelés : `tests/conftest.py`, `test_it{00..15,18,19,20}_*.py`, renforts D-020, D-022, D-024 (lots 2 et 3), D-027, doublures Jupiter, JUPPRED, hostiles, Kalshi, Polymarket et D-027.
 - Outils : `scripts/verify.py`, `scripts/secret_scan.py`, CI Linux et Windows.
 
 ## 6. Décisions
@@ -98,27 +119,44 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
   - D-007 clé Phantom exportée (retour moyen) ;
   - D-024 renfort et lignes de conduite d'exécution (retour moyen) ;
   - D-031 point 1 : Polymarket live par le client Nautilus, hors file D-024 (retour moyen) ;
-  - D-030 : oracle renforcé après le correctif (relecture isolée en cours) ;
+  - D-030 : oracle renforcé après le correctif (relu : aucun affaiblissement ; O-134 à faire) ;
+  - D-032 : suites de la relecture du lot 5 (agent en cours) ;
+  - D-033 : contrat du lot 7 (webhook local + tunnel, TA non bloquante, recherche par port) ;
   - D-002 papier par défaut ;
   - D-010 contrat de config.
 - **En attente de l'humain** : D-006, accès GitHub en écriture.
 
 ## 7. Points ouverts, dans l'ordre
-1. Relecteurs du lot 5 et de D-030 (suites), non-régression, commit du lot 6, relecteur du lot 6.
-2. **P6** : lots 7 (webhook TradingView, Firecrawl, doctor, sondes dont `probe kalshi` en démo) et 8 (documentation).
-   - README du lot 8 : m8/N9 (chemin direct `submit_order`), O-068, O-074, O-088, O-090, O-100 (une seule resoumission, fill aux montants cotés), suppression d'une trace `inflight/`, `extra_programs`, limites des minuteries et des crochets (N7, N8), §4 bis et §4 ter ci-dessus.
-3. Dettes et risques :
-   - format du signal `tv_signal` à figer (lot 7) ;
-   - `init` n'écrit pas de stratégie maison d'exemple (lot 8) ;
+1. Retours en attente (§0.3) : non-régression propre, D-032, relecteurs des lots 6 et 7a.
+2. O-134 : oracle d'expiration JUPPRED complété (après la fusion de D-032, avant P7).
+3. **Lot 7b** (IT-16), contrat D-033 §Doctor :
+   - `doctor [--config] [--deep]` en lecture seule (GET seulement), lignes `[OK]`, `[INDISPONIBLE]`, `[NON CONFIGURÉ]` ou `[À FAIRE]`, code de sortie 0, 1 ou 2 ;
+   - `--deep` : signature à blanc Jupiter, jamais `/execute` ;
+   - `probe kalshi` : démo seulement, confirmation « oui » ;
+   - `probe polymarket` : lecture seule, garde de transport qui refuse tout ce qui n'est pas GET.
+   Il s'appuie sur l'adaptateur Kalshi après D-032.
+4. **Lot 8** (README) :
+   - §4 bis, §4 ter et §4 quater ;
+   - m8/N9 (chemin direct `submit_order`), O-068, O-074, O-088, O-090, O-100 (une seule resoumission, fill aux montants cotés) ;
+   - suppression d'une trace `inflight/`, `extra_programs`, limites des minuteries et des crochets (N7, N8) ;
+   - liste papier ≠ live de la relecture du lot 5 ;
+   - stratégie maison d'exemple.
+5. Dettes et risques :
    - SIGBREAK sous Windows non vérifié ;
    - D-027 : un ordre resté ouvert indéfiniment bloque en silence la liquidation de sa plateforme (piste : CRITICAL après environ 5 min, non codé) ;
    - `ruff format` non appliqué au dépôt (seul `ruff check` fait foi).
-4. **P7** :
+6. **P7** :
    - revue adversariale ;
-   - `GESTES_PROD.md` : premier achat live de 5 USD par l'humain ; inspection de la transaction sur un vrai `/order` ; polymarket.com (déploiement du wallet, approbations, dépôt pUSD) ; `polymarket setup` réel ;
+   - `GESTES_PROD.md` :
+     - premier achat live de 5 USD par l'humain ;
+     - inspection de la transaction sur un vrai `/order` ;
+     - polymarket.com : déploiement du wallet, approbations, dépôt pUSD ;
+     - `polymarket setup` réel (D-031 point 8) ;
+     - `probe kalshi` en démo ;
+     - tunnel HTTPS du webhook ;
    - `RAPPORT_FINAL.md` (travail futur : `simulateTransaction` avant signature, programme JUPPRED non documenté, file D-024 pour Polymarket) ;
    - vérification rejouée, push ou bundle, message final ;
-   - retirer le worktree `.claude/worktrees/agent-a3b7b0e3db0a86f90` (`git worktree remove`).
+   - retirer les worktrees `.claude/worktrees/agent-a3b7b0e3db0a86f90` et celui de D-032 (`git worktree remove`), et les copies `scratchpad/regress-*`.
 
 ## 8. Carte des sources
 | Besoin | Où |
@@ -179,6 +217,9 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 
 - Polymarket : `instrument.make_price()` arrondit à la grille en silence ; pour refuser un prix hors grille, construire `Price(valeur, précision)` (D-031). `PolymarketExecutionClientConfig.account_id` est une chaîne, pas un `AccountId`. `inst.info["min_order_size"]` est une chaîne.
 - `ruff check` garde un cache qui masque des I001 : toujours `--no-cache`.
+- Une course de tests longue dans l'arbre de travail est contaminée dès qu'on modifie `src/` : toujours une copie propre (`scratchpad/regress_clean.sh <commit> <lot>`).
+- `ThreadPoolExecutor` garde des threads non démons que l'interpréteur attend à la sortie : une source tierce bloquée retiendrait l'arrêt. D'où `pool.DaemonPool`.
+- Répondre sans lire le corps (413, 411) puis fermer envoie un RST : le client peut perdre la réponse. D'où la vidange courte (`_reply_and_linger`).
 
 ## 11. Contexte hors périmètre
 Aucun autre chantier dans l'arbre.
