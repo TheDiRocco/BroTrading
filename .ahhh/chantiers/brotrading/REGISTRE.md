@@ -77,6 +77,7 @@
 | D-031 | D | Implémentation de Polymarket : exécution par le client de Nautilus (sans le « un à la fois » de D-024), prix exacts sur la grille, pUSD compté en USD, WARN générique d'instrument introuvable, identifiants d'instrument non masqués | acceptée par délégation | 2026-12-03 |
 | D-032 | D | Suites de la relecture du lot 5 (Kalshi) : issue ambiguë résolue sur 30 s puis statut inconnu, 409/404 résolus, liquidation tournante, positions Kalshi tenues par l'adaptateur, ordres GTC annulés à l'arrêt, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
 | D-033 | D | Contrat du lot 7 (webhook TradingView, analyse technique, recherche Firecrawl, doctor, sondes), coupé en 7a (IT-13 à IT-15) et 7b (IT-16, après D-032) | acceptée par délégation | 2026-12-03 |
+| D-035 | D | Précisions du contrat du lot 7b tranchées par l'oracle IT-16 : lectures publiques par plateforme, ordre des lignes, mode de la config, code 1 sur `deep`, petit montant, formes de sortie des sondes, garde Polymarket posée sur `secure.SyncTransport` à l'appel | acceptée par délégation | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1229,3 +1230,29 @@ Verdict : **aucun affaiblissement**.
     - affiche le funder, le solde pUSD, les approbations et les ordres ouverts ;
     - identifiants inactifs : arrêt, avec le conseil `polymarket setup`.
 - **Coût de retour** : faible, car le lot est neuf et local à `signals/`, `research/`, `doctor.py` et `probe.py`.
+
+### D-035 · Précisions du contrat du lot 7b (oracle IT-16) · acceptée par délégation · 2026-12-03T05:55Z
+- **Contexte** : l'oracle IT-16 a été écrit par un agent neuf, en boîte noire, à partir de D-033 et de précisions [P] (`preuves/lot7/brief_oracle_7b.md`). Il est relu (couverture de D-033, discrimination : POST, code de sortie, secret affiché, écriture avant « oui » ou vers la production, POST Polymarket laissé passer, `/execute`), puis gelé avant tout code : 55 rouges sur 55, tous pour « commande inconnue » (`preuves/lot7/rouge_7b.txt`).
+- **Précisions** (rapport de l'écrivain, `scratchpad/oracle_7b.md`) :
+  1. lectures publiques du doctor :
+     - Jupiter : `GET /swap/v2/order` **sans** `taker` (la cotation du client de données) ;
+     - Jupiter Prediction : `GET /prediction/v1/markets/<premier marché déclaré>`, avec la clé d'API ;
+     - Kalshi : `GET /trade-api/v2/exchange/status`, non signé, sur la production en papier et sur l'hôte de `environment` en live ;
+     - Polymarket : Gamma `GET /public-search` par `brotrading.net`, sans le SDK ;
+     - Firecrawl : `GET /health/liveness` ;
+     - FAKE : hors ligne ;
+  2. les cinq lignes de plateforme sont toujours présentes, dans l'ordre fake, jupiter, jupiter_predict, kalshi, polymarket (désactivée : `[NON CONFIGURÉ]`) ;
+  3. le mode du doctor est `config.mode` : `missing()` est évalué dans ce mode ;
+  4. le détail `[À FAIRE]` d'une plateforme contient le texte exact de `missing()` ;
+  5. `[INDISPONIBLE]` pour une erreur HTTP ou un hôte injoignable, avec une raison ;
+  6. ligne `deep` (ou `jupiter (signature à blanc)`), seulement avec `--deep` : Jupiter désactivé → `[NON CONFIGURÉ]` sans aucune requête ; `[À FAIRE]` ou `[INDISPONIBLE]` → code 1 ; une transaction refusée par l'inspection, ou absente, n'est jamais `[OK]` ;
+  7. petit montant de `--deep` : au plus 10 USD (`probe_amount`, 10 USDC par défaut) ;
+  8. URL du webhook affichée : `http://<host>:<port>/webhook/tradingview` ;
+  9. wallet avec la seule clé Solana : son adresse est affichée ;
+  10. config absente ou invalide : code 2, le texte contient « configuration », aucune ligne de plateforme, même avec `--deep` ;
+  11. `probe kalshi` : réponse lue sur l'entrée standard, même hors terminal ; seul `oui` exact confirme ; le plan donne le ticker, « 1 contrat » et 0,01 ; le solde est affiché ; achat `bid` à 0,01 qui reste au carnet, relu, annulé par `DELETE`, relu ; démo forcée en papier comme en live ; dernière ligne de la sortie avec « annulé » ;
+  12. `probe polymarket` : plateforme en `deposit` avec `funder` ; sortie avec le funder, le solde pUSD à décimales, une ligne « ordre » avec le nombre, une ligne « approbation » (avec « manquant » ou « incompl » s'il en manque) ; code 0 même avec des approbations manquantes ; la garde enveloppe `polymarket.clients.secure.SyncTransport` **tel qu'il est au moment de l'appel** ;
+  13. aucun secret, ni dans la sortie ni dans `logs/brotrading.log`.
+- **Doutes notés** : l'oracle suit le SDK installé (`polymarket-client` 0.20.0, épinglé) ; la garde n'est prouvée que par le cas « identifiants inactifs » (le seul où le SDK tente un POST). Une sonde qui contrôlerait elle-même les identifiants avant `SecureClient.create` passerait sans garde : le code du lot 7b passe donc par `SecureClient.create`, garde posée.
+- **Gel** : `tests/acceptance/test_it16_doctor.py`, `tests/fixtures/doctor/doctor_it16.py`, `tests/fixtures/polymarket/polymarket_it16.py` (empreintes dans FEATURES).
+- **Coût de retour** : faible (précisions d'un contrat neuf, local au lot 7b).

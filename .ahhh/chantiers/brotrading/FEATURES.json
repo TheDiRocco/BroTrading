@@ -171,7 +171,8 @@
     {
       "item": "IT-16",
       "chemin": "tests/acceptance/test_it16_doctor.py",
-      "sha256": null
+      "sha256": "af133fae7bccccf72c08bf98da8a9a9ec0b0409af9e5881b7d16a30f0c450dda",
+      "gele": "2026-12-03 (lot 7b, avant le code, D-033 et D-035 ; 55 rouges sur 55, « commande inconnue »)"
     },
     {
       "item": "IT-17",
@@ -214,6 +215,18 @@
       "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_hostile.py",
       "sha256": "3b204baaaf40a2754433e06d2705db649d4daf57939278f0a2b779f5b27b5028",
       "gele": "2026-12-03 (D-024, doublure hostile, avant les correctifs)"
+    },
+    {
+      "item": "IT-16",
+      "chemin": "tests/fixtures/doctor/doctor_it16.py",
+      "sha256": "949d7d14e05b1a005d8d6a0b1b3d8b42e5259e25059f6354719eae0e76401b5e",
+      "gele": "2026-12-03 (lot 7b, doublure neuve de l'oracle IT-16, avant le code)"
+    },
+    {
+      "item": "IT-16",
+      "chemin": "tests/fixtures/polymarket/polymarket_it16.py",
+      "sha256": "555190df4e17210e3af8711c71e2b12bc60738675bb81f9eb0129921a81de27e",
+      "gele": "2026-12-03 (lot 7b, doublure neuve de l'oracle IT-16, avant le code)"
     }
   ],
   "items": [

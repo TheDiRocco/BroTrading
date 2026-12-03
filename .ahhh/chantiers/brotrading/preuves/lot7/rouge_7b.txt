@@ -1,0 +1,62 @@
+# Lot 7b : oracle IT-16 (doctor, doctor --deep, probe kalshi, probe polymarket) contre le code de la branche, avant tout code du lot, 2026-12-03T05:50Z
+# BROTRADING_KEYRING=memory .venv/bin/python -m pytest tests/acceptance/test_it16_doctor.py -q -p no:cacheprovider -rfE
+# Résumé pytest : 55 failed in 3.93s (durée mesurée : 4 s)
+# Raison : 55 sur 55 échouent sur « commande inconnue » (argparse : « choix invalide », la commande n'existe pas)
+# Aucune erreur de collecte, d'import ni de fixture (0 ERROR, 55 FAILED) : chaque test va jusqu'à l'appel de `brotrading doctor` ou `brotrading probe`, qu'argparse refuse (« argument <commande>: choix invalide: 'doctor' » pour 37 tests, « 'probe' » pour 18 tests, code 2) ; l'assertion `_known()` le dit « commande inconnue ».
+# Doublures essayées hors pytest avant la course : import, aiguillage synchrone et asynchrone (doublure hostile), SDK Polymarket 0.20.0 réel sur polymarket_it16 (nominal, approbations, identifiants inactifs, non déployé), inspection solana_tx des ordres deep, cycle d'ordre Kalshi sur la doublure gelée.
+
+FAILED test_doctor_all_green_reads_each_enabled_platform_once_by_get_and_shows_no_secret - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_disabled_platforms_are_not_configured_and_never_called - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_doctor_reads_brotrading_yaml_of_the_current_folder_by_default - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_prerequisite_is_a_todo_with_the_venue_message_and_exits_1[predict-sans-cle] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_prerequisite_is_a_todo_with_the_venue_message_and_exits_1[fake-en-live] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_prerequisite_is_a_todo_with_the_venue_message_and_exits_1[polymarket-live-sans-l2] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_prerequisite_is_a_todo_with_the_venue_message_and_exits_1[kalshi-live-sans-cle] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_unreachable_host_or_http_error_is_unavailable_and_exits_1[jupiter-http-403] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_unreachable_host_or_http_error_is_unavailable_and_exits_1[predict-http-401] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_unreachable_host_or_http_error_is_unavailable_and_exits_1[kalshi-http-403] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_unreachable_host_or_http_error_is_unavailable_and_exits_1[polymarket-injoignable] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_unreachable_host_or_http_error_is_unavailable_and_exits_1[polymarket-http-500] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_kalshi_status_is_read_on_production_in_paper_and_on_the_environment_host_in_live[papier-production] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_kalshi_status_is_read_on_production_in_paper_and_on_the_environment_host_in_live[live-demo] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_kalshi_status_is_read_on_production_in_paper_and_on_the_environment_host_in_live[live-production] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_wallet_firecrawl_and_webhook_are_informative_and_never_change_the_exit_code[injoignable] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_wallet_firecrawl_and_webhook_are_informative_and_never_change_the_exit_code[http-500] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_webhook_check_states_and_never_shows_the_secret[desactive] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_webhook_check_states_and_never_shows_the_secret[sans-secret] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_webhook_check_states_and_never_shows_the_secret[secret-court] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_webhook_check_states_and_never_shows_the_secret[bon-secret] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_wallet_shows_public_addresses_from_the_vault_without_network_and_never_a_key[aucune] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_wallet_shows_public_addresses_from_the_vault_without_network_and_never_a_key[les-deux] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_wallet_shows_public_addresses_from_the_vault_without_network_and_never_a_key[solana-seule] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_or_invalid_config_exits_2_without_any_request[absente] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_or_invalid_config_exits_2_without_any_request[yaml-illisible] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_or_invalid_config_exits_2_without_any_request[cle-inconnue] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_missing_or_invalid_config_exits_2_without_any_request[secret-dans-la-config] - AssertionError: commande inconnue : `doctor` n'existe pas
+FAILED test_deep_signs_a_small_dry_run_order_for_the_wallet_and_never_executes[simple] - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_signs_a_small_dry_run_order_for_the_wallet_and_never_executes[realiste] - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_refuses_a_transaction_that_fails_inspection[drain] - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_refuses_a_transaction_that_fails_inspection[approve] - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_refuses_a_transaction_that_fails_inspection[unknown_program] - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_order_that_does_not_come_is_not_ok_and_exits_1[http-400] - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_order_that_does_not_come_is_not_ok_and_exits_1[sans-transaction] - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_without_a_solana_key_is_a_todo_and_asks_for_no_transaction - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_deep_with_jupiter_disabled_says_so_and_calls_nothing - AssertionError: commande inconnue : `doctor --deep` n'existe pas
+FAILED test_probe_kalshi_refuses_production_without_any_request - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_buys_one_contract_at_the_lowest_price_on_demo_then_cancels_it[paper] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_buys_one_contract_at_the_lowest_price_on_demo_then_cancels_it[live] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_ticker_option_chooses_the_market - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_without_an_exact_oui_sends_no_write[non\n] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_without_an_exact_oui_sends_no_write[\n] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_without_an_exact_oui_sends_no_write[] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_without_an_exact_oui_sends_no_write[o\n] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_without_an_exact_oui_sends_no_write[yes\n] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_without_an_exact_oui_sends_no_write[ouii\n] - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_kalshi_without_a_key_id_sends_no_write - AssertionError: commande inconnue : `probe kalshi` n'existe pas
+FAILED test_probe_polymarket_shows_funder_balance_approvals_and_open_orders_read_only - AssertionError: commande inconnue : `probe polymarket` n'existe pas
+FAILED test_probe_polymarket_reports_missing_approvals_and_still_exits_0 - AssertionError: commande inconnue : `probe polymarket` n'existe pas
+FAILED test_probe_polymarket_without_l2_credentials_points_to_setup_without_any_request - AssertionError: commande inconnue : `probe polymarket` n'existe pas
+FAILED test_probe_polymarket_without_an_evm_key_sends_nothing - AssertionError: commande inconnue : `probe polymarket` n'existe pas
+FAILED test_probe_polymarket_inactive_credentials_stop_before_any_write_reaches_polymarket[refusees] - AssertionError: commande inconnue : `probe polymarket` n'existe pas
+FAILED test_probe_polymarket_inactive_credentials_stop_before_any_write_reaches_polymarket[inconnues] - AssertionError: commande inconnue : `probe polymarket` n'existe pas
+FAILED test_probe_polymarket_undeployed_wallet_stops_without_any_write - AssertionError: commande inconnue : `probe polymarket` n'existe pas
