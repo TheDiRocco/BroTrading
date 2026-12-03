@@ -2,7 +2,6 @@
 
 Une plateforme activée dont un prérequis manque est exclue avec un WARN, et les autres tournent.
 Jupiter Swap (lot 3), Jupiter Prediction (lot 4), Kalshi (lot 5) et Polymarket (lot 6) sont livrés.
-`PendingVenueSpec` reste pour une plateforme annoncée mais pas encore livrée.
 """
 
 from __future__ import annotations
@@ -13,12 +12,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from brotrading.config import BroConfig
-from brotrading.secrets import (
-    EVM_KEY,
-    SOLANA_KEY,
-    SecretStore,
-    env_name,
-)
+from brotrading.secrets import SecretStore, env_name
 from brotrading.venues.fake import FakeVenueSpec
 from brotrading.venues.jupiter import JupiterVenueSpec
 from brotrading.venues.jupiter_predict import JupiterPredictVenueSpec
@@ -50,35 +44,6 @@ class VenueSpec(Protocol):
     def missing(self, ctx: VenueContext) -> str | None: ...
     def known_instruments(self, ctx: VenueContext) -> list[str]: ...
     def install(self, builder: Any, ctx: VenueContext) -> Any: ...
-
-
-def _secret_hint(name: str) -> str:
-    return f"variable {env_name(name)} ou `brotrading secret set {name}`"
-
-
-@dataclass
-class PendingVenueSpec:
-    """Plateforme réelle dont l'adaptateur n'est pas encore livré : prérequis vérifiés, puis exclusion."""
-
-    name: str
-    venue: str
-    lot: int
-    requires: tuple[tuple[str, str], ...] = ()  # (nom du secret, libellé)
-
-    def missing(self, ctx: VenueContext) -> str | None:
-        for secret, label in self.requires:
-            if not ctx.has_secret(secret):
-                if secret in (SOLANA_KEY, EVM_KEY):
-                    flag = "--solana" if secret == SOLANA_KEY else "--evm"
-                    return f"{label} absente (`brotrading wallet import {flag}`)"
-                return f"{label} absente ({_secret_hint(secret)})"
-        return f"adaptateur pas encore disponible dans cette version (prévu au lot {self.lot})"
-
-    def known_instruments(self, ctx: VenueContext) -> list[str]:
-        return []
-
-    def install(self, builder: Any, ctx: VenueContext) -> Any:
-        raise RuntimeError(f"plateforme {self.name} non installable")
 
 
 VENUES: dict[str, VenueSpec] = {

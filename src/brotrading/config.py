@@ -455,6 +455,48 @@ def _find_secrets(node: Any, path: str = "") -> list[str]:
     return found
 
 
+KEY_SHOWN_CHARS = 60
+
+
+class _DuplicateKey(yaml.YAMLError):
+    """Clé présente deux fois dans un même bloc du YAML."""
+
+    def __init__(self, key: Any, line: int, first: int) -> None:
+        super().__init__(f"clé en double ligne {line}")
+        self.key, self.line, self.first = key, line, first
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """Chargeur sûr (`yaml.safe_load`) qui refuse une clé en double dans un même bloc, à tout niveau :
+    sinon la seconde écrase la première en silence (un second `risk:` collé en bas l'emporte, D-040, m-1).
+    Les clés reçues par fusion (`<<: *ancre`) peuvent être redéfinies, comme le veut YAML."""
+
+    def construct_mapping(self, node: yaml.Node, deep: bool = False) -> dict[Any, Any]:
+        if isinstance(node, yaml.MappingNode):
+            seen: dict[Any, int] = {}
+            for key_node, _value in node.value:
+                if key_node.tag == "tag:yaml.org,2002:merge":
+                    continue
+                key = self.construct_object(key_node, deep=True)
+                try:
+                    known = key in seen
+                except TypeError:  # clé non hachable : refusée plus loin par PyYAML
+                    continue
+                line = key_node.start_mark.line + 1
+                if known:
+                    raise _DuplicateKey(key, line, seen[key])
+                seen[key] = line
+        return super().construct_mapping(node, deep=deep)
+
+
+def _shown_key(key: Any) -> str:
+    """Nom de clé affichable : jamais une valeur qui ressemble à un secret."""
+    if looks_like_secret(key):
+        return MASKED
+    text = mask_secrets(str(key))
+    return text if len(text) <= KEY_SHOWN_CHARS else text[: KEY_SHOWN_CHARS - 1] + "…"
+
+
 def read_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise ConfigError(f"configuration introuvable : {path}\nCréez-en une avec : brotrading init")
@@ -468,7 +510,12 @@ def read_yaml(path: Path) -> dict[str, Any]:
         why = "c'est un dossier, pas un fichier" if path.is_dir() else (exc.strerror or str(exc))
         raise ConfigError(f"configuration illisible : {path} ({why})") from None
     try:
-        data = yaml.safe_load(text)
+        data = yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 - chargeur dérivé de SafeLoader
+    except _DuplicateKey as exc:
+        raise ConfigError(
+            f"configuration invalide : clé « {_shown_key(exc.key)} » en double (ligne {exc.line} ; déjà "
+            f"ligne {exc.first}). Gardez-la une seule fois dans ce bloc : la seconde écraserait la première."
+        ) from None
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f" (ligne {mark.line + 1}, colonne {mark.column + 1})" if mark else ""
