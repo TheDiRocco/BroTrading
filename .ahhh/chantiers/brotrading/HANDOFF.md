@@ -1,22 +1,12 @@
-# HANDOFF — brotrading — 2026-12-03T13:40Z — phase P7 : D-041 fait et relu ; vérification complète rejouée sur 2ce3e69 en cours ; puis bundle, rapport final, livraison
+# HANDOFF — brotrading — 2026-12-03T14:37Z — phase P7 : G7 atteinte (vérification complète VERTE sur 2ce3e69) ; livré ; reste le push (D-006)
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
-## 0. Premières actions (≈ 10 min)
-1. Lis ce fichier en entier, puis `REGISTRE.md` (D-039 à D-041 en fin de fichier) et les 15 dernières lignes de `JOURNAL.md`.
-2. Arbre : `git -C /home/user/BroTrading status --short` (propre attendu). Derniers commits :
-   - `2ce3e69` suites de la relecture de D-041 (docstring du nœud, `UV_FROZEN` hérité retiré par `verify.py`) : **code vérifié** ;
-   - `c082494` preuve verte de D-041 ; `0bd9f6e` code de D-041 ; `a69d7d7` oracle D-041 gelé seul ;
-   - `3d24c36` brouillon de `RAPPORT_FINAL.md` (repères `__COMMIT__`, `__VERIFY__` ×2, `__BUNDLE_SHA__`) ;
-   - `0f3506b` GESTES_PROD finalisé (code vérifié noté `3dc5a38` : **à passer à `2ce3e69`**).
-3. **Tâche de fond** (ne pas relancer en double) : `b3ia11y9n`, `verify.py --full` puis `--e2e` sur le worktree propre `scratchpad/final-2ce3e69`, lancé vers 13:40Z sans `UV_LOCKED` ; sorties `raw/p7/verify_full.out`, `verify_e2e.out` ; journaux détaillés dans `scratchpad/final-2ce3e69/.ahhh/run/verify/`. Première course (rouge, sur `3dc5a38`) archivée en `raw/p7/*_3dc5a38.*`.
-4. **Suite, dans l'ordre** :
-   1. à la fin de `b3ia11y9n` : `uv sync --locked` dans `/home/user/BroTrading` (le `uv run` du worktree a redirigé l'installation éditable), vérifier `brotrading.__file__` ;
-   2. verte : résumés dans `preuves/p7/verify_full.txt`, `verify_e2e.txt` (+ journal détaillé copié en `raw/p7/`) ; retirer le worktree ; GESTES_PROD (code vérifié `2ce3e69`) ; rouge : diagnostiquer, corriger (oracle d'abord), relancer ;
-   3. `git bundle create brotrading.bundle claude/loving-einstein-ag5cc1` (ignoré par git, à la racine) **après le dernier commit**, `git bundle verify`, sha256 : l'empreinte va dans le message final seulement (un fichier du bundle ne peut pas la contenir) ;
-   4. RAPPORT_FINAL (avant le bundle) : repères `__COMMIT__` (code vérifié `2ce3e69`), `__VERIFY__` (deux endroits) ; nombre de tests (somme mesurée dans `verify_full`) ;
-   5. pointeur `autonomie: terminee` (sauf D-006 toujours ouvert : alors `attente-humain` avec la seule question du push), HANDOFF, GATE G7 au journal, commit, tentative de push (403 attendu, D-006) ;
-   6. SendUserFile du bundle, message final (format du skill), PushNotification.
+## 0. Premières actions (≈ 5 min)
+1. Lis ce fichier, puis les 10 dernières lignes de `JOURNAL.md` (GATE G7 atteinte à 14:36Z).
+2. Arbre : `git -C /home/user/BroTrading status --short` (propre attendu). **Code vérifié : `2ce3e69`** ; les commits suivants ne touchent que le dossier du chantier (preuves, GESTES_PROD, RAPPORT_FINAL, handoff).
+3. Livraison faite (si le journal montre la ligne LIVRAISON) : bundle `brotrading.bundle` à la racine (ignoré par git, refait après le dernier commit), message final, notification. Sinon : bundle (`git bundle create brotrading.bundle claude/loving-einstein-ag5cc1`, `git bundle verify`, sha256 dans le message final seulement), SendUserFile, message final au format du skill, PushNotification.
+4. **Seule chose ouverte : le push (D-006)**. Quand l'humain dit avoir ajouté BroTrading à l'application GitHub « Claude » : `git -C /home/user/BroTrading push -u origin claude/loving-einstein-ag5cc1` (4 essais avec attente si erreur réseau) ; si accepté, pointeur `autonomie: terminee`, ligne au journal, D-006 close au registre, commit et push de cette ligne.
 5. **Courses de tests** (O-122) : toujours `scratchpad/run_serial.sh <commande>` ; ne jamais modifier `src/` pendant une course dans l'arbre.
 
 ## 1. Mandat et règles (non négociables)
@@ -50,10 +40,8 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - **Invariants** I1 à I8 : `docs/PLANNING.md` §5.
 
 ## 4. État (mesuré, voir le journal)
-- **21 items sur 21 `passing`** ; vérification complète du 2026-12-03 12:04Z → 13:09Z sur `3dc5a38` : **ROUGE**, 24 verts, 3 échecs (D-041) ; `--e2e` VERT.
-  - IT-18 : `UV_LOCKED=1` hérité du lancement, refusé avec `--frozen` (défaut du lancement ; `verify.py` s'en protège désormais) ;
-  - IT-20 : `test_d032_renfort.py` (≈ 946 s) coupé par le délai de 900 s de `verify.py` (porté à 1800 s) ;
-  - IT-11 : `test_d036_renfort::test_b` instable (2 rouges sur 12 sur le code actuel) : délai d'après-arrêt papier à 0 (cause lue dans Nautilus, REGISTRE D-041).
+- **21 items sur 21 `passing`** ; vérification complète finale du 2026-12-03 13:26Z → 14:35Z sur un worktree propre de `2ce3e69` : **VERTE**, 27/27 (lock, ruff, compileall, secrets, 49 oracles gelés intacts, 21 items ; 707 tests, 1 sauté propre au système) ; `--e2e` VERT (`preuves/p7/verify_full.txt`, `verify_e2e.txt`).
+  - Course précédente sur `3dc5a38` : ROUGE, 3 échecs (IT-18, IT-11, IT-20), corrigés par D-041 (`preuves/d041/`).
 - Audit final (D-040) traité ; restent en risques résiduels : M-5, M-6, m-4, m-8 à m-13, m-15, O-135.
 - ruff propre ; scan de secrets : 0 constat.
 - Push : bloqué (D-006, 403). L'humain ajoutera BroTrading à l'application GitHub « Claude » plus tard (il est sur mobile). Retenter à la livraison ; sinon bundle.

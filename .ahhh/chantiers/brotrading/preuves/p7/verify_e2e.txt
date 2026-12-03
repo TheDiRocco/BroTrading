@@ -1,0 +1,9 @@
+# verify --e2e, code livré 2ce3e69, worktree propre (scratchpad/final-2ce3e69)
+# lancé 2026-12-03 13:26:27Z (fin 14:35Z), depuis le worktree : env -u PYTHONUNBUFFERED -u UV_LOCKED -u UV_FROZEN PYTHONPATH=<worktree>/src BROTRADING_KEYRING=memory .venv/bin/python scripts/verify.py --e2e
+# journal détaillé : raw/p7/verify_e2e_2ce3e69.log (ignoré par git)
+
+===== e2e : brotrading run (papier, FAKE) : OK (rc=0)
+
+verify --e2e : 1 vert(s), 0 rouge(s) attendu(s), 0 échec(s), 0 suspect(s)
+journal complet : .ahhh/run/verify/20261203T143514Z-e2e.log
+verdict : VERT

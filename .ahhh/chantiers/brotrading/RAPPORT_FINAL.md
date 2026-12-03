@@ -1,7 +1,7 @@
 # Rapport final : BroTrading — 2026-12-03
 
 > **Écrit pour** : toi, qui reviens après le chantier et dois décider vite. Ce qui marche d'abord ; chaque affirmation renvoie à sa preuve ; ce qui n'est pas vérifié est dit franchement.
-> Heures : Zurich (UTC+1). Commit livré : `__COMMIT__` (branche `claude/loving-einstein-ag5cc1`).
+> Heures : Zurich (UTC+1). Code livré et vérifié : `2ce3e69` (branche `claude/loving-einstein-ag5cc1` ; les commits suivants ne touchent que le dossier du chantier, le dernier est donné dans le message de livraison).
 
 ## 1. Ce qui marche maintenant
 
@@ -31,7 +31,7 @@ BroTrading est un bot de trading Windows bâti sur **NautilusTrader 2.0.0rc10**,
   - `probe polymarket` en lecture seule.
 - **Installation Windows** : `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` (uv, Python 3.13, dépendances exactes du `uv.lock`).
 
-Preuve d'ensemble : **21 items sur 21 `passing`** (`FEATURES.json`). La vérification complète est rejouée sur un worktree propre du code livré, `2ce3e69` (les commits suivants ne touchent que le dossier du chantier) (`preuves/p7/verify_full.txt`) : __VERIFY__.
+Preuve d'ensemble : **21 items sur 21 `passing`** (`FEATURES.json`). La vérification complète est rejouée sur un worktree propre du code livré, `2ce3e69` (les commits suivants ne touchent que le dossier du chantier) (`preuves/p7/verify_full.txt`) : **VERT**, 27 contrôles sur 27 (`uv lock --check`, ruff, compileall, scan de secrets, 49 oracles gelés intacts, les 21 items), plus le parcours papier de bout en bout (`preuves/p7/verify_e2e.txt`), le 2026-12-03 de 14:26 à 15:35.
 
 ## 2. Décisions prises par délégation, à relire
 
@@ -86,9 +86,9 @@ Les 21 items (IT-00 à IT-20) sont `passing`, chacun avec sa preuve dans `FEATUR
 
 ## 5. Qualité et risques résiduels
 
-- **Relectures indépendantes** : une par lot (lots 1 à 8), chacune suivie de décisions (D-020 à D-038), plus un audit final (`preuves/p7/audit_final.md`), et la vérification complète finale, rouge une première fois (D-041 : un test d'arrêt papier instable, deux défauts du banc), puis rejouée après correction : __VERIFY__. Verdict de l'audit : « pas prêt » à `0f74f2a`, puis « prêt avec réserves » une fois levés ses deux bloquants (bundle à régénérer, oracle faux de D-032) et les majeurs M-1 à M-4. C'est fait : D-039, D-040, geste E5, bundle régénéré.
+- **Relectures indépendantes** : une par lot (lots 1 à 8), chacune suivie de décisions (D-020 à D-038), plus un audit final (`preuves/p7/audit_final.md`), et la vérification complète finale, rouge une première fois (D-041 : un test d'arrêt papier instable, deux défauts du banc), puis rejouée après correction : **verte**, 27 sur 27, parcours de bout en bout compris. Verdict de l'audit : « pas prêt » à `0f74f2a`, puis « prêt avec réserves » une fois levés ses deux bloquants (bundle à régénérer, oracle faux de D-032) et les majeurs M-1 à M-4. C'est fait : D-039, D-040, geste E5, bundle régénéré.
 - **Tests** :
-  - T0 : 0 test ; fin : 31 fichiers d'acceptation, environ 800 tests, plus le scan de secrets, ruff et la vérification des empreintes.
+  - T0 : 0 test ; fin : 32 fichiers d'acceptation, 707 tests (un seul sauté par système : sous Linux, le cas Windows `SO_EXCLUSIVEADDRUSE` ; sous Windows, son jumeau POSIX), plus le scan de secrets, ruff et la vérification des empreintes.
   - Oracles écrits avant le code et gelés (empreintes dans FEATURES).
   - **Tests modifiés**, chacun par une décision et une relecture isolée du seul diff :
     - `tests/conftest.py` (D-034 : sous-processus sans `PYTHONUNBUFFERED`) ;

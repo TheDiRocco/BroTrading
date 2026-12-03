@@ -2,7 +2,7 @@
 
 > **Claude n'exécute rien ici** : il prépare, documente et propose. Tu lis, tu comprends, tu exécutes sur ton poste Windows. Aucun de ces gestes n'a été fait par Claude : l'environnement de développement ne joint aucune plateforme de trading, et ne peut pas pousser sur GitHub (D-006).
 
-> **Pour** : toi, l'humain du chantier. **Relevé** le 2026-12-03 en P7 : le code vérifié est le commit `3dc5a38` (vérification complète rejouée sur une copie propre, `preuves/p7/verify_full.txt`) ; les commits suivants de la branche ne touchent que le dossier du chantier.
+> **Pour** : toi, l'humain du chantier. **Relevé** le 2026-12-03 en P7 : le code vérifié est le commit `2ce3e69` (vérification complète rejouée sur une copie propre, `preuves/p7/verify_full.txt`) ; les commits suivants de la branche ne touchent que le dossier du chantier.
 > **Ordre** : A (récupérer le code) → B (installer et essayer en papier) → C (wallet et clés) → D (Kalshi en démo) → E (Polymarket) → F (TradingView) → G (premier ordre réel), parce que chaque partie s'appuie sur la précédente, et que l'argent réel vient en dernier.
 > **Durée** : A ≈ 5 min ; B ≈ 15 min (plus ≈ 60 à 75 min pour B4, les tests) ; C ≈ 10 min ; D ≈ 15 min ; E ≈ 30 min ; F ≈ 20 min ; G ≈ 15 min.
 > **Première action** : A0, étape 1.
@@ -17,7 +17,7 @@
 
 | Composant | Version ou révision | Empreinte (retour arrière) | Ce qui part en plus de ce chantier |
 |---|---|---|---|
-| BroTrading | 0.1.0, branche `claude/loving-einstein-ag5cc1` | code vérifié : `3dc5a38` ; `main` est au commit initial `909eec5` | rien : le dépôt est neuf |
+| BroTrading | 0.1.0, branche `claude/loving-einstein-ag5cc1` | code vérifié : `2ce3e69` ; `main` est au commit initial `909eec5` | rien : le dépôt est neuf |
 | NautilusTrader | 2.0.0rc10 (préversion, épinglée dans `uv.lock`) | `uv.lock` | — |
 | Python | 3.13 (installé par uv) | — | — |
 | Plateformes | aucune connexion réelle faite pendant le développement | — | — |
@@ -57,7 +57,7 @@
     git clone --branch claude/loving-einstein-ag5cc1 $env:USERPROFILE\Downloads\brotrading.bundle BroTrading
     ```
 - **Vérifier le bundle d'abord** (chemin 2) : `git bundle verify $env:USERPROFILE\Downloads\brotrading.bundle` doit finir par « is okay » ; son empreinte SHA-256 est dans mon message final (`Get-FileHash $env:USERPROFILE\Downloads\brotrading.bundle`).
-- **Attendu** : un dossier `BroTrading`. `git -C BroTrading log --oneline -1` montre le dernier commit de la branche, et `git -C BroTrading log --oneline | Select-String 3dc5a38` trouve le commit du code vérifié.
+- **Attendu** : un dossier `BroTrading`. `git -C BroTrading log --oneline -1` montre le dernier commit de la branche, et `git -C BroTrading log --oneline | Select-String 2ce3e69` trouve le commit du code vérifié.
 - **Retour arrière** : supprimer le dossier.
 
 ## Partie B — Installer et essayer en papier (≈ 15 min)
