@@ -9,8 +9,11 @@ mis en file. Dans l'ordre du PLANNING §8 :
 3. `GET /swap/v2/order` avec taker = wallet et `slippageBps` = `risk.max_slippage_bps` (O-056) ;
 4. contrôles avant de signer (O-052, O-094) : transaction présente, `inAmount` = montant demandé,
    mints présents et attendus, message v0, wallet parmi les signataires, et inspection des
-   instructions (`brotrading.venues.solana_tx`) ; sinon rejet, rien n'est signé ;
-5. trace durable `<données>/inflight/jupiter.json` (O-096), puis `POST /swap/v2/execute` :
+   instructions (`brotrading.venues.solana_tx`, D-027 : frais de priorité payés par le wallet comptés
+   et comparés à `prioritizationFeeLamports`, aucun virement de jeton direct du wallet) ; sinon rejet,
+   rien n'est signé ; les programmes de chaque transaction sont journalisés (INFO) ;
+5. kill switch relu juste avant l'envoi d'un achat (il a pu être posé pendant `/order`) ;
+6. trace durable `<données>/inflight/jupiter.json` (O-096), puis `POST /swap/v2/execute` :
    - `Success` : fill aux montants réels (`totalInputAmount`, `totalOutputAmount`, O-053) ;
    - échec certain au premier envoi (code d'avant diffusion, échec on-chain d'un programme avec
      signature, requête refusée, 429 persistant) : rejet, rien n'a été échangé (O-095) ;
@@ -48,7 +51,7 @@ from solders.transaction import VersionedTransaction
 
 from brotrading.logs import mask
 from brotrading.redact import mask_secrets
-from brotrading.risk import KillSwitch
+from brotrading.risk import BUSY_MARK, KillSwitch
 from brotrading.venues import solana_tx
 from brotrading.venues.inflight import InflightTrace
 from brotrading.venues.jupiter.data import SharedHttp, _decimal_str
@@ -66,6 +69,18 @@ BALANCE_REFRESH_SECS = 60.0
 TRADE_ID_CHARS = 36
 VENUE_KEY = "jupiter"
 DEFAULT_SIGNATURE = Signature.default()
+
+
+def _announced_fee(quote: dict) -> int | None:
+    """`prioritizationFeeLamports` de `/order` en lamports, ou None s'il est absent ou illisible."""
+    value = quote.get("prioritizationFeeLamports")
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.isdigit():
+        return int(value)
+    return None
 
 
 def _transaction_id(signed: str) -> str:
@@ -168,6 +183,7 @@ class JupiterExecutionClient(ExecutionClient):
         self._last_signature = ""
         self._accepted: set[str] = set()
         self._unknowns: set[str] = set()
+        self._seen_programs: set[str] = set()
 
     def __repr__(self) -> str:  # jamais la clé : seulement l'adresse publique
         return f"JupiterExecutionClient(wallet={self._wallet})"
@@ -314,7 +330,7 @@ class JupiterExecutionClient(ExecutionClient):
         order = command.order
         self.generate_order_submitted(order)
         if self._busy:
-            self._reject(order, "un ordre Jupiter est déjà en cours : un seul à la fois")
+            self._reject(order, f"un ordre Jupiter est {BUSY_MARK} : un seul à la fois")
             return
         self._busy, self._current, self._sent = True, order, None
         self._accept(order)
@@ -392,6 +408,8 @@ class JupiterExecutionClient(ExecutionClient):
         self._last_signature = _transaction_id(signed)
         if self._stopping:
             raise Refused("arrêt en cours : swap signé mais non envoyé")
+        if not selling and self._kill.engaged:
+            raise Refused("kill switch posé pendant la préparation de l'achat : rien n'est envoyé")
 
         # À partir d'ici, Jupiter peut exécuter le swap : jamais de rejet net sans issue certaine.
         self._trace.write(
@@ -456,14 +474,27 @@ class JupiterExecutionClient(ExecutionClient):
             allowed_programs=self._programs,
             max_lamports_out=lamports + solana_tx.FEE_ALLOWANCE_LAMPORTS,
             max_token_units_out=amount,
+            input_mint=input_mint,
+            token_destinations=frozenset(),  # un swap ne vire rien directement depuis le wallet
+            announced_priority_fee=_announced_fee(quote),
         )
-        log.debug("programmes de la transaction %s : %s", request_id, ", ".join(report.programs))
+        self._log_programs(request_id, report.programs)
         if report.problem:
             raise Refused(report.problem)
         signatures = list(transaction.signatures)
         signatures[signers.index(wallet)] = self._keypair.sign_message(to_bytes_versioned(message))
         signed = VersionedTransaction.populate(message, signatures)
         return base64.b64encode(bytes(signed)).decode(), request_id
+
+    def _log_programs(self, request_id: str, programs: list[str]) -> None:
+        """Programmes en INFO ; un programme hors de la liste standard est signalé une fois (WARNING)."""
+        log.info("programmes de la transaction %s : %s", request_id, ", ".join(programs))
+        new = sorted({p for p in programs if p not in solana_tx.STANDARD_PROGRAMS} - self._seen_programs)
+        if new:
+            self._seen_programs.update(new)
+            log.warning(
+                "programme hors liste standard dans un swap Jupiter : %s (signalé une fois)", ", ".join(new)
+            )
 
     def _fill(self, order: Any, pair: Pair, selling: bool, body: dict, quote: dict, request_id: str) -> None:
         total_in = body.get("totalInputAmount")

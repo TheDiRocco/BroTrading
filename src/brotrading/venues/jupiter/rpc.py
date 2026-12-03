@@ -1,7 +1,9 @@
-"""Lecture des soldes du wallet par un RPC Solana (JSON-RPC 2.0), en lecture seule.
+"""Lectures d'un RPC Solana (JSON-RPC 2.0), en lecture seule.
 
 `getBalance` donne les SOL natifs ; `getTokenAccountsByOwner` (programmes Token et Token-2022,
 encodage `jsonParsed`) donne les jetons. Seuls les jetons connus de la config sont gardés.
+`getSignatureStatuses` et `getBlockHeight` disent si une transaction signée a atterri, et si elle
+peut encore atterrir (D-027).
 """
 
 from __future__ import annotations
@@ -48,6 +50,24 @@ class SolanaRpc:
             message = error.get("message") if isinstance(error, dict) else "réponse illisible"
             raise RpcError(f"RPC Solana : {method} : {message}")
         return body["result"]
+
+    async def signature_status(self, signature: str) -> dict[str, Any] | None:
+        """Statut d'une transaction (`slot`, `err`, `confirmationStatus`), ou None si inconnue du RPC."""
+        result = await self._call("getSignatureStatuses", [[signature], {"searchTransactionHistory": True}])
+        try:
+            found = result["value"][0]
+        except (KeyError, IndexError, TypeError):
+            raise RpcError("RPC Solana : getSignatureStatuses : réponse illisible") from None
+        if found is not None and not isinstance(found, dict):
+            raise RpcError("RPC Solana : getSignatureStatuses : réponse illisible")
+        return found
+
+    async def block_height(self) -> int:
+        """Hauteur de bloc courante (engagement « confirmed »)."""
+        result = await self._call("getBlockHeight", [{"commitment": "confirmed"}])
+        if isinstance(result, bool) or not isinstance(result, int):
+            raise RpcError("RPC Solana : getBlockHeight : réponse illisible")
+        return result
 
     async def balances(self, owner: str, tokens: list[Token]) -> dict[str, Decimal]:
         """Solde total de chaque jeton demandé (0 s'il n'y a aucun compte)."""
