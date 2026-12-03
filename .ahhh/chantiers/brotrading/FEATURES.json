@@ -227,6 +227,24 @@
       "chemin": "tests/fixtures/polymarket/polymarket_it16.py",
       "sha256": "555190df4e17210e3af8711c71e2b12bc60738675bb81f9eb0129921a81de27e",
       "gele": "2026-12-03 (lot 7b, doublure neuve de l'oracle IT-16, avant le code)"
+    },
+    {
+      "item": "IT-10, IT-11, IT-19",
+      "chemin": "tests/acceptance/test_d036_renfort.py",
+      "sha256": "1c3c524aa0bf9b7e6844784881f8079674fdf5600bcc3c6ea64c2dd71ae75e72",
+      "gele": "2026-12-03 (D-036, avant le code ; 21 rouges, 3 gardes vertes ; 31 mutants sur 31 tués)"
+    },
+    {
+      "item": "IT-11",
+      "chemin": "tests/fixtures/polymarket/polymarket_d036.py",
+      "sha256": "d59d48af7f3f79d1a36d3bfebf9ceec7828d9a3ecdbc5980bf541ff14ad9df2f",
+      "gele": "2026-12-03 (D-036, doublure neuve : marché à frais, grille de 0,0001)"
+    },
+    {
+      "item": "IT-10",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_d036.py",
+      "sha256": "220550a349e408e77a7676f7e2b210b28bd6b289ccbbed5d35898ffd2c76bd3c",
+      "gele": "2026-12-03 (D-036, doublure neuve : hauteurs et statuts de chaîne par ordre)"
     }
   ],
   "items": [

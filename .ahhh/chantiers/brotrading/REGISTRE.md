@@ -79,6 +79,7 @@
 | D-033 | D | Contrat du lot 7 (webhook TradingView, analyse technique, recherche Firecrawl, doctor, sondes), coupé en 7a (IT-13 à IT-15) et 7b (IT-16, après D-032) | acceptée par délégation | 2026-12-03 |
 | D-034 | D | `tests/conftest.py` (gelé) : les sous-processus des fixtures `run_py` et `uv_cli` tournent sans `PYTHONUNBUFFERED`, pour qu'une ligne imprimée parte d'un bloc, sans être coupée par le journal Rust de Nautilus | acceptée par délégation ; relecture isolée : accepté, aucun affaiblissement | 2026-12-03 |
 | D-035 | D | Précisions du contrat du lot 7b tranchées par l'oracle IT-16 : lectures publiques par plateforme, ordre des lignes, mode de la config, code 1 sur `deep`, petit montant, formes de sortie des sondes, garde Polymarket posée sur `secure.SyncTransport` à l'appel | acceptée par délégation | 2026-12-03 |
+| D-036 | D | Suites de la relecture du lot 6 et O-134 : modify et listes d'ordres refusés, ordres ouverts annulés à l'arrêt, kill sur toute stratégie, prix plus fin que la grille refusé, achat Polymarket marchand ≥ 1 pUSD, setup arrêté sur clé de session et avertissant des variables, gardes frais et ventes en vol, expiration JUPPRED sur deux lectures au-delà de lastValidBlockHeight + 5 | acceptée par délégation ; oracles gelés, code après la fusion de D-032 | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1265,3 +1266,21 @@ Verdict : **aucun affaiblissement**.
 - **Relecture isolée du seul diff** (agent neuf, `preuves/lot7/review_d034.md`) : **accepté**. Diagnostic reproduit : ligne coupée 2 fois sur 40 avec la variable, 0 sur 40 sans. Aucun test affaibli ni passant à tort : les 13 scénarios `run_py` et les `uv_cli` finissent normalement, tous leurs `print` ont `flush=True`. Les tests qui cherchent des lignes (COTE, SOLDES, REJETE) sont même renforcés. Les tests qui lancent leurs propres sous-processus (d022, d024, it00, it03) ne cherchent que des lignes écrites d'un bloc. IT-11 passe avec le diff (22 réussis).
 - **Gel** : nouvelle empreinte de `tests/conftest.py` dans FEATURES.
 - **Coût de retour** : nul (outillage de test, deux fixtures).
+
+### D-036 · Suites de la relecture du lot 6 (Polymarket) et O-134 · acceptée par délégation · 2026-12-03T07:34Z
+- **Origine** : relecture indépendante du lot 6 (`preuves/lot6/review_lot6.md`, conforme avec réserves : M-1, M-2, m-1 à m-9) et O-134 (oracle d'expiration de D-027).
+- **Contrat** (brief `preuves/lot6/brief_oracle_d036.md`, points A à I) :
+  - A : `modify_order`, `modify_orders`, `submit_order_list` ne transmettent rien (verdict `ORDER_SHAPE`, WARN « annulez puis passez un nouvel ordre » ou « un par un »), papier et live, kill ou non ;
+  - B : à l'arrêt (fin de `--duration`, Ctrl+C), les ordres ouverts de la stratégie sont annulés sur toutes les plateformes avant l'arrêt du nœud, INFO « arrêt : annulation de N ordre(s) ouvert(s) » ;
+  - C : le kill switch annule les ordres ouverts des instruments concernés, quelle que soit la stratégie (`EXTERNAL` compris) ;
+  - D : un prix à cours limité plus fin que la précision de l'instrument est refusé (« hors de la grille »), sur toutes les plateformes, jamais arrondi ;
+  - E : un achat Polymarket marchand (prix ≥ prix vendeur de la dernière cotation), toute durée, engage au moins 1 pUSD ;
+  - F : `polymarket setup` s'arrête (code 1, message avec « session », rien de rangé, aucun extrait) quand le SDK classe le signataire en clé de session ;
+  - G : `polymarket setup` range les identifiants et nomme la variable `BROTRADING_POLYMARKET_*` posée qui masque le coffre (jamais sa valeur) ;
+  - H : gardes (frais papier au fill, PnL net ; deux ventes IOC au-delà de la position, la seconde refusée) ;
+  - I : expiration JUPPRED seulement sur deux lectures successives d'un statut absent, chacune après une hauteur au-delà de `lastValidBlockHeight` + 5 (`EXPIRY_MARGIN_BLOCKS`) ; `processed` n'est ni atterri ni absent ; sans issue au bout de `CHAIN_WAIT_MAX_SECS`, statut inconnu.
+- **Précisions tranchées par l'écrivain des oracles** (`preuves/lot6/oracle_d036.md`) et acceptées : D vaut aussi sur FAKE ; F lit le type de signataire dans `client._ctx` (le SDK 0.20.0 n'a pas d'attribut public) ; G ne nomme que la variable posée ; C est testé en papier avec des ordres `EXTERNAL` et `AUTRE-001` passés par l'API de base de Nautilus.
+- **Oracles** : `tests/acceptance/test_d036_renfort.py` (24 tests), doublures `polymarket_d036.py` et `jupiter_predict_d036.py`. Rouge : 21 échecs pour comportement absent, 3 vertes (gardes H, témoin F) (`preuves/lot6/rouge_d036.txt`). Mutants : 31 sur 31 tués. Une esquisse jetable, sur copie, fait passer les 24 tests et les tests gelés voisins.
+- **Non vérifiable ici** : réconciliation live réelle de Polymarket et annulation des ordres `EXTERNAL` par le client live ; Ctrl+C testé sous POSIX seulement.
+- **Point à surveiller** : le test gelé D-027 `…never_landed…` perd environ 4 s de marge sous la règle I.
+- **Coût de retour** : faible à moyen (`base.py`, `rules.py`, `polymarket/setup.py`, `jupiter_predict/execution.py`).
