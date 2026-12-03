@@ -381,10 +381,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it12_kalshi_data.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": "2026-12-03T02:55Z"
+      "preuve": "pytest test_it12_kalshi_data.py test_it20_kalshi_exec.py : 46 passed in 598s (2026-12-03 03:24Z, preuves/lot5/vert1.txt) sur dc24f17, oracles gelés inchangés (sha relues) ; non-régression IT-00..IT-10, IT-18, renforts D-020/D-022/D-024 : 156 + 94 passed (preuves/lot5/regress1.txt, regress2.txt) ; relecture indépendante à suivre",
+      "maj": "2026-12-03T03:49Z"
     },
     {
       "id": "IT-20",
@@ -394,10 +394,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it20_kalshi_exec.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": "2026-12-03T02:55Z"
+      "preuve": "pytest test_it12_kalshi_data.py test_it20_kalshi_exec.py : 46 passed in 598s (2026-12-03 03:24Z, preuves/lot5/vert1.txt) sur dc24f17, oracles gelés inchangés (sha relues) ; non-régression IT-00..IT-10, IT-18, renforts D-020/D-022/D-024 : 156 + 94 passed (preuves/lot5/regress1.txt, regress2.txt) ; relecture indépendante à suivre",
+      "maj": "2026-12-03T03:49Z"
     },
     {
       "id": "IT-19",
