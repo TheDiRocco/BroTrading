@@ -3,6 +3,9 @@
 Un seul `LiveNode` par processus. En papier, l'exécution est celle du simulateur (Sandbox), sans
 réconciliation ni délai d'arrêt. `--duration` arrête proprement le nœud après ce nombre de secondes ;
 sinon il tourne jusqu'à Ctrl+C.
+
+SIGTERM et SIGHUP (POSIX), ou Ctrl+Pause (Windows, SIGBREAK), arrêtent proprement à tout moment du
+lancement : reçus avant que le nœud tourne, ils sont notés et le lancement s'arrête là (O-107).
 """
 
 from __future__ import annotations
@@ -100,26 +103,67 @@ def _build_node(prepared: Prepared, mode: str, ready: list, ctx: VenueContext, s
     return node
 
 
-def _on_stop_signals(loop: asyncio.AbstractEventLoop, stop) -> None:
-    """SIGTERM (POSIX) ou Ctrl+Pause (Windows, SIGBREAK) : arrêt propre, comme à la fin de `--duration`."""
+def _stop_signals() -> list[int]:
+    names = ("SIGBREAK",) if os.name == "nt" else ("SIGTERM", "SIGHUP")
+    return [getattr(signal, name) for name in names if hasattr(signal, name)]
 
-    def request(*_args: object) -> None:
+
+class _StopFlag:
+    """Signal d'arrêt reçu hors de la boucle du nœud : noté seulement (rien d'autre dans un gestionnaire)."""
+
+    def __init__(self) -> None:
+        self.signum: int | None = None
+
+    def __call__(self, signum: int, _frame: object) -> None:
+        self.signum = signum
+
+    def install(self) -> dict[int, object]:
+        """Pose ce gestionnaire ; rend les précédents. Hors du fil principal, rien n'est posé."""
+        previous: dict[int, object] = {}
+        for sig in _stop_signals():
+            try:
+                previous[sig] = signal.signal(sig, self)
+            except (ValueError, OSError):
+                continue
+        return previous
+
+
+@contextlib.contextmanager
+def _stop_flag():
+    flag = _StopFlag()
+    previous = flag.install()
+    try:
+        yield flag
+    finally:
+        for sig, handler in previous.items():
+            with contextlib.suppress(ValueError, OSError, TypeError):
+                signal.signal(sig, handler if handler is not None else signal.SIG_DFL)
+
+
+def _on_stop_signals(loop: asyncio.AbstractEventLoop, stop, flag: _StopFlag) -> None:
+    """SIGTERM, SIGHUP (POSIX) ou Ctrl+Pause (Windows, SIGBREAK) : arrêt propre, comme à la fin de
+    `--duration`."""
+
+    def request(signum: int | None = None, *_args: object) -> None:
+        flag.signum = signum or -1
         loop.call_soon_threadsafe(log.info, "arrêt demandé (signal)")
         loop.call_soon_threadsafe(stop)
 
-    if os.name == "nt":
-        sigbreak = getattr(signal, "SIGBREAK", None)
-        if sigbreak is not None:
+    for sig in _stop_signals():
+        if os.name == "nt":
             with contextlib.suppress(ValueError, OSError):
-                signal.signal(sigbreak, request)
-        return
-    with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
-        loop.add_signal_handler(signal.SIGTERM, request)
+                signal.signal(sig, request)
+            continue
+        with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
+            loop.add_signal_handler(sig, request, sig)
 
 
-async def _run(node, duration: float | None) -> None:
+async def _run(node, duration: float | None, flag: _StopFlag) -> None:
     handle = node.handle()
-    _on_stop_signals(asyncio.get_running_loop(), handle.stop)
+    _on_stop_signals(asyncio.get_running_loop(), handle.stop, flag)
+    if flag.signum is not None:
+        log.info("arrêt demandé (signal) : le nœud n'est pas lancé")
+        return
     task = asyncio.create_task(node.run_async())
     waiters = {task}
     timer = None
@@ -140,6 +184,13 @@ async def _run(node, duration: float | None) -> None:
 
 
 def run_node(prepared: Prepared, decision: ModeDecision, base: Path, duration: float | None = None) -> int:
+    with _stop_flag() as flag:
+        return _run_node(prepared, decision, base, duration, flag)
+
+
+def _run_node(
+    prepared: Prepared, decision: ModeDecision, base: Path, duration: float | None, flag: _StopFlag
+) -> int:
     config = prepared.config
     setup_logging(base, config.log_level)
     for warning in decision.warnings:
@@ -167,7 +218,7 @@ def run_node(prepared: Prepared, decision: ModeDecision, base: Path, duration: f
             log.error("%s", exc)
             return EXIT_USAGE
     try:
-        return _run_ready(prepared, decision, base, duration, store, addresses)
+        return _run_ready(prepared, decision, base, duration, store, addresses, flag)
     finally:
         if wallet_lock is not None:
             wallet_lock.release()
@@ -180,8 +231,11 @@ def _run_ready(
     duration: float | None,
     store: SecretStore | None,
     addresses: dict[str, str],
+    flag: _StopFlag,
 ) -> int:
     config = prepared.config
+    if flag.signum is not None:
+        return _stopped_early()
     ctx = VenueContext(config=config, mode=decision.mode, base=base, store=store)
     ready, excluded = preflight(ctx)
     for name, reason in excluded:
@@ -203,6 +257,8 @@ def _run_ready(
         wallet_addresses=addresses,
         data_dir=base,
     )
+    if flag.signum is not None:
+        return _stopped_early()
     try:
         node = _build_node(prepared, decision.mode, ready, ctx, services)
     except Exception as exc:
@@ -212,7 +268,7 @@ def _run_ready(
     if duration is None:
         log.info("BroTrading tourne. Ctrl+C pour arrêter ; `brotrading kill` pour couper les ordres.")
     try:
-        asyncio.run(_run(node, duration))
+        asyncio.run(_run(node, duration, flag))
     except KeyboardInterrupt:
         log.info("arrêt demandé (Ctrl+C)")
     except Exception as exc:
@@ -220,7 +276,15 @@ def _run_ready(
         log.debug("détail", exc_info=True)
         log.info("arrêt après erreur")
         return EXIT_ERROR
+    finally:
+        flag.install()  # la boucle a rendu ses gestionnaires : un signal pendant la fermeture reste noté
     with contextlib.suppress(Exception):
         node.dispose()
+    log.info("arrêt propre")
+    return EXIT_OK
+
+
+def _stopped_early() -> int:
+    log.info("arrêt demandé (signal) avant le lancement du nœud")
     log.info("arrêt propre")
     return EXIT_OK

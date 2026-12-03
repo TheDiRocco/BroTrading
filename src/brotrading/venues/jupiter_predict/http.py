@@ -25,7 +25,7 @@ from brotrading.venues.jupiter.http import (
     RateLimiter,
     _backoff,
     _error_text,
-    _retry_after,
+    wait_hint,
 )
 
 BASE_URL = "https://api.jup.ag/prediction/v1"
@@ -64,7 +64,7 @@ class PredictHttp:
                 continue
             if response.status_code == 429:
                 last = "trop de requêtes (HTTP 429)"
-                wait = _retry_after(response.headers.get("Retry-After"))
+                wait = wait_hint(response.headers)
                 self._limiter.pause(_backoff(failures) if wait is None else wait)
                 failures += 1
                 continue
@@ -139,7 +139,7 @@ class PredictHttp:
             except httpx.TransportError as exc:
                 return ExecuteReply(None, error=f"erreur réseau ({type(exc).__name__})")
             if response.status_code == 429 and attempt < EXECUTE_429_ATTEMPTS:
-                wait = _retry_after(response.headers.get("Retry-After"))
+                wait = wait_hint(response.headers)
                 self._limiter.pause(_backoff(attempt) if wait is None else wait)
                 continue
             try:

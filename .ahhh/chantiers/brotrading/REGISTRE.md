@@ -65,6 +65,8 @@
 | O-077 à O-090 | O | Pré-mortem du lot 4 (Jupiter Prediction) : 14 causes d'échec | accommodées (O-088 et O-090 non accommodées localement) | 2026-12-03 |
 | D-024 | D | Renfort des lots 2 et 3 : deux fichiers d'oracles gelés avant les correctifs, un ordre à la fois visible, statut inconnu après tout envoi, trace `inflight/`, ventes permises sous kill au comptant, inspection de la transaction | acceptée par délégation | 2026-12-03 |
 | O-091 à O-108 | O | Relectures du lot 3 (3 bloquants, 4 majeurs, 11 mineurs, 10 survivants) et des correctifs du lot 2 (5 majeurs, 7 mineurs, 10 survivants) | à corriger (D-024) | 2026-12-03 |
+| D-025 | D | Oracle gelé D-024 lot 3 : marque `secret-scan: allow` sur la clé factice de la doublure (commentaire seul, empreinte renouvelée) | acceptée par délégation | 2026-12-03 |
+| O-109 | O | Nautilus 2.0 attend `_submit_order` avant la commande suivante : un swap attendu là laisse les ordres s'empiler puis partir après l'arrêt | corrigé (D-024, tâche propre par ordre) ; règle pour les lots 5 et 6 | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -887,3 +889,18 @@ Verdicts :
 | O-106 | lot 2 N4, N5 | PnL du jour : latent mesuré depuis le coût d'achat ; papier et live partagent le même fichier | Référence du latent remise à la marque du jour au changement de jour ; un fichier de PnL par mode | D-024 lot 2 |
 | O-107 | lot 2 N6, N10, N11 | `positions.json` corrompu écrasé en silence ; SIGTERM précoce et SIGHUP ; poussière d'arrondi après `close` | Fichier mis de côté, kill switch en live, valeurs non finies refusées ; gestionnaires posés dès `run_node`, SIGHUP traité ; `position − en vol` arrondi avant l'arrondi vers zéro | D-024 lot 2 |
 | O-108 | lot 2 N9, N12, mutants M06, M07, M10, M11, M12, M18, M19, M21, M22, M23 | Plafond contourné par le chemin direct ; limites de la liquidation ; 10 survivants | N9, N12 : README (lot 8) et pré-mortem des lots 5 et 6 ; un cas par mutant dans le renfort lot 2 | D-024 lot 2 |
+
+#### Exécution de D-024 (2026-12-03T02:08Z)
+- **Écart à la décision** : les doublures hostiles ne sont pas des sous-classes dans les fichiers d'oracles, mais dans deux nouveaux fichiers de fixtures (`tests/fixtures/jupiter/jupiter_hostile.py`, `tests/fixtures/jupiter_predict/jupiter_predict_hostile.py`), gelés avec eux. Les doublures gelées des lots 3 et 4 ne changent pas : le principe tient, seul l'emplacement diffère (lisibilité des oracles).
+- **Gel** : lot 2, 27 cas, 16 rouges et 11 gardes sur `30871c8` ; lot 3, 41 cas, 28 rouges et 13 gardes sur `2bfa908`. Empreintes notées avant tout correctif, inchangées après (`.ahhh/run/tmp/d024/`). Seul changement entre la preuve rouge et le gel du lot 3 : mise au style (ruff format, f-strings au lieu de `%`), sans changement de sens.
+- **Ajout au rattachement prévu** : IT-07 et IT-10 lancent seulement leurs cas du lot 3 (`-k`), IT-08 tout le reste, pour ne pas lancer trois fois un fichier de 9 minutes.
+
+| Id | Source | Constat | Traitement | Oracle |
+|---|---|---|---|---|
+| O-109 | D-024 lot 3, oracle « un seul swap en vol » rouge après le premier correctif | Nautilus 2.0 attend la fin de `_submit_order` avant la commande suivante : un swap attendu dans `_submit_order` laisse les ordres suivants s'empiler sans rejet, puis partir un à un, y compris après « arrêt du nœud » (11 swaps après l'arrêt dans l'essai) | Le swap (Jupiter) et l'ordre (JUPPRED) tournent dans leur propre tâche ; `_submit_order` rend la main aussitôt, un ordre arrivé pendant ce temps est rejeté net ; la tâche est annulée à la déconnexion (statut inconnu si l'envoi a eu lieu, rejet sinon). **Règle pour tout adaptateur à venir (Kalshi, Polymarket)** : jamais d'attente longue dans `_submit_order` | D-024 lot 3 (`never_has_two_swaps_in_flight`, mutant N8 qui remet l'attente) |
+
+### D-025 · Marque d'autorisation dans l'oracle gelé du lot 3 · acceptée par délégation · 2026-12-03T02:10Z
+- **Constat** : `secret_scan.py --staged` signale `test_d024_renfort_lot3.py:439` (« secret affecté en clair ») : la clé d'API factice « jup-doublure-cle » passée au client HTTP de la doublure. Le scanner a raison sur la forme ; l'affaiblir serait pire.
+- **Décision** : la ligne reçoit la marque prévue par le scanner (`# secret-scan: allow clé factice de la doublure`) et l'appel passe sur quatre lignes pour tenir dans 110 caractères. Aucun changement de sens : mêmes arguments, mêmes assertions. Nouvelle empreinte `f287dfc5…c851` dans `FEATURES.json` (ancienne `90ce4e6c…c173`), copie dans `.ahhh/run/tmp/d024/`.
+- **Relecture isolée** : le diff de l'oracle (4 lignes) est remis au relecteur indépendant du lot 4 et de D-024.
+- **Coût de retour** : nul.

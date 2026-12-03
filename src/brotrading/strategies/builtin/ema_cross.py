@@ -44,7 +44,8 @@ class EmaCross(BroStrategy):
         if self._samples < self.params.slow:
             return
         above = self._fast > self._slow
-        if self._above is not None and above != self._above and self.cache.orders_open_count() == 0:
+        idle = self.cache.orders_open_count() + self.cache.orders_inflight_count() == 0  # O-091
+        if self._above is not None and above != self._above and idle:
             held = self.position(instrument)
             if above and held <= 0:
                 self.take_usd(instrument, self.params.amount_usd)

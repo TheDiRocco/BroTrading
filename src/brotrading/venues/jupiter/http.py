@@ -3,7 +3,8 @@
 Débit (O-054) :
 - un limiteur partagé espace toutes les requêtes `/order` et `/search` (0,5 req/s sans clé, F-005) ;
   `/execute` a son propre limiteur, comme son quota chez Jupiter ;
-- un 429 pause le limiteur pour tous les appelants : `Retry-After` s'il est donné, sinon un recul
+- un 429 pause le limiteur pour tous les appelants : `x-ratelimit-reset` (horodatage Unix de la
+  fin de la fenêtre, documenté par Jupiter) ou `Retry-After` s'ils sont donnés, sinon un recul
   exponentiel (0,5 s, 1 s, 2 s… jusqu'à 30 s) ; l'espacement minimal reste dû, même après
   `Retry-After: 0` ;
 - une erreur réseau ou un 5xx sur une lecture : même recul ; le nombre d'essais est borné.
@@ -80,8 +81,23 @@ def _retry_after(value: str | None) -> float | None:
     return min(max(seconds, 0.0), RETRY_AFTER_MAX)
 
 
+def wait_hint(headers: Any) -> float | None:
+    """Attente demandée par un 429 : `x-ratelimit-reset` (doc Jupiter), sinon `Retry-After`."""
+    reset = headers.get("x-ratelimit-reset")
+    if reset is not None:
+        try:
+            when = float(reset)
+        except ValueError:
+            when = None
+        if when is not None:
+            if when > 1e12:  # millisecondes
+                when /= 1000.0
+            return min(max(when - time.time(), 0.0), RETRY_AFTER_MAX)
+    return _retry_after(headers.get("Retry-After"))
+
+
 def _backoff(failures: int) -> float:
-    return min(BACKOFF_START * (2 ** failures), BACKOFF_MAX)
+    return min(BACKOFF_START * (2**failures), BACKOFF_MAX)
 
 
 def _error_text(response: httpx.Response) -> str:
@@ -165,7 +181,7 @@ class JupiterHttp:
                 continue
             if response.status_code == 429:
                 last = "trop de requêtes (HTTP 429)"
-                wait = _retry_after(response.headers.get("Retry-After"))
+                wait = wait_hint(response.headers)
                 self._reads.pause(_backoff(failures) if wait is None else wait)
                 failures += 1
                 continue
@@ -197,7 +213,7 @@ class JupiterHttp:
             except httpx.TransportError as exc:
                 return ExecuteReply(None, error=f"erreur réseau ({type(exc).__name__})")
             if response.status_code == 429 and attempt < EXECUTE_429_ATTEMPTS:
-                wait = _retry_after(response.headers.get("Retry-After"))
+                wait = wait_hint(response.headers)
                 self._executes.pause(_backoff(attempt) if wait is None else wait)
                 continue
             try:

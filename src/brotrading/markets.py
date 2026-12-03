@@ -100,6 +100,7 @@ def _run_predict(query: str, api_key: str, out: Callable[[str], None]) -> int:
 
 
 def run(venue: str, query: str, out: Callable[[str], None]) -> int:
+    from brotrading.config import JUPITER_BUILTIN_TOKENS, _nautilus_currency
     from brotrading.secrets import JUPITER_API_KEY, SecretStore, SecretStoreError, env_name
     from brotrading.venues.jupiter.http import JupiterError
 
@@ -137,10 +138,21 @@ def run(venue: str, query: str, out: Callable[[str], None]) -> int:
         name = str(token.get("name", ""))[:24]
         out(f"  {symbol:<10} {name:<24} mint {mint}  décimales {decimals}{verified}")
         if mint and isinstance(decimals, int):
-            rows.append((_config_key(symbol, mint), mint, decimals))
-    if rows:
-        key, mint, decimals = rows[0]
+            rows.append((_config_key(symbol, mint), mint, decimals, bool(token.get("isVerified"))))
+    rows.sort(key=lambda row: not row[3])  # les jetons vérifiés d'abord, dans l'ordre de Jupiter
+    builtin = {mint: symbol for symbol, (mint, _decimals) in JUPITER_BUILTIN_TOKENS.items()}
+    if rows and rows[0][1] in builtin:
         out("")
+        out(f"{builtin[rows[0][1]]} est déjà intégré à BroTrading : ajoutez seulement la paire, "
+            f"par exemple pairs: [{builtin[rows[0][1]]}/USDC]")
+        return 0
+    if rows:
+        key, mint, decimals, verified = rows[0]
+        if key in JUPITER_BUILTIN_TOKENS or _nautilus_currency(key):
+            key = (re.sub(r"[^A-Za-z0-9]", "", key)[:12] + re.sub(r"[^A-Za-z0-9]", "", mint)[:4]).upper()
+        out("")
+        if not verified:
+            out("Attention : aucun jeton vérifié par Jupiter pour cette recherche.")
         out("Pour trader le premier contre USDC, ajoutez dans brotrading.yaml :")
         out("  venues:")
         out("    jupiter:")

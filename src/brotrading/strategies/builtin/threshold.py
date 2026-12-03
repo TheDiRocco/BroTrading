@@ -33,8 +33,10 @@ class Threshold(BroStrategy):
     def on_quote(self, quote) -> None:
         instrument = self.params.instrument
         mid = self.last_price(instrument)
-        if str(quote.instrument_id) != instrument or mid is None or self.cache.orders_open_count() > 0:
+        if str(quote.instrument_id) != instrument or mid is None:
             return
+        if self.cache.orders_open_count() + self.cache.orders_inflight_count() > 0:
+            return  # un ordre ouvert ou encore en vol : on attend sa réponse (O-091)
         held = self.position(instrument)
         if mid <= self.params.buy_below and held <= 0:
             self.take(instrument, "BUY", self.params.quantity)

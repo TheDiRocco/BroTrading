@@ -44,6 +44,17 @@ JUPITER_BUILTIN_TOKENS = {
 }
 
 
+def _nautilus_currency(code: str) -> bool:
+    """Vrai si Nautilus connaît déjà ce code de devise (EUR, BTC…) : le redéclarer l'écraserait."""
+    from nautilus_trader.model import Currency
+
+    try:
+        Currency.from_str(code, strict=True)
+    except ValueError:
+        return False
+    return True
+
+
 def _check_rpc_url(value: str) -> str:
     """URL d'un RPC Solana, sans clé (une clé se range dans le coffre : `solana_rpc_url`)."""
     lowered = value.lower()
@@ -83,16 +94,39 @@ class JupiterVenue(_Strict):
     probe_amount: float = Field(10, gt=0)
     max_requests_per_sec: float | None = Field(None, gt=0, le=50)
     rpc_url: str = "https://api.mainnet-beta.solana.com"
+    extra_programs: list[str] = Field(default_factory=list)
 
     @field_validator("tokens")
     @classmethod
     def _tokens(cls, value: dict[str, JupiterToken]) -> dict[str, JupiterToken]:
         upper: dict[str, JupiterToken] = {}
+        mints = {mint: symbol for symbol, (mint, _decimals) in JUPITER_BUILTIN_TOKENS.items()}
         for symbol, token in value.items():
             if not _TOKEN_SYMBOL.fullmatch(symbol):
                 raise ValueError(f"symbole de jeton « {symbol} » : lettres et chiffres seulement, 16 au plus")
-            upper[symbol.upper()] = token
+            key = symbol.upper()
+            if key in JUPITER_BUILTIN_TOKENS:
+                raise ValueError(
+                    f"« {key} » est un jeton intégré à BroTrading : ne le redéclarez pas "
+                    "(pour un autre jeton, choisissez un autre symbole)"
+                )
+            if _nautilus_currency(key):
+                raise ValueError(
+                    f"symbole « {key} » déjà pris par une devise connue de Nautilus : choisissez-en un autre "
+                    f"(par exemple W{key[:15]})"
+                )
+            if token.mint in mints:
+                raise ValueError(f"mint {token.mint} déclaré deux fois ({mints[token.mint]} et {key})")
+            mints[token.mint] = key
+            upper[key] = token
         return upper
+
+    @field_validator("extra_programs")
+    @classmethod
+    def _programs(cls, value: list[str]) -> list[str]:
+        for program in value:
+            JupiterToken(mint=program, decimals=0)  # même contrôle qu'un mint : adresse Solana
+        return value
 
     @field_validator("rpc_url")
     @classmethod

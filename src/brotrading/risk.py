@@ -6,6 +6,7 @@ import datetime as dt
 import fnmatch
 import json
 import logging
+import math
 import os
 import time
 from collections.abc import Callable
@@ -156,25 +157,40 @@ SAVE_WARN_EVERY_SECS = 60.0
 class DailyPnl:
     """Registre du PnL du jour en USD : réalisé (gardé sur disque) + latent (positions au dernier prix).
 
-    Le réalisé du jour est écrit dans `<données>/pnl/AAAA-MM-JJ.json` (UTC), pour qu'un redémarrage
-    n'efface pas la perte déjà subie. Seuls les instruments cotés en USD (ou USDC, USDT, PUSD) comptent.
+    Le PnL du jour se mesure depuis le début du jour (UTC) : une position ouverte un jour précédent a
+    pour référence le dernier prix connu au changement de jour, ou, après un redémarrage un autre jour,
+    le premier prix reçu ce jour-là (O-106). Une perte latente d'hier ne bloque donc pas aujourd'hui,
+    et un gain d'hier ne masque pas une chute d'aujourd'hui. Une position ouverte aujourd'hui a pour
+    référence son prix d'achat moyen.
 
-    Avec `keep_positions` (le live), les positions, leur coût moyen et le dernier prix sont gardés dans
-    `<données>/pnl/positions.json` : après un redémarrage, la perte latente compte encore et une vente
-    est jugée sur ce qui est vraiment détenu (O-066). En papier, le simulateur repart de zéro, le
-    registre aussi.
+    Le réalisé du jour est écrit dans `<données>/pnl/AAAA-MM-JJ.json` en live et dans
+    `<données>/pnl/paper/AAAA-MM-JJ.json` en papier : les gains simulés ne couvrent pas les pertes
+    réelles (O-107). Seuls les instruments cotés en USD (ou USDC, USDT, PUSD) comptent.
 
-    Un disque qui refuse l'écriture n'arrête rien : un avertissement, et le registre reste en mémoire.
+    Avec `keep_positions` (le live), les positions, leur coût moyen, leur référence du jour et le dernier
+    prix sont gardés dans `<données>/pnl/positions.json` : après un redémarrage, la perte latente compte
+    encore et une vente est jugée sur ce qui est vraiment détenu (O-066). En papier, le simulateur repart
+    de zéro, le registre aussi.
+
+    Un fichier de positions illisible, ou qui contient une valeur non finie, est mis de côté
+    (`positions.json.corrompu-<heure>`) et le kill switch est posé : le registre ne sait plus ce qui est
+    détenu (O-108). Un disque qui refuse l'écriture n'arrête rien : un avertissement, et le registre
+    reste en mémoire.
     """
 
     def __init__(self, data_dir: str | os.PathLike[str] | None = None, keep_positions: bool = False) -> None:
-        self._dir = Path(data_dir) / "pnl" if data_dir is not None else None
-        self._keep = keep_positions and self._dir is not None
+        self._base = Path(data_dir) if data_dir is not None else None
+        self._keep = keep_positions and self._base is not None
+        if self._base is None:
+            self._dir: Path | None = None
+        else:
+            self._dir = self._base / "pnl" if self._keep else self._base / "pnl" / "paper"
         self._day = self._today()
-        self._realized = self._load()
-        self._positions: dict[str, tuple[float, float]] = {}  # instrument -> (quantité signée, coût moyen)
+        # instrument -> (quantité signée, coût moyen, référence du jour ; None : premier prix du jour)
+        self._positions: dict[str, tuple[float, float, float | None]] = {}
         self._marks: dict[str, float] = {}
         self._last_warning = float("-inf")
+        self._realized = self._load()
         if self._keep:
             self._load_positions()
 
@@ -190,9 +206,13 @@ class DailyPnl:
         if path is None or not path.exists():
             return 0.0
         try:
-            return float(json.loads(path.read_text(encoding="utf-8")).get("realized_usd", 0.0))
-        except (OSError, ValueError, AttributeError):
+            value = float(json.loads(path.read_text(encoding="utf-8")).get("realized_usd", 0.0))
+        except (OSError, ValueError, AttributeError, TypeError):
             return 0.0
+        if not math.isfinite(value):
+            self._untrusted(f"réalisé du jour non fini dans {path.name}")
+            return 0.0
+        return value
 
     def _positions_file(self) -> Path | None:
         return self._dir / "positions.json" if self._dir is not None else None
@@ -203,19 +223,51 @@ class DailyPnl:
             return
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            log.warning("positions gardées illisibles (%s) : %s ; registre vide", path, exc)
+            if not isinstance(data, dict):
+                raise ValueError("un objet JSON est attendu")
+            entries = {str(iid): self._entry(entry) for iid, entry in data.items()}
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            self._set_aside(path, exc)
             return
-        for instrument_id, entry in (data.items() if isinstance(data, dict) else []):
-            try:
-                qty, cost = float(entry["qty"]), float(entry["cost"])
-                mark = entry.get("mark")
-            except (KeyError, TypeError, ValueError, AttributeError):
-                continue
+        for instrument_id, (qty, cost, mark, ref, day) in entries.items():
             if qty:
-                self._positions[str(instrument_id)] = (qty, cost)
+                self._positions[instrument_id] = (qty, cost, ref if day == self._day else None)
                 if mark is not None:
                     self._marks[str(instrument_id)] = float(mark)
+
+    @staticmethod
+    def _entry(entry: dict) -> tuple[float, float, float | None, float | None, str | None]:
+        """Une position gardée, vérifiée : toute valeur non finie rend le fichier entier suspect."""
+        qty, cost = float(entry["qty"]), float(entry["cost"])
+        mark = None if entry.get("mark") is None else float(entry["mark"])
+        ref = None if entry.get("ref") is None else float(entry["ref"])
+        day = entry.get("day")
+        for value in (qty, cost, mark, ref):
+            if value is not None and not math.isfinite(value):
+                raise ValueError(f"valeur non finie : {value}")
+        return qty, cost, mark, ref, (str(day) if day is not None else None)
+
+    def _set_aside(self, path: Path, exc: Exception) -> None:
+        stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        aside = path.with_name(f"{path.name}.corrompu-{stamp}")
+        try:
+            os.replace(path, aside)
+            where = f"mis de côté dans {aside.name}"
+        except OSError as error:
+            where = f"impossible à mettre de côté ({error.strerror or error})"
+        self._untrusted(f"positions gardées illisibles ({exc}) ; fichier {where}")
+
+    def _untrusted(self, why: str) -> None:
+        """Registre douteux : registre vide, kill switch posé, message CRITICAL."""
+        log.critical(
+            "%s : registre du PnL vide, kill switch posé ; vérifiez le wallet avant brotrading unkill", why
+        )
+        if self._base is None:
+            return
+        try:
+            KillSwitch(self._base).engage(f"positions gardées illisibles : {why}")
+        except OSError as error:
+            log.critical("fichier KILL impossible à écrire (%s)", error.strerror or error)
 
     @staticmethod
     def _write(path: Path, payload: object) -> None:
@@ -233,8 +285,10 @@ class DailyPnl:
             positions = self._positions_file()
             if self._keep and positions is not None:
                 self._write(positions, {
-                    iid: {"qty": qty, "cost": cost, "mark": self._marks.get(iid)}
-                    for iid, (qty, cost) in self._positions.items()
+                    iid: {
+                        "qty": qty, "cost": cost, "mark": self._marks.get(iid), "ref": ref, "day": self._day
+                    }
+                    for iid, (qty, cost, ref) in self._positions.items()
                     if qty
                 })
         except OSError as exc:
@@ -245,38 +299,55 @@ class DailyPnl:
                             path.parent, exc.strerror or exc)
 
     def _roll(self) -> None:
+        """Changement de jour : réalisé à zéro, chaque position repart du dernier prix connu."""
         today = self._today()
-        if today != self._day:
-            self._day, self._realized = today, 0.0
+        if today == self._day:
+            return
+        self._day, self._realized = today, 0.0
+        self._positions = {
+            iid: (qty, cost, self._marks.get(iid)) for iid, (qty, cost, _) in self._positions.items()
+        }
+        self._save()
 
     def position(self, instrument_id: str) -> float:
-        return self._positions.get(instrument_id, (0.0, 0.0))[0]
+        return self._positions.get(instrument_id, (0.0, 0.0, None))[0]
 
     def positions(self) -> dict[str, float]:
         """Quantité signée de chaque instrument détenu (ou vendu à découvert)."""
-        return {iid: qty for iid, (qty, _) in self._positions.items() if qty}
+        return {iid: qty for iid, (qty, _, _) in self._positions.items() if qty}
 
     def on_fill(self, instrument_id: str, side: str, qty: float, price: float, fee_usd: float = 0.0) -> None:
         self._roll()
         signed = qty if side.upper() == "BUY" else -qty
-        pos, cost = self._positions.get(instrument_id, (0.0, 0.0))
+        pos, cost, ref = self._positions.get(instrument_id, (0.0, 0.0, None))
+        if ref is None:
+            ref = price  # position d'un autre jour, sans prix reçu aujourd'hui : ce prix est le premier
         realized = -fee_usd
         if pos == 0 or (pos > 0) == (signed > 0):
             new_pos = pos + signed
             cost = (abs(pos) * cost + qty * price) / abs(new_pos) if new_pos else 0.0
+            ref = (abs(pos) * ref + qty * price) / abs(new_pos) if new_pos else 0.0
         else:
             closed = min(abs(signed), abs(pos))
-            realized += closed * (price - cost) * (1 if pos > 0 else -1)
+            realized += closed * (price - ref) * (1 if pos > 0 else -1)
             new_pos = pos + signed
             if new_pos and (new_pos > 0) != (pos > 0):
-                cost = price
-        self._positions[instrument_id] = (round(new_pos, 12), cost if new_pos else 0.0)
+                cost = ref = price
+        new_pos = round(new_pos, 12)
+        self._positions[instrument_id] = (new_pos, cost if new_pos else 0.0, ref if new_pos else None)
         self._marks[instrument_id] = price
         self._realized += realized
         self._save()
 
     def mark(self, instrument_id: str, price: float) -> None:
+        if not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
+            return
+        self._roll()
         self._marks[instrument_id] = price
+        held = self._positions.get(instrument_id)
+        if held is not None and held[0] and held[2] is None:
+            self._positions[instrument_id] = (held[0], held[1], price)  # premier prix du jour
+            self._save()
 
     @property
     def realized(self) -> float:
@@ -286,10 +357,10 @@ class DailyPnl:
     @property
     def unrealized(self) -> float:
         total = 0.0
-        for instrument_id, (pos, cost) in self._positions.items():
+        for instrument_id, (pos, _, ref) in self._positions.items():
             mark = self._marks.get(instrument_id)
-            if pos and mark is not None:
-                total += pos * (mark - cost)
+            if pos and mark is not None and ref is not None:
+                total += pos * (mark - ref)
         return total
 
     def today(self) -> float:

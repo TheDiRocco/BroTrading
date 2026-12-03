@@ -38,7 +38,8 @@ class TvSignal(BroStrategy):
             self.take_usd(instrument, float(get("amount_usd", None) or self.params.amount_usd))
         elif action in ("sell", "close"):
             # Une vente déjà en vol compte : deux alertes « close » ne vendent pas deux fois (O-062).
-            available = self.position(instrument) - self.pending(instrument, "SELL")
+            # Arrondi à 12 décimales : 0,3 − 0,1 ne laisse pas de poussière (O-107).
+            available = round(self.position(instrument) - self.pending(instrument, "SELL"), 12)
             if available > 0:
                 self.take(instrument, "SELL", available)
             else:

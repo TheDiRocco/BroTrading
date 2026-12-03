@@ -36,7 +36,13 @@ def data_factory(pairs: list[Pair], shared: SharedHttp, poll_secs: float, probe_
 
 
 def exec_factory(
-    pairs: list[Pair], shared: SharedHttp, keypair: Any, rpc_url: str, slippage_bps: int, data_dir: Path
+    pairs: list[Pair],
+    shared: SharedHttp,
+    keypair: Any,
+    rpc_url: str,
+    slippage_bps: int,
+    data_dir: Path,
+    extra_programs: frozenset[str] = frozenset(),
 ) -> type:
     from brotrading.venues.jupiter.execution import JupiterExecutionClient
 
@@ -52,6 +58,7 @@ def exec_factory(
                 rpc_url=rpc_url,
                 slippage_bps=slippage_bps,
                 data_dir=data_dir,
+                extra_programs=extra_programs,
                 name=name,
                 config=config,
                 cache=cache,

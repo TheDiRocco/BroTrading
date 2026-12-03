@@ -31,7 +31,7 @@ class Demo(BroStrategy):
             self.take_usd(self.params.instrument, self.params.amount_usd)
 
     def on_timer(self, name: str) -> None:
-        if not self._started or self.cache.orders_open_count() > 0:
+        if not self._started or self.cache.orders_open_count() + self.cache.orders_inflight_count() > 0:
             return
         held = self.position(self.params.instrument)
         if held > 0:

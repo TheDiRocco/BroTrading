@@ -13,7 +13,18 @@ Ce que BroTrading fait autour de ces crochets, sans que la stratégie ait à app
 - toute exception d'un crochet `on_*` est attrapée et comptée : à `risk.max_strategy_errors`, le
   kill switch est posé et la stratégie est suspendue.
 
-L'encadrement vaut aussi pour un crochet hérité d'une classe utilitaire (mixin, O-064).
+L'encadrement vaut aussi pour un crochet hérité d'une classe utilitaire (mixin, O-064), et pour un
+crochet rappelé pendant qu'il tourne encore (réentrance : l'annulation d'un ordre faite par BroTrading
+rappelle `on_order_event`, O-105). Seul l'appel `super().on_x()` d'un crochet passe sans second cadre.
+
+Une minuterie se pose avec `every(secondes, nom)` : son rappel passe par `on_timer`, encadré. Un rappel
+posé directement avec `self.clock.set_timer` n'est pas encadré : une exception y échappe au compte
+des erreurs de stratégie.
+
+Formes de crochet non encadrées : un crochet décoré par un objet appelable (`functools.lru_cache`…),
+un crochet affecté à la classe après sa création, et les filles d'une classe qui redéfinit
+`__init_subclass__` sans appeler `super()`. Un crochet s'écrit donc en simple `def`, dans le corps
+de la classe.
 
 Chaque ordre passe par `submit_order` : règles de la plateforme, puis RiskGuard, puis le marché.
 Les aides `buy`, `sell`, `buy_quote`, `limit`, `take` et `take_usd` rendent toujours un verdict
@@ -21,6 +32,10 @@ Les aides `buy`, `sell`, `buy_quote`, `limit`, `take` et `take_usd` rendent touj
 
 Un ordre « réduit l'exposition » (et passe le kill switch) s'il est couvert par la position tenue,
 moins les ordres du même sens encore en vol (O-062). Le drapeau `reduce_only` n'y suffit pas (O-065).
+
+La liquidation demandée par le kill switch renonce à un instrument après `FLATTEN_MAX_FAILURES` ordres
+refusés (par BroTrading, le moteur de risque ou la plateforme) : un message CRITICAL le dit, la position
+reste à solder à la main (O-097).
 """
 
 from __future__ import annotations
@@ -55,6 +70,7 @@ DRAIN_SECS = 0.25
 EPSILON = 1e-9
 REFUSAL_LOG_EVERY_SECS = 5.0
 FLATTEN_CHUNK = 0.95  # part du plafond par ordre utilisée par chaque ordre de liquidation
+FLATTEN_MAX_FAILURES = 3  # ordres de liquidation refusés de suite avant d'abandonner un instrument
 
 
 class BroParams(BaseModel):
@@ -104,11 +120,13 @@ def _wrap(hook_name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
 
     @functools.wraps(fn)
     def hook(self: BroStrategy, *args: Any, **kwargs: Any) -> Any:
-        active: set[str] = self._bro_active
-        if hook_name in active:  # appel par super() : l'encadrement est déjà fait
-            return fn(self, *args, **kwargs)
-        active.add(hook_name)
+        active: list[tuple[str, Any]] = self._bro_active
+        reentrant = any(entry is hook for _, entry in active)
+        nested = bool(active) and active[-1][0] == hook_name
+        active.append((hook_name, hook))
         try:
+            if nested and not reentrant:  # super().on_x() : l'encadrement est déjà fait
+                return fn(self, *args, **kwargs)
             if pre is not None:
                 try:
                     getattr(self, pre)(*args)
@@ -119,10 +137,15 @@ def _wrap(hook_name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
             try:
                 return fn(self, *args, **kwargs)
             except Exception as exc:  # noqa: BLE001 - une stratégie ne doit pas abattre le nœud
-                self._bro_strategy_error(hook_name, exc)
-                return None
+                error = exc
+            # Hors du `except` : les annulations qui suivent ne s'enchaînent pas à cette exception (O-105).
+            try:
+                self._bro_strategy_error(hook_name, error)
+            except Exception:
+                log.exception("erreur interne de BroTrading après une erreur de %s", hook_name)
+            return None
         finally:
-            active.discard(hook_name)
+            active.pop()
 
     hook._bro_wrapped = True  # type: ignore[attr-defined]
     return hook
@@ -162,9 +185,13 @@ def _finite_positive(value: Any) -> bool:
 
 
 def _floor(value: float, precision: int) -> Decimal:
-    """Arrondi vers zéro à `precision` décimales : on ne vend jamais plus que demandé."""
+    """Arrondi vers zéro à `precision` décimales : on ne vend jamais plus que demandé.
+
+    La valeur est d'abord ramenée à 12 décimales : 0,3 − 0,1 (0,19999999999999998) donne 0,200 et non
+    0,199, qui laisserait une poussière invendable (O-107).
+    """
     quantum = Decimal(1).scaleb(-precision)
-    return Decimal(str(value)).quantize(quantum, rounding=ROUND_DOWN)
+    return Decimal(repr(round(value, 12))).quantize(quantum, rounding=ROUND_DOWN)
 
 
 class BroStrategy(Strategy):
@@ -197,7 +224,7 @@ class BroStrategy(Strategy):
         self._bro_kill: KillSwitch = services.kill
         self._bro_pnl: DailyPnl = services.pnl
         self._bro_guard = RiskGuard(services.risk, services.kill, services.pnl.today)
-        self._bro_active: set[str] = set()
+        self._bro_active: list[tuple[str, Any]] = []  # crochets en cours : (nom, cadre)
         self._bro_suspended = False
         self._bro_stopping = False
         self._bro_errors = 0
@@ -208,6 +235,10 @@ class BroStrategy(Strategy):
         self._bro_instruments: set[str] = set()
         self._bro_refusals: dict[tuple[str, str], float] = {}
         self._bro_flatten_watched: set[str] = set()
+        self._bro_flatten_current: str | None = None  # instrument que la liquidation est en train de vendre
+        self._bro_flatten_orders: dict[str, str] = {}  # ordre de liquidation -> instrument
+        self._bro_flatten_failures: dict[str, int] = {}
+        self._bro_flatten_abandoned: set[str] = set()
 
     # --- Accès simples ----------------------------------------------------------------------------
 
@@ -496,6 +527,8 @@ class BroStrategy(Strategy):
         if not verdict.ok:
             return verdict
         self._bro_instruments.add(iid)
+        if self._bro_flatten_current == iid:
+            self._bro_flatten_orders[str(order.client_order_id)] = iid
         size = f"{order.quantity} {'(en monnaie de cotation)' if is_quote else ''}".strip()
         at = f" à {order.price}" if price is not None else ""
         value = f"{notional:.2f} USD" if notional is not None else "valeur inconnue"
@@ -599,6 +632,7 @@ class BroStrategy(Strategy):
         parts = commission.split()
         fee_usd = _float(parts[0]) if len(parts) == 2 and parts[1] in USD_LIKE else 0.0
         self._bro_instruments.add(iid)
+        self._bro_flatten_failures.pop(iid, None)
         log.info(
             "ordre rempli : %s %s %s à %s (frais %s)", side, event.last_qty, iid, event.last_px, commission
         )
@@ -608,9 +642,11 @@ class BroStrategy(Strategy):
 
     def _bro_before_denied(self, event: Any) -> None:
         log.warning("ordre %s refusé par le moteur de risque : %s", event.client_order_id, event.reason)
+        self._bro_flatten_refused(str(event.client_order_id), str(event.reason))
 
     def _bro_before_rejected(self, event: Any) -> None:
         log.warning("ordre %s rejeté par la plateforme : %s", event.client_order_id, event.reason)
+        self._bro_flatten_refused(str(event.client_order_id), str(event.reason))
 
     def _bro_before_canceled(self, event: Any) -> None:
         log.info("ordre annulé : %s (%s)", event.client_order_id, event.instrument_id)
@@ -660,6 +696,9 @@ class BroStrategy(Strategy):
 
     def _bro_start_flatten(self) -> None:
         log.warning("liquidation des positions demandée par le kill switch")
+        self._bro_flatten_orders.clear()
+        self._bro_flatten_failures.clear()
+        self._bro_flatten_abandoned.clear()
         self._bro_cancel_all()
         self._bro_flatten_wanted = True
         self._bro_flatten_step()
@@ -669,10 +708,11 @@ class BroStrategy(Strategy):
 
         Repris à chaque tour de surveillance tant qu'il reste une position : un ordre trop gros pour
         le plafond est découpé, un instrument sans cotation est surveillé puis soldé au tour suivant.
+        Après `FLATTEN_MAX_FAILURES` refus de suite, l'instrument est abandonné (CRITICAL, O-097).
         """
         remaining = False
         for iid, held in sorted(self._bro_pnl.positions().items()):
-            if abs(held) <= EPSILON:
+            if abs(held) <= EPSILON or iid in self._bro_flatten_abandoned:
                 continue
             _, found = self._bro_resolve(iid)
             if found is not None and _floor(abs(held), found.size_precision) <= 0:
@@ -690,19 +730,55 @@ class BroStrategy(Strategy):
                 continue
             cap = self.services.risk.max_order_usd * FLATTEN_CHUNK
             chunk = min(left, cap / reference)
-            verdict = self.take(iid, side, chunk)
+            self._bro_flatten_current = iid
+            try:
+                verdict = self.take(iid, side, chunk)
+            finally:
+                self._bro_flatten_current = None
             if not verdict.ok:
                 log.debug("liquidation de %s reportée : %s", iid, verdict.reason)
-        if not remaining:
+                self._bro_flatten_failed(iid, f"{verdict.code} : {verdict.reason}")
+        if not remaining and self._bro_flatten_wanted:
             self._bro_flatten_wanted = False
-            log.warning("liquidation terminée : aucune position tenue")
+            if self._bro_flatten_abandoned:
+                log.critical(
+                    "liquidation arrêtée : positions à solder à la main sur %s",
+                    ", ".join(sorted(self._bro_flatten_abandoned)),
+                )
+            else:
+                log.warning("liquidation terminée : aucune position tenue")
+
+    def _bro_flatten_refused(self, client_order_id: str, reason: str) -> None:
+        """Un ordre refusé ou rejeté : compté s'il venait de la liquidation."""
+        iid = self._bro_flatten_orders.pop(client_order_id, None)
+        if iid is not None:
+            self._bro_flatten_failed(iid, reason)
+
+    def _bro_flatten_failed(self, iid: str, reason: str) -> None:
+        if not self._bro_flatten_wanted or iid in self._bro_flatten_abandoned:
+            return
+        failures = self._bro_flatten_failures.get(iid, 0) + 1
+        self._bro_flatten_failures[iid] = failures
+        if failures >= FLATTEN_MAX_FAILURES:
+            self._bro_flatten_abandoned.add(iid)
+            log.critical(
+                "liquidation impossible sur %s : %d ordres refusés de suite (dernier : %s) ; "
+                "position %s à solder à la main",
+                iid, failures, reason, self._bro_pnl.position(iid),
+            )
 
     def _bro_cancel_all(self) -> None:
         instruments = set(self._bro_instruments)
-        for order in self.cache.orders_open():
-            instruments.add(str(order.instrument_id))
-        for instrument in instruments:
-            self.cancel_all_orders(InstrumentId.from_str(instrument))
+        try:
+            for order in self.cache.orders_open():
+                instruments.add(str(order.instrument_id))
+        except Exception:
+            log.exception("lecture des ordres ouverts impossible")
+        for instrument in sorted(instruments):
+            try:
+                self.cancel_all_orders(InstrumentId.from_str(instrument))
+            except Exception:
+                log.exception("annulation des ordres de %s impossible", instrument)
 
     def _bro_strategy_error(self, hook_name: str, exc: Exception) -> None:
         self._bro_errors += 1

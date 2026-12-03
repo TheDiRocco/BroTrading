@@ -64,8 +64,9 @@ class JupiterInstrumentProvider(InstrumentProvider):
 
 
 class JupiterDataClient(MarketDataClient):
-    def __init__(self, *, pairs: list[Pair], shared: SharedHttp, poll_secs: float, probe_amount: float,
-                 **kwargs: Any) -> None:
+    def __init__(
+        self, *, pairs: list[Pair], shared: SharedHttp, poll_secs: float, probe_amount: float, **kwargs: Any
+    ) -> None:
         super().__init__(**kwargs)
         self._pairs = {pair.instrument_id: pair for pair in pairs}
         self._shared = shared
@@ -149,14 +150,16 @@ class JupiterDataClient(MarketDataClient):
             if found is not None:
                 bid, ask, size = found
                 now = self.clock.timestamp_ns()
-                self._handle_data(QuoteTick(
-                    instrument_id=instrument_id,
-                    bid_price=Price.from_str(_decimal_str(bid, pair.price_precision)),
-                    ask_price=Price.from_str(_decimal_str(ask, pair.price_precision)),
-                    bid_size=Quantity.from_str(_decimal_str(size, pair.size_precision)),
-                    ask_size=Quantity.from_str(_decimal_str(size, pair.size_precision)),
-                    ts_event=now,
-                    ts_init=now,
-                ))
+                self._handle_data(
+                    QuoteTick(
+                        instrument_id=instrument_id,
+                        bid_price=Price.from_str(_decimal_str(bid, pair.price_precision)),
+                        ask_price=Price.from_str(_decimal_str(ask, pair.price_precision)),
+                        bid_size=Quantity.from_str(_decimal_str(size, pair.size_precision)),
+                        ask_size=Quantity.from_str(_decimal_str(size, pair.size_precision)),
+                        ts_event=now,
+                        ts_init=now,
+                    )
+                )
             elapsed = time.monotonic() - started
             await asyncio.sleep(max(self._poll_secs - elapsed, 0.05))

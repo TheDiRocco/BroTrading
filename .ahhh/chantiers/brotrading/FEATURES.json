@@ -152,6 +152,30 @@
       "chemin": "tests/acceptance/test_d022_renfort_lot2.py",
       "sha256": "20a4fa6921d6e38e72f160272968063d59f118829e11ec6046f5c867764de68b",
       "gele": "2026-12-03 (lot 2, ajouté par D-022 ; 20 rouges sur l'ancien code)"
+    },
+    {
+      "item": "IT-04, IT-05, IT-06",
+      "chemin": "tests/acceptance/test_d024_renfort_lot2.py",
+      "sha256": "ffea6f9d63bedc89140ba19a6a0a29a8f82cd038ae83e97ad2e45cb52fa0314b",
+      "gele": "2026-12-03 (D-024, avant les correctifs ; 16 rouges, 11 gardes contre les mutants)"
+    },
+    {
+      "item": "IT-07, IT-08, IT-10",
+      "chemin": "tests/acceptance/test_d024_renfort_lot3.py",
+      "sha256": "f287dfc5183a291c2656e34946c777d0d526307d6d5d46cebeff1b9c51b1c851",
+      "gele": "2026-12-03 (D-024, avant les correctifs ; 28 rouges, 13 gardes contre les mutants)"
+    },
+    {
+      "item": "IT-07, IT-08",
+      "chemin": "tests/fixtures/jupiter/jupiter_hostile.py",
+      "sha256": "42e5706451a7e30c14cee2162189f28a3dec4ac7075a368748100bdd705f0fe8",
+      "gele": "2026-12-03 (D-024, doublure hostile, avant les correctifs)"
+    },
+    {
+      "item": "IT-10",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_hostile.py",
+      "sha256": "3b204baaaf40a2754433e06d2705db649d4daf57939278f0a2b779f5b27b5028",
+      "gele": "2026-12-03 (D-024, doublure hostile, avant les correctifs)"
     }
   ],
   "items": [
@@ -235,12 +259,13 @@
       "description": "Changer de stratégie = changer un nom (`strategy:`, `--strategy`, fichier dans `strategies/`) ; `strategies list` montre intégrées et maison ; une classe qui n'hérite pas de `BroStrategy` est refusée ; les Params sont validés.",
       "verification": [
         "uv run pytest tests/acceptance/test_it04_strategies.py -q",
-        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q"
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
       "preuve": "verify --item IT-04 VERT 2/2 (dont D-022) le 2026-12-03T00:50Z ; .ahhh/run/verify/20261203T005037Z-item-IT-04.log",
-      "maj": "2026-12-03T00:54Z"
+      "maj": "2026-12-03T02:04Z"
     },
     {
       "id": "IT-05",
@@ -249,12 +274,13 @@
       "description": "Avant tout appel au marché, les règles de plateforme puis le RiskGuard refusent et journalisent : ordre > max_order_usd, hors liste blanche, perte du jour (réalisé + latent) dépassée, kill switch posé, forme d'ordre invalide (même verdict papier/live) ; kill = cancel_all_orders ; 3 erreurs de stratégie = kill ; une stratégie hostile qui appelle `Strategy.submit_order` est bornée par `LiveRiskEngineConfig.max_notional_per_order`.",
       "verification": [
         "uv run pytest tests/acceptance/test_it05_risk.py -q",
-        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q"
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
       "preuve": "verify --item IT-05 VERT 2/2 (dont D-022) le 2026-12-03T00:52Z ; .ahhh/run/verify/20261203T005231Z-item-IT-05.log",
-      "maj": "2026-12-03T00:54Z"
+      "maj": "2026-12-03T02:04Z"
     },
     {
       "id": "IT-06",
@@ -263,12 +289,13 @@
       "description": "`brotrading run` en papier sans aucune clé (FAKE + stratégie intégrée) passe des ordres simulés, journalise ses décisions en français sans secret, exclut avec WARN une plateforme activée sans prérequis, et s'arrête proprement après `--duration`.",
       "verification": [
         "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q",
-        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q"
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
       "preuve": "verify --item IT-06 VERT 2/2 (dont D-022) le 2026-12-03T00:54Z ; .ahhh/run/verify/20261203T005418Z-item-IT-06.log",
-      "maj": "2026-12-03T00:54Z"
+      "maj": "2026-12-03T02:04Z"
     },
     {
       "id": "IT-07",
@@ -276,12 +303,13 @@
       "critere": "CA-3",
       "description": "Données Jupiter Swap : paires déclarées par mint et décimales → instruments `<BASE>/<QUOTE>.JUPITER` cotés via `GET /swap/v2/order` (sans taker), attente sur 429 sans rafale, reprise après erreur réseau ; `markets jupiter <recherche>` (Tokens V2 `/search`) affiche mint et décimales.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it07_jupiter_data.py -q"
+        "uv run pytest tests/acceptance/test_it07_jupiter_data.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k \"ratelimit or retry_after or declared_token or markets_proposes or execute_does_not_wait\""
       ],
       "statut": "passing",
       "bloque_par": null,
       "preuve": "verify --item IT-07 VERT (11/11) 2026-12-03T00:15Z ; suite complète 119 passed",
-      "maj": "2026-12-03T00:18Z"
+      "maj": "2026-12-03T02:04Z"
     },
     {
       "id": "IT-08",
@@ -289,12 +317,13 @@
       "critere": "CA-3",
       "description": "Exécution Jupiter Swap (live) : MARKET (achat en quote, vente en base) → `/order` (taker = wallet) → signature partielle (fixture à 2 signataires) → `/execute` → fill aux montants réels ou rejet ; `/execute` ambigu = une resoumission des mêmes octets, puis statut inconnu + kill switch, jamais de second `/order` ; état de compte et rapports de réconciliation.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it08_jupiter_exec.py -q"
+        "uv run pytest tests/acceptance/test_it08_jupiter_exec.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k \"not predict\""
       ],
       "statut": "passing",
       "bloque_par": null,
       "preuve": "verify --item IT-08 VERT (10/10) 2026-12-03T00:18Z ; suite complète 119 passed",
-      "maj": "2026-12-03T00:18Z"
+      "maj": "2026-12-03T02:04Z"
     },
     {
       "id": "IT-09",
@@ -315,12 +344,13 @@
       "critere": "CA-6",
       "description": "Exécution Jupiter Prediction (live) : achat `/orders` + `/execute` + `/orders/status` ; vente partielle par `POST /orders` (`contractsMicro`), tout fermer par `DELETE /positions/{pubkey}` ; minimum 5 USD et écart de prix refusés localement ; `/execute` ambigu = relecture du statut avant tout nouvel ordre, sinon kill switch ; positions et réconciliation.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it10_jupiter_predict_exec.py -q"
+        "uv run pytest tests/acceptance/test_it10_jupiter_predict_exec.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k predict"
       ],
       "statut": "passing",
       "bloque_par": null,
       "preuve": "pytest tests/acceptance/test_it10_jupiter_predict_exec.py : 20 passed in 395.52s (2026-12-03 01:31Z) ; verify --full à suivre",
-      "maj": "2026-12-03T01:31Z"
+      "maj": "2026-12-03T02:04Z"
     },
     {
       "id": "IT-11",

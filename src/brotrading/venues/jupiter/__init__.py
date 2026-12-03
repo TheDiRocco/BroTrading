@@ -56,12 +56,20 @@ class JupiterVenueSpec:
             currency(pair.base)
             currency(pair.quote)
         api_key = _secret(ctx, JUPITER_API_KEY)
+        asked = cfg.max_requests_per_sec
         if api_key is None:
-            asked = cfg.max_requests_per_sec
             extra = f" ; vous en demandez {asked:g}/s : attendez-vous à des refus (429)" if asked else ""
             log.warning(
                 "Jupiter sans clé d'API : 0,5 requête/s au plus%s. Clé gratuite sur portal.jup.ag, puis "
-                "`brotrading secret set jupiter_api_key`", extra,
+                "`brotrading secret set jupiter_api_key`",
+                extra,
+            )
+        elif asked and asked > 1:
+            log.warning(
+                "Jupiter : %g requêtes/s demandées ; la clé gratuite en donne 1/s, au-delà il faut un "
+                "forfait "
+                "payant, sinon attendez-vous à des refus (429)",
+                asked,
             )
         shared = SharedHttp(api_key, cfg.max_requests_per_sec)
         builder = builder.add_data_client(
@@ -77,7 +85,13 @@ class JupiterVenueSpec:
         keypair = load_wallet(ctx.store).solana_keypair()
         rpc_url = _secret(ctx, SOLANA_RPC_URL) or cfg.rpc_url
         factory = exec_factory(
-            declared, shared, keypair, rpc_url, ctx.config.risk.max_slippage_bps, ctx.base
+            declared,
+            shared,
+            keypair,
+            rpc_url,
+            ctx.config.risk.max_slippage_bps,
+            ctx.base,
+            frozenset(cfg.extra_programs),
         )
         return builder.add_exec_client(VENUE, factory, ExecutionClientConfig())
 
