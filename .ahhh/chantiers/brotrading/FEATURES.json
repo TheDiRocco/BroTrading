@@ -129,8 +129,8 @@
     {
       "item": "IT-20",
       "chemin": "tests/acceptance/test_it20_kalshi_exec.py",
-      "sha256": "889ae2e811fce76441201424e28d7d40e8544e84b1cb81ea24fa3566e9380b04",
-      "gele": "2026-12-03 (lot 5, avant le code, D-026)"
+      "sha256": "e32f37bebda370a070b05eed8e7bc7b0b6a6db942db597798c953b736498e664",
+      "gele": "2026-12-03 (lot 5, avant le code, D-026) ; re-gelé par D-032 (cas timeout_lost et 500_lost retirés, cafdc04), relecture isolée en cours"
     },
     {
       "item": "IT-12, IT-20",
@@ -257,6 +257,18 @@
       "chemin": "tests/acceptance/test_d038_renfort.py",
       "sha256": "75346925cd96a070adce3170528775c0dcab4a90b204aa7a8e8c153e911c5b1d",
       "gele": "2026-12-03 (D-038, avant le code ; 14 rouges, 1 garde verte)"
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/acceptance/test_d032_renfort.py",
+      "sha256": "0981d6629145b135a8d9e31afb907b6fcfc4c122cf2e13644a2d1cba0e30e803",
+      "gele": "2026-12-03 (D-032, cafdc04, avant le code ; 45 tests ; un oracle faux signalé, correction en relecture isolée)"
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/fixtures/kalshi/kalshi_d032.py",
+      "sha256": "4e5036289f6abcd4f0c117fc2fe74dba340fcd408e907171b32ee58978900bc7",
+      "gele": "2026-12-03 (D-032, doublure neuve, cafdc04)"
     }
   ],
   "items": [
