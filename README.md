@@ -687,6 +687,12 @@ Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FOND
   n'a été contactée pendant le développement : tout a été testé contre des doublures. Avant le live,
   faites les vérifications pas à pas : papier, `doctor --deep`, démo Kalshi, sondes, puis un premier
   ordre de quelques dollars.
+- **Ordres passés hors de BroTrading** : un ordre passé à la main sur la plateforme, ou exécuté pendant
+  que le bot était arrêté, n'entre pas dans son registre. Le kill switch annule un tel ordre s'il est au
+  repos sur un instrument de la config, mais la position qu'il crée n'est ni comptée dans la perte du
+  jour, ni vendue par `kill --flatten`. Sur Kalshi, BroTrading compare au démarrage les positions de la
+  plateforme à son registre, et refuse les achats sur un marché en écart (CRITICAL). Après un arrêt
+  brutal, vérifiez vos positions sur la plateforme.
 - **Fermer la console** d'un coup (croix de la fenêtre) ne laisse pas au bot le temps d'annuler ses
   ordres au repos. Arrêtez par Ctrl+C, ou posez `brotrading kill` d'abord. Ctrl+Pause est prévu pour
   arrêter proprement aussi, mais n'a pas encore été vérifié sur un vrai Windows.
