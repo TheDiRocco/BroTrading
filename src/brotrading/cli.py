@@ -322,6 +322,24 @@ def cmd_polymarket_setup(args: argparse.Namespace) -> int:
     return run_setup(args.signature_type, args.funder, _out, _err)
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from brotrading.doctor import run_doctor
+
+    return run_doctor(args.config, args.deep, _out, _err)
+
+
+def cmd_probe_kalshi(args: argparse.Namespace) -> int:
+    from brotrading.probe import run_probe_kalshi
+
+    return run_probe_kalshi(args.config, args.ticker, _out, _err)
+
+
+def cmd_probe_polymarket(args: argparse.Namespace) -> int:
+    from brotrading.probe import run_probe_polymarket
+
+    return run_probe_polymarket(args.config, _out, _err)
+
+
 def _confirm_live(banner: str) -> bool:
     if sys.stdin is None or not sys.stdin.isatty():
         return False
@@ -437,6 +455,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     q.add_argument("--funder", help="adresse du portefeuille Polymarket (exigée en proxy et safe)")
     q.set_defaults(func=cmd_polymarket_setup)
+
+    p = sub.add_parser(
+        "doctor", help="diagnostic en lecture seule : config, wallet, Firecrawl, webhook, plateformes"
+    )
+    _add_config(p)
+    p.add_argument(
+        "--deep",
+        action="store_true",
+        help="ajoute une signature à blanc chez Jupiter (ordre demandé, inspecté, signé, jamais envoyé)",
+    )
+    p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser(
+        "probe", help="sondes de bout en bout d'un compte (Kalshi en démo, Polymarket en lecture)"
+    )
+    probe_sub = p.add_subparsers(dest="probe_command", metavar="<plateforme>", required=True)
+    q = probe_sub.add_parser(
+        "kalshi",
+        help="démo seulement : solde, puis, après « oui », un ordre d'1 contrat à 0,01 $ relu et annulé",
+    )
+    _add_config(q)
+    q.add_argument("--ticker", help="marché à utiliser (défaut : le premier de venues.kalshi.markets)")
+    q.set_defaults(func=cmd_probe_kalshi)
+    q = probe_sub.add_parser(
+        "polymarket", help="lecture seule : funder, solde pUSD, approbations et ordres ouverts"
+    )
+    _add_config(q)
+    q.set_defaults(func=cmd_probe_polymarket)
 
     p = sub.add_parser("secret", help="clés d'API (coffre du système)")
     secret_sub = p.add_subparsers(dest="secret_command")

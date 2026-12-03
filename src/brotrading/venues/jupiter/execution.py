@@ -30,6 +30,7 @@ import asyncio
 import base64
 import contextlib
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -144,6 +145,65 @@ def classify(reply: ExecuteReply, first: bool) -> Outcome:
 
 class Refused(Exception):
     """L'ordre ne part pas : rien n'a été signé, ou rien n'a été échangé."""
+
+
+
+def check_and_sign(
+    quote: dict,
+    keypair: Any,
+    programs: frozenset[str],
+    input_mint: str,
+    output_mint: str,
+    amount: int,
+    on_programs: Callable[[str, list[str]], None] | None = None,
+) -> tuple[str, str]:
+    """Contrôles d'une réponse de `/order`, inspection de la transaction, puis signature locale (rien n'est
+    envoyé). Rend (transaction signée en base64, requestId) ; `Refused` = rien n'est signé.
+
+    Partagée par l'exécution live et par `doctor --deep` (signature à blanc, D-033).
+    """
+    request_id = str(quote.get("requestId") or "")
+    raw = quote.get("transaction")
+    if not raw:
+        code = quote.get("errorCode")
+        message = quote.get("errorMessage") or quote.get("error") or "transaction absente"
+        raise Refused(f"Jupiter ne peut pas construire le swap (code {code}) : {message}")
+    if not request_id:
+        raise Refused("réponse de /order sans requestId")
+    if str(quote.get("inAmount")) != str(amount):
+        raise Refused(f"montant d'entrée inattendu ({quote.get('inAmount')} au lieu de {amount})")
+    if (quote.get("inputMint"), quote.get("outputMint")) != (input_mint, output_mint):
+        raise Refused("jetons de la transaction absents ou différents de ceux demandés")
+    try:
+        transaction = VersionedTransaction.from_bytes(base64.b64decode(raw))
+    except Exception:  # noqa: BLE001 - octets illisibles : on ne signe pas
+        raise Refused("transaction illisible") from None
+    message = transaction.message
+    if not isinstance(message, MessageV0):
+        raise Refused("transaction d'une version non prise en charge (v0 attendue)")
+    signers = list(message.account_keys)[: message.header.num_required_signatures]
+    wallet = keypair.pubkey()
+    if wallet not in signers:
+        raise Refused("le wallet n'est pas signataire de cette transaction : refus de signer")
+    lamports = amount if input_mint == SOL_MINT else 0
+    report = solana_tx.inspect(
+        message,
+        wallet,
+        allowed_programs=programs,
+        max_lamports_out=lamports + solana_tx.FEE_ALLOWANCE_LAMPORTS,
+        max_token_units_out=amount,
+        input_mint=input_mint,
+        token_destinations=frozenset(),  # un swap ne vire rien directement depuis le wallet
+        announced_priority_fee=_announced_fee(quote),
+    )
+    if on_programs is not None:
+        on_programs(request_id, report.programs)
+    if report.problem:
+        raise Refused(report.problem)
+    signatures = list(transaction.signatures)
+    signatures[signers.index(wallet)] = keypair.sign_message(to_bytes_versioned(message))
+    signed = VersionedTransaction.populate(message, signatures)
+    return base64.b64encode(bytes(signed)).decode(), request_id
 
 
 class JupiterExecutionClient(ExecutionClient):
@@ -444,47 +504,15 @@ class JupiterExecutionClient(ExecutionClient):
 
     def _check_and_sign(self, quote: dict, input_mint: str, output_mint: str, amount: int) -> tuple[str, str]:
         """(transaction signée en base64, requestId) ; `Refused` = rien n'est signé."""
-        request_id = str(quote.get("requestId") or "")
-        raw = quote.get("transaction")
-        if not raw:
-            code = quote.get("errorCode")
-            message = quote.get("errorMessage") or quote.get("error") or "transaction absente"
-            raise Refused(f"Jupiter ne peut pas construire le swap (code {code}) : {message}")
-        if not request_id:
-            raise Refused("réponse de /order sans requestId")
-        if str(quote.get("inAmount")) != str(amount):
-            raise Refused(f"montant d'entrée inattendu ({quote.get('inAmount')} au lieu de {amount})")
-        if (quote.get("inputMint"), quote.get("outputMint")) != (input_mint, output_mint):
-            raise Refused("jetons de la transaction absents ou différents de ceux demandés")
-        try:
-            transaction = VersionedTransaction.from_bytes(base64.b64decode(raw))
-        except Exception:  # noqa: BLE001 - octets illisibles : on ne signe pas
-            raise Refused("transaction illisible") from None
-        message = transaction.message
-        if not isinstance(message, MessageV0):
-            raise Refused("transaction d'une version non prise en charge (v0 attendue)")
-        signers = list(message.account_keys)[: message.header.num_required_signatures]
-        wallet = self._keypair.pubkey()
-        if wallet not in signers:
-            raise Refused("le wallet n'est pas signataire de cette transaction : refus de signer")
-        lamports = amount if input_mint == SOL_MINT else 0
-        report = solana_tx.inspect(
-            message,
-            wallet,
-            allowed_programs=self._programs,
-            max_lamports_out=lamports + solana_tx.FEE_ALLOWANCE_LAMPORTS,
-            max_token_units_out=amount,
-            input_mint=input_mint,
-            token_destinations=frozenset(),  # un swap ne vire rien directement depuis le wallet
-            announced_priority_fee=_announced_fee(quote),
+        return check_and_sign(
+            quote,
+            self._keypair,
+            self._programs,
+            input_mint,
+            output_mint,
+            amount,
+            on_programs=self._log_programs,
         )
-        self._log_programs(request_id, report.programs)
-        if report.problem:
-            raise Refused(report.problem)
-        signatures = list(transaction.signatures)
-        signatures[signers.index(wallet)] = self._keypair.sign_message(to_bytes_versioned(message))
-        signed = VersionedTransaction.populate(message, signatures)
-        return base64.b64encode(bytes(signed)).decode(), request_id
 
     def _log_programs(self, request_id: str, programs: list[str]) -> None:
         """Programmes en INFO ; un programme hors de la liste standard est signalé une fois (WARNING)."""

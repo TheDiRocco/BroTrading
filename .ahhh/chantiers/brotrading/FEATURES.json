@@ -502,10 +502,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it16_doctor.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "test_it16_doctor.py : 55 passed in 6.29s (arbre du lot 7b, 06:06Z, raw/lot7) ; IT-08 10 passed et test_d024_renfort_lot3 41 passed après la sortie de check_and_sign (raw/lot7/7b_*.log)",
+      "maj": "2026-12-03T06:20Z"
     },
     {
       "id": "IT-17",
@@ -515,10 +515,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it17_docs.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "test_it17_docs.py : 25 passed in 5.00s (README repris après la relecture du lot 8, avec doctor et probe, 06:06Z)",
+      "maj": "2026-12-03T06:20Z"
     }
   ],
   "_statuts": "failing | passing | blocked. 'passing' exige une preuve datée de ce chantier (commande + code retour + extrait, et SHA du commit). 'blocked' exige 'bloque_par' et une ligne de diagnostic au journal.",
