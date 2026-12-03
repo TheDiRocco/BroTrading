@@ -67,6 +67,8 @@
 | O-091 à O-108 | O | Relectures du lot 3 (3 bloquants, 4 majeurs, 11 mineurs, 10 survivants) et des correctifs du lot 2 (5 majeurs, 7 mineurs, 10 survivants) | à corriger (D-024) | 2026-12-03 |
 | D-025 | D | Oracle gelé D-024 lot 3 : marque `secret-scan: allow` sur la clé factice de la doublure (commentaire seul, empreinte renouvelée) | acceptée par délégation | 2026-12-03 |
 | O-109 | O | Nautilus 2.0 attend `_submit_order` avant la commande suivante : un swap attendu là laisse les ordres s'empiler puis partir après l'arrêt | corrigé (D-024, tâche propre par ordre) ; règle pour les lots 5 et 6 | 2026-12-03 |
+| D-026 | D | Contrat de l'adaptateur Kalshi : deux instruments, position longue seulement, `take` en IOC, hôtes par mode, résolution par `client_order_id` | acceptée par délégation | 2026-12-03 |
+| O-110 à O-121 | O | Pré-mortem du lot 5 (Kalshi) | parades dans D-026, oracles IT-12 et IT-20 | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -904,3 +906,43 @@ Verdicts :
 - **Décision** : la ligne reçoit la marque prévue par le scanner (`# secret-scan: allow clé factice de la doublure`) et l'appel passe sur quatre lignes pour tenir dans 110 caractères. Aucun changement de sens : mêmes arguments, mêmes assertions. Nouvelle empreinte `f287dfc5…c851` dans `FEATURES.json` (ancienne `90ce4e6c…c173`), copie dans `.ahhh/run/tmp/d024/`.
 - **Relecture isolée** : le diff de l'oracle (4 lignes) est remis au relecteur indépendant du lot 4 et de D-024.
 - **Coût de retour** : nul.
+
+## Lot 5 (Kalshi) : conception et pré-mortem
+
+### D-026 · Contrat de l'adaptateur Kalshi · acceptée par délégation · 2026-12-03T02:26Z
+- **Source** : fiche `scratchpad/lot5/API_KALSHI.md` (agent de lecture, 2026-12-03), tirée du code Rust de Nautilus `c448352` (lu, jamais recopié). Elle confirme D-012 pour les ordres (`POST /portfolio/events/orders`, `side` bid/ask du carnet YES, `price` YES en dollars à 4 décimales, LIMIT seulement, signature RSA-PSS SHA-256) et le complète.
+- **Décision** :
+  - **Instruments** : on garde D-012, deux `BinaryOption` en USD par ticker, `<ticker>-YES.KALSHI` et `<ticker>-NO.KALSHI` (Nautilus n'en fait qu'un ; c'est un choix de modèle, pas une contrainte de l'API). Prix au pas de 0,0001, quantités au pas de 0,01 (contrats fractionnaires de Kalshi).
+  - **Correspondance** : acheter YES à p = `bid` p ; vendre YES à p = `ask` p ; acheter NO à q = `ask` 1 − q ; vendre NO à q = `bid` 1 − q. `count` en chaîne (2 décimales au plus), `price` en chaîne à 4 décimales, `exchange_index` du marché, `subaccount` 0, `self_trade_prevention_type` `taker_at_cross`, `client_order_id` = identifiant Nautilus.
+  - **Cotations** : carnet `GET /markets/{ticker}/orderbook` (bids YES et bids NO). YES : bid = max(yes), ask = 1 − max(no) ; NO : bid = max(no), ask = 1 − max(yes) ; tailles des niveaux. Un côté vide (`[]`, `null`, absent) : pas de cotation pour l'instrument concerné.
+  - **Position longue seulement, par instrument** : une vente ne dépasse jamais la quantité tenue (pas de vente à découvert binaire, qui engagerait 1 − p) ; un achat sur le côté opposé d'une position tenue est refusé (Kalshi nette YES et NO). Contrôle dans la stratégie, avant les règles : même verdict en papier et en live (`OrderShape` reçoit la position tenue et celle du côté opposé).
+  - **`take` sur une plateforme à ordres limites** : ordre limite **IOC** au prix opposé de la cotation (« exécutable tout de suite ») ; non exécuté, il est annulé, jamais laissé au repos (N12). Une vente IOC part avec `reduce_only` (permis par Kalshi seulement en IOC) : Kalshi ne peut pas retourner la position. `limit()` reste GTC, documenté.
+  - **Hôtes** : la lecture publique (papier, `markets kalshi`) passe par la production, sans clé ni signature (données réelles, aucune écriture). En live, données et ordres suivent `environment` : démo par défaut, production seulement avec `mode: live` et `environment: production`.
+  - **Clés** : identifiant de clé par le coffre (`kalshi_api_key_id`) ; clé privée PEM par `venues.kalshi.private_key_path` (fichier hors dépôt) ou la variable `BROTRADING_KALSHI_PRIVATE_KEY`, jamais par le coffre (O-009). Exigées en live seulement. RSA (PKCS#1 ou PKCS#8) ou Ed25519 ; clé chiffrée refusée avec un message clair. Les deux valeurs sont masquées dans les journaux.
+  - **Signature** : `KALSHI-ACCESS-KEY`, `KALSHI-ACCESS-TIMESTAMP` (ms), `KALSHI-ACCESS-SIGNATURE` (Base64) ; message `timestamp_ms + METHODE + chemin complet` (préfixe `/trade-api/v2` inclus, query exclue) ; RSA-PSS, SHA-256, MGF1-SHA-256, sel de 32 octets. Seuls les endpoints `/portfolio/*` sont signés.
+  - **Envoi (lignes de conduite D-024, O-109)** : chaque envoi tourne dans sa tâche ; un ordre arrivé pendant un envoi est rejeté net ; l'ordre est accepté dès la prise en charge. Le `POST` part une seule fois. Une issue ambiguë (délai, 5xx, réponse illisible, code inconnu) se résout par `GET /portfolio/orders?ticker=…` sur le `client_order_id` : trouvé, l'ordre est suivi ; absent de deux lectures réussies, il est rejeté ; lecture impossible, statut inconnu (kill switch, CRITICAL, plus aucun ordre Kalshi). Un refus certain (HTTP 400, 401, 403, 404, 409, 422, 429) est un rejet net, sans kill switch.
+  - **Suivi** : à chaque intervalle, `GET /portfolio/orders/{id}` pour chaque ordre ouvert ; nouveaux fills lus par `GET /portfolio/fills?order_id=…`, dédoublonnés sur `fill_id` ; prix du fill dans les termes de l'instrument (`no_price_dollars` pour NO), frais `fee_cost` en USD. `canceled` après les fills = annulation.
+  - **Annulation** : `DELETE /portfolio/events/orders/{id}?subaccount=0&exchange_index=E&market_ticker=T` ; l'identité de la réponse n'est pas crue (défaut documenté) : l'état se confirme par `GET /portfolio/orders/{id}`.
+  - **Compte et réconciliation** : solde `balance_dollars` (USD), positions `position_fp` signé (YES = max(n, 0), NO = max(−n, 0)), rapports d'ordres au repos, de fills récents et de positions pour la réconciliation du démarrage ; un ordre au repos trouvé au démarrage est signalé (WARN). Lecture impossible au démarrage : aucun ordre Kalshi.
+  - **Sous kill switch** : achats refusés, ventes permises (elles réduisent une position tenue).
+  - **Débit** : 10 requêtes/s par défaut (`max_requests_per_sec`) ; un 429 de lecture recule, un 429 d'écriture est un rejet.
+  - **`markets kalshi <recherche>`** : marchés ouverts (`GET /markets?status=open`, pages par `cursor`, au plus 5 pages), filtrés sur le ticker et les titres ; affiche ticker, titre, prix et l'extrait de config.
+- **Hors périmètre** : WebSocket, modification d'ordre (amend, decrease), lots d'ordres, règlement des marchés (une position réglée disparaît chez Kalshi ; le registre du PnL la garde jusqu'à la vente refusée, dit au README).
+- **Coût de retour** : moyen (adaptateur remplaçable par le nœud dédié de D-012 K-D).
+
+### Pré-mortem du lot 5 (2026-12-03T02:26Z)
+« Le lot 5 a échoué, voici pourquoi » :
+| Id | Scénario | Parade | Oracle |
+|---|---|---|---|
+| O-110 | Un `POST` sans réponse est renvoyé : deux ordres pour une intention | `POST` unique ; résolution par `client_order_id` ; jamais de second `POST` | IT-20 ambigu ×3 |
+| O-111 | Vendre YES sans le tenir ouvre une exposition NO (perte possible 1 − p par contrat) ; acheter NO en tenant YES ferme YES au lieu d'ouvrir NO | Position longue seulement par instrument, refus avant l'envoi, papier et live ; `reduce_only` sur les ventes IOC | IT-20 (vente à découvert, côté opposé, papier et live) |
+| O-112 | Prix NO envoyé tel quel au lieu de 1 − q, ou fill NO lu au prix YES : PnL et ordres faux | Table de correspondance ; fill au `no_price_dollars` | IT-20 (corps et fills NO) |
+| O-113 | Ordre de liquidation au repos jamais reprix (N12) | `take` en IOC | IT-20 (`time_in_force` IOC, `reduce_only`) |
+| O-114 | Production touchée sans le vouloir | Hôte par mode et `environment` ; papier sans signature | IT-12 (hôtes) |
+| O-115 | Clé privée ou identifiant dans un journal | Masque ; aucun en-tête journalisé | IT-12, IT-20 |
+| O-116 | Signature refusée en live (préfixe, query, sel) | Vecteurs vérifiés par la clé publique, chemin complet, query exclue | IT-12 (signature), IT-20 (doublure qui vérifie) |
+| O-117 | Réponse d'annulation d'un autre ordre crue | Confirmation par `GET /portfolio/orders/{id}` | IT-20 |
+| O-118 | Fill compté deux fois | Dédoublonnage `fill_id` | IT-20 |
+| O-119 | Ordres empilés derrière un envoi lent, partis après l'arrêt (O-109) | Tâche par envoi, rejet net | IT-20 (envoi lent) |
+| O-120 | Ordre au repos laissé par une course précédente, ignoré | Réconciliation et WARN au démarrage | IT-20 |
+| O-121 | Prix hors de la grille du marché, ou marché inactif : rejet opaque de Kalshi | Contrôle de `price_ranges` et du statut avant l'envoi, message clair | IT-20 |
