@@ -81,6 +81,7 @@
 | D-035 | D | Précisions du contrat du lot 7b tranchées par l'oracle IT-16 : lectures publiques par plateforme, ordre des lignes, mode de la config, code 1 sur `deep`, petit montant, formes de sortie des sondes, garde Polymarket posée sur `secure.SyncTransport` à l'appel | acceptée par délégation | 2026-12-03 |
 | D-036 | D | Suites de la relecture du lot 6 et O-134 : modify et listes d'ordres refusés, ordres ouverts annulés à l'arrêt, kill sur toute stratégie, prix plus fin que la grille refusé, achat Polymarket marchand ≥ 1 pUSD, setup arrêté sur clé de session et avertissant des variables, gardes frais et ventes en vol, expiration JUPPRED sur deux lectures au-delà de lastValidBlockHeight + 5 | acceptée par délégation ; oracles gelés, code après la fusion de D-032 | 2026-12-03 |
 | D-037 | D | Suites de la relecture du lot 7a : webhook borné (16 connexions, délai total, 16 Kio d'en-têtes), port réutilisable sous POSIX et exclusif sous Windows, réponses JSON sans écho, alertes visant une stratégie sans name livrées, TA avec recul commun et un seul nouvel essai, recherche bornée et Firecrawl local sans proxy, secrets validés et masqués, coffre en panne sans plantage | acceptée par délégation ; oracles gelés | 2026-12-03 |
+| D-038 | D | Suites de la relecture du lot 7b : question de probe kalshi hors de la boucle asyncio et Ctrl+C traité, --deep plafonné à 10 USD et en un essai, pairs vide sans trace, ordre post_only, création ambiguë retrouvée, marché absent de la démo, virgule décimale, has_secret par l'environnement, sorties masquées, garde httpx en plus | acceptée par délégation ; oracle gelé | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1300,3 +1301,24 @@ Verdict : **aucun affaiblissement**.
 - **Oracles** : `tests/acceptance/test_d037_renfort.py` (80 tests). Rouge : 60 échecs pour comportement absent, 19 gardes vertes, 1 sauté hors Windows (`SO_EXCLUSIVEADDRUSE`) ; mêmes statuts sur deux courses et après la retouche (`preuves/lot7/rouge_d037.txt`). Contre-épreuve : un prototype jetable, hors dépôt, fait passer les 80 tests sur 4 courses. Mutants de la relecture : 13 sur 14 tués (M23 `stop()` sans `server_close()`, probablement équivalent).
 - **Non vérifiable ici** : registre de proxy Windows (simulé par les variables), `SO_EXCLUSIVEADDRUSE`, tunnels réels.
 - **Coût de retour** : faible (`signals/`, `research/`, `pool.py`, `net.py`, `node.py`, `config.py`, `strategies/base.py` pour le point 17).
+
+### D-038 · Suites de la relecture du lot 7b · acceptée par délégation · 2026-12-03T08:51Z
+- **Origine** : relecture indépendante du lot 7b (`preuves/lot7/review_lot7b.md`, conforme avec réserves : 1 majeur, 12 mineurs ; lot 8 : 31 constats traités, 1 nouveau tant que D-036 B n'est pas livré, 2 mineurs).
+- **Contrat** :
+  - M-1 : la question de `probe kalshi` est posée hors de toute boucle asyncio, par `brotrading.probe._ask` lue à l'appel ; Ctrl+C à la question : rien n'est envoyé, code 1, sans trace ; Ctrl+C après l'envoi : l'ordre est cherché et annulé, la sortie le dit (« interrompu »), code 1, sans trace ;
+  - m1 : `--deep` demande au plus 10 USD (`min(probe_amount, 10)` en USDC ou USDT) ; une première paire cotée hors USDC/USDT → `[À FAIRE]` qui nomme USDC, sans ordre ;
+  - m2 : `pairs: []` → `[À FAIRE]` « venues.jupiter.pairs » (par `missing()` de Jupiter, donc aussi au lancement) ; toute erreur de `--deep` → une ligne, jamais une trace ;
+  - m3 : `--deep` et `probe kalshi` lisent en un seul essai (`/swap/v2/order` par `doctor._get` ; Kalshi par `once`) ; le chemin n'est pas répété dans le message ;
+  - m4 : l'ordre de la sonde est `post_only` ; un ordre relu `executed` est dit tel quel (« rien à annuler »), code 1 ;
+  - m5 : création ambiguë → l'ordre est cherché par son `client_order_id` (`orders_for`) : trouvé, il est annulé (code 0, dernière ligne « annulé ») ; absent, « aucun ordre n'a été créé », code 1 ;
+  - m6 : marché absent de la démo (404) → message qui parle de la démo et de `--ticker`, code 1, sans ordre ;
+  - m7 : la garde de `probe polymarket` est doublée d'un crochet httpx (`event_hooks["request"]`) qui refuse tout ce qui n'est pas GET ;
+  - m9 : montants des sondes avec une virgule décimale ;
+  - m10 : `VenueContext.has_secret` lit la variable d'environnement quand le coffre manque ;
+  - m11 : toute sortie des sondes passe par le masque ;
+  - m12 : lignes vides en trop retirées (`execution.py`) ;
+  - m8 : README : « les commandes citées par BroTrading se tapent `uv run brotrading …` » ;
+  - lot 8 : README : prérequis de `probe kalshi` (compte et clé de la démo, marché pris sur demo.kalshi.co : `markets kalshi` cherche en production) ; chemin PEM entre guillemets simples dans le YAML (les guillemets doubles font des `\` des échappements).
+- **Oracle** : `tests/acceptance/test_d038_renfort.py` (15 tests, réutilise le banc gelé d'IT-16), écrit par l'auteur avant le code ; rouge : 14 échecs pour comportement absent, 1 garde verte (`preuves/lot7/rouge_d038.txt`). m7, m8, m11, m12 et le README ne sont pas couverts par l'oracle (défense en profondeur, texte) : vérifiés par relecture.
+- **Non vérifiable ici** : la console Windows réelle (Ctrl+C dans `input`).
+- **Coût de retour** : faible (`doctor.py`, `probe.py`, `venues/__init__.py`, `venues/jupiter/__init__.py`, README).
