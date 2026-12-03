@@ -72,6 +72,8 @@
 | O-122 | O | Écart de débit mesuré à la doublure sous charge (IT-09), non reproduit au repos | surveillé | 2026-12-03 |
 | D-027 | D | Suites de la relecture du lot 4 : M1 liquidation, M2 `Failed` relu (IT-10 rouvert), M3 inspection, mineurs, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
 | D-028 | D | Précisions d'implémentation de Kalshi (contrôles avant acceptation, réconciliation par journal, prix NON tiré du OUI, `cancel_order(ordre)`) | acceptée par délégation | 2026-12-03 |
+| D-029 | D | Contrat de l'adaptateur Polymarket : client Rust de Nautilus en papier et en live, LIMIT seulement, grille et minimum de l'instrument, `setup` sans déploiement ni approbation | acceptée par délégation | 2026-12-03 |
+| O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -978,3 +980,55 @@ Verdicts :
 | O-119 | Ordres empilés derrière un envoi lent, partis après l'arrêt (O-109) | Tâche par envoi, rejet net | IT-20 (envoi lent) |
 | O-120 | Ordre au repos laissé par une course précédente, ignoré | Réconciliation et WARN au démarrage | IT-20 |
 | O-121 | Prix hors de la grille du marché, ou marché inactif : rejet opaque de Kalshi | Contrôle de `price_ranges` et du statut avant l'envoi, message clair | IT-20 |
+
+### D-029 · Contrat de l'adaptateur Polymarket · acceptée par délégation · 2026-12-03T04:05Z
+- **Sources** :
+  - fiche `preuves/lot6/API_POLYMARKET.md` : agent de lecture, SDK `polymarket-client` 0.20.0 installé, code Rust de Nautilus au tag `v2.0.0rc10` ;
+  - essai `preuves/lot6/spike_pm.py` : le client de données Rust de Nautilus, pointé sur un faux serveur local (Gamma `/markets/keyset` et WebSocket `/ws/market`), charge les deux instruments (BinaryOption, pUSD, précision 4, pas 0,01, tailles à 6 décimales) et publie les cotations ; une limite y est acceptée puis annulée sur la Sandbox, solde 1000 pUSD, en 8 s ;
+  - sonde `preuves/lot6/sdk_spike.py` : séquence réelle de `SecureClient.create` sur une doublure HTTP, de bout en bout.
+- **Décision** :
+  - **Instruments** : ils sont déclarés par leur identifiant Nautilus `<condition_id>-<token_id>.POLYMARKET` dans `venues.polymarket.instruments`. Un identifiant de condition fait `0x` + 64 hexadécimaux ; un jeton, de 1 à 78 chiffres. Les doublons sont refusés. Les identifiants se copient depuis `markets polymarket`. Le même `PolymarketInstrumentProviderConfig(load_ids=…)` sert aux données et à l'exécution : c'est le seul périmètre de réconciliation (DOC:3363).
+  - **Données** : le client Rust de Nautilus sert en papier comme en live. Il est public et sans clé.
+    - Un instrument déclaré introuvable est signalé par un WARN, et le reste tourne.
+    - Les tests font tourner ce client contre un faux serveur local (HTTP et WebSocket). Les adresses sont injectées par `brotrading.venues.polymarket.ENDPOINTS`, point d'injection de test comme `net.TRANSPORT`. Vide, Nautilus prend ses hôtes de production.
+  - **Papier** : Sandbox, compte CASH en pUSD, solde `paper.starting_balance_usd`, frais par `PolymarketFeeModel` (tirés de `info.fee_schedule` de l'instrument, comme en live).
+  - **Live** :
+    - `PolymarketExecutionClientFactory`, compte `POLYMARKET-001` ;
+    - `signature_type` vaut `eoa`, `proxy`, `safe` ou `deposit`, `deposit` par défaut (Deposit Wallet des comptes ouverts depuis mai 2026, DOC:157) ;
+    - `funder` : exigé et distinct du signataire, sauf en `eoa`, où il est absent ou égal au signataire (`execution/mod.rs:279-310`) ;
+    - clé EVM du wallet, identifiants L2 du coffre (`polymarket_api_key`, `polymarket_api_secret`, `polymarket_passphrase`).
+    - Chaque champ est passé explicitement. Avant la construction du nœud, les variables `POLYMARKET_*` sont retirées de l'environnement du processus, avec un WARN : Nautilus les lirait en silence pour tout champ absent (`credential.rs:344-391`).
+    - Délai de déconnexion et délai après l'arrêt : 30 s (DOC:836-838).
+  - **Forme d'ordre** (mêmes règles en papier et en live) :
+    - LIMIT seulement. MARKET est retiré : un achat au marché exige une quantité en pUSD et une durée IOC ou FOK, ce que la Sandbox ne reproduit pas. `take` devient une limite IOC au prix opposé, comme pour Kalshi. **Révise O-013** (« MARKET BUY en quote »).
+    - Le prix est sur la grille `price_increment` de l'instrument et dans [pas ; 1 − pas] (`order_builder.rs:508-530`).
+    - Un achat porte sur au moins `info.min_order_size` parts. Un achat immédiat (IOC ou FOK) engage au moins 1 pUSD (DOC:965-973). La vente d'un reste plus petit que le minimum reste permise : c'est Polymarket qui tranche.
+    - Position longue seulement : une vente ne dépasse pas ce qui est tenu, moins les ventes en vol.
+    - Pas de `reduce_only`, que Nautilus refuse sur LIMIT (`order_builder.rs:290-294`) ; il n'est posé que sur les plateformes qui l'acceptent (Kalshi).
+    - Tenir les deux issues d'un marché est permis : pas de règle de côté opposé, à la différence de Kalshi.
+  - **`markets polymarket <recherche>`** :
+    - Gamma `GET /public-search` en httpx (doublure `net.TRANSPORT`), sans clé.
+    - Marchés ouverts seulement : `active`, non `closed`, `acceptingOrders`.
+    - Pour chaque issue : `instrument_id` copiable, prix, et l'extrait de config. Le jeton vient de `positionIds` pour `version: v2`, de `clobTokenIds` pour `v1` ; les autres versions sont ignorées (DOC:19-22).
+  - **`polymarket setup`** : SDK officiel, `SecureClient.create(private_key, wallet=funder ou None)`.
+    - Une seule confirmation, avant tout appel. La création des identifiants L2 est une écriture distante : `POST /auth/api-key`, avec repli sur `GET /auth/derive-api-key` si la réponse est 400.
+    - Ensuite : identifiants rangés dans le coffre, jamais affichés ; funder et type affichés avec l'extrait de config ; état des approbations lu (`get_trading_approvals_state`) et affiché.
+    - **Ni déploiement du Deposit Wallet, ni envoi d'approbations.** Le SDK les ferait par le relais sans gaz, qui exige une clé Builder ou Relayer (sonde : `UserInputError`). polymarket.com les fait à la première connexion du wallet et à l'activation du trading, et le message le dit.
+    - Précision du critère 4 de `LOT-6.md` : la seule écriture distante de `setup` est confirmée ; les deux autres reviennent à l'humain (`GESTES_PROD`).
+- **Coût de retour** : faible à moyen. Le changement reste local à `venues/polymarket/`, aux règles et à deux lignes de la stratégie de base.
+
+### Pré-mortem du lot 6 (2026-12-03T04:05Z)
+« Le lot 6 a échoué, voici pourquoi » :
+| Id | Scénario | Parade | Oracle |
+|---|---|---|---|
+| O-123 | Identifiants lus en silence dans des variables `POLYMARKET_*` laissées par un autre outil : mauvais compte | Champs passés explicitement ; variables retirées avec un WARN | IT-11 |
+| O-124 | `funder` ou type faux : ordres refusés ou fonds introuvables | Forme validée ; distinct du signataire hors `eoa` ; `setup` affiche l'extrait juste | IT-11, IT-19 |
+| O-125 | Clé EVM, secret L2 ou passphrase dans un journal, un `repr` ou la sortie de `setup` | Masque ; champs masqués de Nautilus ; jamais affichés | IT-11, IT-19 |
+| O-126 | `setup` écrit à distance sans confirmation (clé, déploiement, approbations) | Confirmation avant `create` ; ni déploiement ni approbation | IT-19 (aucun `POST` sans « oui », aucun `/submit`) |
+| O-127 | Prix hors grille ou taille sous le minimum : accepté en papier, refusé en live | Règles tirées de l'instrument, papier = live | IT-11 |
+| O-128 | Vente au-delà de la position | Position longue seulement | IT-11 |
+| O-129 | Instrument v2 mal identifié (`clobTokenIds` au lieu de `positionIds`) | `markets polymarket` suit `version` | IT-11 |
+| O-130 | Instrument déclaré introuvable (marché fermé, identifiant faux) : nœud arrêté | WARN, les autres instruments tournent | IT-11 |
+| O-131 | Données papier tirées d'un autre chemin que le live | Même client Rust, testé contre un faux serveur | IT-11 |
+| O-132 | Région bloquée (403) pendant `setup` | Message clair, rien rangé | IT-19 |
+| O-133 | Deposit Wallet non déployé | Message vers polymarket.com, rien rangé, rien déployé | IT-19 |
