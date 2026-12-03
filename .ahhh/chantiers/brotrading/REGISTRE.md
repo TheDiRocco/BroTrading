@@ -70,6 +70,7 @@
 | D-026 | D | Contrat de l'adaptateur Kalshi : deux instruments, position longue seulement, `take` en IOC, hôtes par mode, résolution par `client_order_id` | acceptée par délégation | 2026-12-03 |
 | O-110 à O-121 | O | Pré-mortem du lot 5 (Kalshi) | parades dans D-026, oracles IT-12 et IT-20 | 2026-12-03 |
 | O-122 | O | Écart de débit mesuré à la doublure sous charge (IT-09), non reproduit au repos | surveillé | 2026-12-03 |
+| D-027 | D | Suites de la relecture du lot 4 : M1 liquidation, M2 `Failed` relu (IT-10 rouvert), M3 inspection, mineurs, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -935,6 +936,17 @@ Verdicts :
 - **Constat** : `verify --full` (02:11Z → 02:39Z) lancé pendant que le relecteur indépendant rejouait des mutants : un cas de débit d'IT-09 a mesuré 4 ms entre deux requêtes (limite 40 ms). Rejoué seul : 3/3 verts ; `verify --item IT-09` vert.
 - **Analyse** : le limiteur (`RateLimiter.wait`, sous verrou) pose `_next` sur l'heure réelle après le sommeil ; l'oracle note l'heure à l'arrivée dans la doublure, après les `await` internes de httpx. Une boucle saturée retarde une requête plus que la suivante : l'écart mesuré se resserre sans que l'envoi viole le débit.
 - **Parade** : ne jamais lancer une vérification complète en même temps qu'un travail lourd (relecteur, mutants) ; la vérification de G7 se rejoue sur une machine au repos. Si le cas retombe au repos : vrai défaut, à corriger dans le limiteur.
+
+### D-027 · Suites de la relecture du lot 4 et de D-024 · acceptée par délégation · 2026-12-03T03:00Z
+- **Source** : relecteur indépendant neuf, `scratchpad/review_lot4.md` (verdict « conforme avec réserves » : 3 majeurs, 12 mineurs, 11 mutants survivants sur 24), tests de relecture `scratchpad/review-lot4/copy/tests/review/`.
+- **Décision** : tout ce qui touche l'argent est corrigé avant le lot 6, oracle gelé d'abord, puis le code (rouge prouvé et commité seul, recommandation D-025 du relecteur).
+  - **M1** (liquidation abandonnée sur ses propres rejets « déjà en cours ») : `_bro_flatten_step` ne soumet pas de tranche sur une plateforme qui a déjà un ordre ouvert ou en vol ; un rejet « occupé » ne compte pas comme échec. Oracle : liquidation live en plusieurs tranches, `/execute` lent, deux instruments.
+  - **M2** (JUPPRED : `Failed` ou 4xx après `/execute` = rejet net sans relecture) : D-024 fait foi, « après l'envoi, jamais de rejet net ». La signature (wallet seul signataire) est écrite dans la trace avant l'envoi. Sur `Failed` ou 4xx : relecture de `getSignatureStatuses` jusqu'à `lastValidBlockHeight` (`getBlockHeight`) : atterrie et réussie = suivi du statut et fill ; atterrie en échec = rejet net ; non atterrie après expiration du blockhash = rejet net (elle ne peut plus atterrir) ; lecture impossible = statut inconnu, kill switch. `partiallyfilled` puis `failed` : fill partiel émis depuis `/history`, sinon statut inconnu. **IT-10 `[failed]` et `[400]` rouverts** : l'oracle exige cette relecture (doublure RPC étendue par sous-classe, la doublure gelée ne change pas) ; relecture isolée du seul diff des tests.
+  - **M3** (inspection) : Compute Budget décodé (limite × prix) et compté dans la sortie SOL du payeur, comparé à `prioritizationFeeLamports` ; virement Token signé par le wallet accepté seulement depuis le compte source attendu (ATA du mint d'entrée), tout autre refusé ; `CreateAccount` compté.
+  - **Mineurs** : m1 kill switch relu juste avant l'écriture de la trace ; m2 trace gardée après un statut inconnu ; m3 contrôles de forme avant toute requête ; m4 `markets` masque la clé ; m5 masque sûr même si `getMessage` lève ; m6 signature dans la trace JUPPRED et chemin de la trace dans le CRITICAL ; m7 programmes vus en INFO ; m8 `fsync` du fichier et du dossier (trace, KILL) ; m9 cotation de référence JUPPRED trop vieille refusée ; m11 PnL papier illisible : CRITICAL et arrêt du papier, sans le KILL commun ; m12 `orderCostUsd` au-delà du dépôt refusé. m10 : au README (lot 8).
+  - **Oracles** : parité JUPPRED (un ordre à la fois, kill achat refusé et vente permise, trace au démarrage, trace illisible), pièges à la limite exacte des bornes avec assertion de la raison, ML2 (« de suite »), ML5 (poussière à la liquidation), ML7.
+- **Exécution** : un agent en worktree pour Jupiter, JUPPRED, `solana_tx`, `logs`, `risk`, `inflight` et la liquidation de `strategies/base.py` ; la session principale garde `markets.py` (m4) et le reste de `base.py` (lot 5). Fusion, puis relecture isolée du diff des tests d'IT-10.
+- **Coût de retour** : faible (correctifs locaux, oracles additionnels).
 
 ### Pré-mortem du lot 5 (2026-12-03T02:26Z)
 « Le lot 5 a échoué, voici pourquoi » :
