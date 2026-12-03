@@ -1364,3 +1364,16 @@ Verdict : **aucun affaiblissement**.
   - **Banc de vérification** (`scripts/verify.py`). Délai par commande porté à 1800 s. `UV_LOCKED` retiré de l'environnement des commandes `--frozen`, même s'il est hérité.
 - **Oracle** : `tests/acceptance/test_d041_renfort.py`, sur la doublure `tests/fixtures/fake/fake_d041.py` : la plateforme FAKE accepte l'ordre tout de suite et accuse l'annulation 0,3 s plus tard, et le délai papier de BroTrading est gardé. Il est rouge 3 sur 3 sur le code actuel, pour le défaut visé (`Residual … PENDING_CANCEL`), et gelé avant le code. Il est ajouté à la vérification d'IT-06 (arrêt propre après `--duration`).
 - **Coût de retour** : nul (une ligne de `node.py`, deux de `verify.py`).
+- **Relecture indépendante** (`preuves/d041/review_d041.md`). Verdict : prêt, 6 mineurs, aucun bloquant ni majeur. Points confirmés :
+  - la cause, vérifiée dans la source du tag `v2.0.0rc10` ;
+  - le Sandbox sans `latency_model` met l'accusé en file aussitôt, d'où 1 s largement suffisant ;
+  - l'oracle discrimine (mutants « délai 0 » et « sans annulation à l'arrêt » rouges) et reste vert sous charge ;
+  - D-036 B passe 31 fois sur 31 ;
+  - le live est inchangé, et aucun effet de bord sur les tests n'apparaît.
+  Suites :
+  - m-1 : docstring de `node.py` corrigée ;
+  - m-2 (précision de la cause) : l'accusé du Sandbox est **déjà en file** quand l'échéance est fixée. Il se perd parce que l'échéance, arrondie à la milliseconde suivante, passe avant les événements dans le `select!`. À 0, l'issue dépend donc du moment ;
+  - m-3 : la docstring de l'oracle annonce « clos (ANNULE) », ce qu'aucune assertion ne vérifie ; c'est l'accusé `cancel_ack` qui est vérifié. L'oracle n'est pas re-gelé pour une docstring : à reformuler au prochain re-gel ;
+  - m-4 : `verify.py` retire aussi `UV_FROZEN` hérité pour les commandes sans `--frozen`. Les deux cas ont été rejoués : rc=0 avec `UV_FROZEN=1 UV_LOCKED=1` hérités ;
+  - m-5 (risque résiduel) : la marge de 1800 s n'est mesurée que sous Linux, et la CI Windows ne lance que `--fast`. Après un délai dépassé, seul `uv` est tué, et le pytest qu'il a lancé peut survivre (défaut antérieur) ;
+  - m-6 : la vérification complète est rejouée sur un worktree propre du commit corrigé, avant que le rapport final ne la dise verte.

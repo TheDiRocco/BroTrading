@@ -86,7 +86,7 @@ Les 21 items (IT-00 à IT-20) sont `passing`, chacun avec sa preuve dans `FEATUR
 
 ## 5. Qualité et risques résiduels
 
-- **Relectures indépendantes** : une par lot (lots 1 à 8), chacune suivie de décisions (D-020 à D-038), plus un audit final (`preuves/p7/audit_final.md`), et la vérification complète finale, rouge une première fois (D-041 : un test d'arrêt papier instable, deux défauts du banc), verte ensuite. Verdict de l'audit : « pas prêt » à `0f74f2a`, puis « prêt avec réserves » une fois levés ses deux bloquants (bundle à régénérer, oracle faux de D-032) et les majeurs M-1 à M-4. C'est fait : D-039, D-040, geste E5, bundle régénéré.
+- **Relectures indépendantes** : une par lot (lots 1 à 8), chacune suivie de décisions (D-020 à D-038), plus un audit final (`preuves/p7/audit_final.md`), et la vérification complète finale, rouge une première fois (D-041 : un test d'arrêt papier instable, deux défauts du banc), puis rejouée après correction : __VERIFY__. Verdict de l'audit : « pas prêt » à `0f74f2a`, puis « prêt avec réserves » une fois levés ses deux bloquants (bundle à régénérer, oracle faux de D-032) et les majeurs M-1 à M-4. C'est fait : D-039, D-040, geste E5, bundle régénéré.
 - **Tests** :
   - T0 : 0 test ; fin : 31 fichiers d'acceptation, environ 800 tests, plus le scan de secrets, ruff et la vérification des empreintes.
   - Oracles écrits avant le code et gelés (empreintes dans FEATURES).

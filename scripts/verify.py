@@ -65,9 +65,11 @@ def run_split(
     """Lance une commande ; rend (code, stdout, stderr). `UV_LOCKED=1` : uv ne réécrit jamais le lock."""
     full_env = dict(os.environ)
     full_env.setdefault("PYTHONUTF8", "1")
-    if "--frozen" in cmd:  # `--frozen` lit déjà le lock tel quel ; uv refuse les deux ensemble, même hérités
+    # uv refuse `UV_LOCKED` avec `--frozen` ou `UV_FROZEN`, même hérités de l'environnement de lancement.
+    if "--frozen" in cmd:  # `--frozen` lit déjà le lock tel quel
         full_env.pop("UV_LOCKED", None)
     else:
+        full_env.pop("UV_FROZEN", None)
         full_env["UV_LOCKED"] = "1"
     if env:
         full_env.update(env)

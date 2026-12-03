@@ -1,10 +1,10 @@
 """Lancement du nœud Nautilus : journal, wallet, plateformes prêtes, plafond du moteur, stratégie, arrêt.
 
 Un seul `LiveNode` par processus. En papier, l'exécution est celle du simulateur (Sandbox), sans
-réconciliation ni délai d'arrêt. `--duration` arrête proprement le nœud après ce nombre de secondes ;
-sinon il tourne jusqu'à Ctrl+C. L'arrêt attend au plus `STOP_TIMEOUT_SECS` : de quoi couvrir le délai
-d'après-arrêt puis la déconnexion des clients les plus lents (Polymarket en live : 30 s et 30 s), avec une
-marge (D-040, M-4).
+réconciliation, avec 1 s d'après-arrêt pour les accusés des annulations faites à l'arrêt (D-041).
+`--duration` arrête proprement le nœud après ce nombre de secondes ; sinon il tourne jusqu'à Ctrl+C.
+L'arrêt attend au plus `STOP_TIMEOUT_SECS` : de quoi couvrir le délai d'après-arrêt puis la déconnexion
+des clients les plus lents (Polymarket en live : 30 s et 30 s), avec une marge (D-040, M-4).
 
 SIGTERM et SIGHUP (POSIX), ou Ctrl+Pause (Windows, SIGBREAK), arrêtent proprement à tout moment du
 lancement : reçus avant que le nœud tourne, ils sont notés et le lancement s'arrête là (O-107).
