@@ -56,6 +56,7 @@ EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
 # Nautilus), plus une marge : l'arrêt par `--duration` n'est jamais coupé avant la déconnexion des clients.
 STOP_MARGIN_SECS = 30
 STOP_TIMEOUT_SECS = 2 * POLYMARKET_STOP_SECS + STOP_MARGIN_SECS
+PAPER_POST_STOP_SECS = 1
 NAUTILUS_LOG_SPEC = "stdout=Warn;is_colored=false"
 
 log = logging.getLogger("brotrading")
@@ -186,7 +187,9 @@ def _build_node(prepared: Prepared, mode: str, ready: list, ctx: VenueContext, s
         .with_risk_engine_config(LiveRiskEngineConfig(max_notional_per_order=caps))
     )
     if mode == "paper":
-        builder = builder.with_delay_post_stop_secs(0).with_reconciliation(False)
+        # 1 s d'après-arrêt (le minimum entier) : à l'échéance, Nautilus cesse de traiter les événements ;
+        # à 0, l'accusé d'une annulation faite à l'arrêt pouvait manquer : ordre resté PENDING_CANCEL (D-041).
+        builder = builder.with_delay_post_stop_secs(PAPER_POST_STOP_SECS).with_reconciliation(False)
     for spec in ready:
         builder = spec.install(builder, ctx)
     node = builder.build()

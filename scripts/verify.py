@@ -55,11 +55,19 @@ class Report:
         self.log_lines.append(output)
 
 
-def run_split(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 900) -> tuple[int, str, str]:
+# Délai par commande : la plus longue des suites (test_d032_renfort) dure environ 16 min sur 4 cœurs.
+COMMAND_TIMEOUT_SECS = 1800
+
+
+def run_split(
+    cmd: list[str], env: dict[str, str] | None = None, timeout: int = COMMAND_TIMEOUT_SECS
+) -> tuple[int, str, str]:
     """Lance une commande ; rend (code, stdout, stderr). `UV_LOCKED=1` : uv ne réécrit jamais le lock."""
     full_env = dict(os.environ)
     full_env.setdefault("PYTHONUTF8", "1")
-    if "--frozen" not in cmd:  # `--frozen` lit déjà le lock tel quel ; uv refuse les deux ensemble
+    if "--frozen" in cmd:  # `--frozen` lit déjà le lock tel quel ; uv refuse les deux ensemble, même hérités
+        full_env.pop("UV_LOCKED", None)
+    else:
         full_env["UV_LOCKED"] = "1"
     if env:
         full_env.update(env)
@@ -75,7 +83,9 @@ def run_split(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 
     return proc.returncode, proc.stdout or "", proc.stderr or ""
 
 
-def run(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 900) -> tuple[int, str]:
+def run(
+    cmd: list[str], env: dict[str, str] | None = None, timeout: int = COMMAND_TIMEOUT_SECS
+) -> tuple[int, str]:
     rc, out, err = run_split(cmd, env, timeout)
     return rc, out + err
 

@@ -47,8 +47,9 @@ Les plus lourdes d'abord (impact × coût de retour arrière) :
 | D-036 | modification d'ordre refusée, ordres annulés à l'arrêt, kill sur toute stratégie, prix plus fin que la grille refusé | relecture du lot 6 | faible | une stratégie qui a besoin de `modify_order` |
 | D-002 | papier par défaut, live à trois consentements | sécurité | faible | — |
 | D-040 | suites de l'audit final (prix miroir Kalshi, délai d'arrêt 90 s, clés YAML en double refusées, stratégie suspendue muette) | `preuves/p7/audit_final.md` | faible | — |
+| D-041 | papier : le nœud garde 1 s après l'arrêt pour recevoir les accusés d'annulation ; `verify.py` : délai par commande 1800 s, `UV_LOCKED` retiré pour `--frozen` | vérification complète rouge sur `3dc5a38` (`preuves/d041/`) | nul | — |
 
-Les autres : `REGISTRE.md` (D-001 à D-040, O-001 à O-135, R-001 à R-007).
+Les autres : `REGISTRE.md` (D-001 à D-041, O-001 à O-135, R-001 à R-007).
 
 ## 3. Ce qui attend l'humain
 
@@ -85,7 +86,7 @@ Les 21 items (IT-00 à IT-20) sont `passing`, chacun avec sa preuve dans `FEATUR
 
 ## 5. Qualité et risques résiduels
 
-- **Relectures indépendantes** : une par lot (lots 1 à 8), chacune suivie de décisions (D-020 à D-038), plus un audit final (`preuves/p7/audit_final.md`). Verdict de l'audit : « pas prêt » à `0f74f2a`, puis « prêt avec réserves » une fois levés ses deux bloquants (bundle à régénérer, oracle faux de D-032) et les majeurs M-1 à M-4. C'est fait : D-039, D-040, geste E5, bundle régénéré.
+- **Relectures indépendantes** : une par lot (lots 1 à 8), chacune suivie de décisions (D-020 à D-038), plus un audit final (`preuves/p7/audit_final.md`), et la vérification complète finale, rouge une première fois (D-041 : un test d'arrêt papier instable, deux défauts du banc), verte ensuite. Verdict de l'audit : « pas prêt » à `0f74f2a`, puis « prêt avec réserves » une fois levés ses deux bloquants (bundle à régénérer, oracle faux de D-032) et les majeurs M-1 à M-4. C'est fait : D-039, D-040, geste E5, bundle régénéré.
 - **Tests** :
   - T0 : 0 test ; fin : 31 fichiers d'acceptation, environ 800 tests, plus le scan de secrets, ruff et la vérification des empreintes.
   - Oracles écrits avant le code et gelés (empreintes dans FEATURES).
@@ -106,7 +107,7 @@ Les 21 items (IT-00 à IT-20) sont `passing`, chacun avec sa preuve dans `FEATUR
   - **registre des positions** : il ignore ce qui est fait hors du bot ;
   - **horloge du PC** : un décalage fait refuser les signatures Kalshi ;
   - **RPC Solana public** par défaut ; **compte Kalshi** sans verrou d'instance ;
-  - O-135 : arrêt de Kalshi après un statut inconnu, non fixé par un oracle ; un test d'annulation à l'arrêt (D-036 B) a été instable en papier avant D-040.
+  - O-135 : arrêt de Kalshi après un statut inconnu, non fixé par un oracle.
 - **Bilan de la recherche** : les choix de P2 ont tenu à l'implémentation et à la revérification de P7 (Swap V2 inchangé ; `lastValidBlockHeight` facultatif ; Prediction toujours en bêta ; TradingView reconfirmé). Deux corrections en route :
   - Kalshi par l'adaptateur maison (D-012) ;
   - Polymarket : le Deposit Wallet est le défaut depuis mai 2026 (D-029).

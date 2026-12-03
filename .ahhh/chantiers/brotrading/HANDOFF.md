@@ -1,37 +1,26 @@
-# HANDOFF — brotrading — 2026-12-03T09:02Z — phase P6 : D-037 fusionné (`83c1e4e`), D-038 codé (`476b3a4`), D-036 F G I faits ; reste D-032 (agent) puis D-036 A à E, puis P7
+# HANDOFF — brotrading — 2026-12-03T13:20Z — phase P7 : G7 non atteinte (verify --full rouge sur 3dc5a38) → D-041 en cours ; puis vérification rejouée, bundle, rapport final
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
 ## 0. Premières actions (≈ 10 min)
-1. Lis ce fichier en entier, puis `REGISTRE.md` (D-032 à D-036, O-134), et les 25 dernières lignes de `JOURNAL.md`.
-2. Vérifie l'arbre : `git -C /home/user/BroTrading status --short` doit être propre. Derniers commits utiles :
-   - `a36ae9c` code du lot 7b (doctor, probe, `check_and_sign` partagé) ;
-   - `569e2b4`, `8dff052` : réglage d'auto-compaction (voir §4) ;
-   - `0f3299f` IT-11, 13, 14, 15, 19 passing ;
-   - `72da285` D-034 (conftest re-gelé) ;
-   - `54b9c9e` README et install.ps1 repris ;
-   - `e664f8d` oracle IT-16 gelé (D-035) ;
-   - `29429af` code du lot 7a.
-3. **Tâches de fond** (ne pas les relancer en double ; leurs rapports arrivent comme messages d'agents) :
-   - **Agent D-032** (correctifs Kalshi, worktree `.claude/worktrees/agent-a31b399a5be5c2b1b`, branche `worktree-agent-a31b399a5be5c2b1b`, partie de `607eb10`, donc **en retard de nombreux commits**). Il modifie `risk.py`, `rules.py`, `strategies/base.py`, `venues/kalshi/*`, l'oracle gelé IT-20 (16 lignes retirées : relecture isolée obligatoire), et ajoute `test_d032_renfort.py`, `kalshi_d032.py`. À son retour :
-     - relire son diff ; fusionner (conflits possibles dans `base.py` et `rules.py`) ;
-     - inscrire les sha (`test_d032_renfort.py`, `kalshi_d032.py`, nouvel IT-20) ; relecture isolée du diff d'IT-20 ;
-     - repasser IT-16 (`probe kalshi` s'appuie sur `KalshiHttp` : `create_order`, `cancel_order`, `order`, `balance`, `market`, `_read`) et IT-20 ;
-     - README : la grille Kalshi est refusée aussi en papier après D-032 (déjà écrit ainsi dans « Papier et live diffèrent ») ;
-     - envisager un relecteur du code de D-032.
-   - **D-037** (suites du lot 7a) : oracles gelés (`ff299bd`), code par un agent en worktree, **fusionné** (`83c1e4e`) ; 79 verts, 1 sauté hors Windows.
-   - **D-038** (suites du lot 7b) : oracle gelé (`94034de`, 15 tests, écrit par l'auteur), **codé** (`476b3a4`) ; verts : D-038 15, IT-16 55, IT-17 25, D-037 79, IT-07, IT-08, IT-13, IT-15 (`preuves/lot7/vert_d037_d038.txt`).
-   - **D-036** (suites du lot 6 + O-134) : oracles gelés (`f417f4c`) ; F, G, I codés (`7fe571a`). **A à E restent à coder après la fusion de D-032** (`base.py`, `rules.py`) : `tests/acceptance/test_d036_renfort.py`. B rend vraie la promesse du README « Ctrl+C annule les ordres au repos » (relecture du lot 7b).
-   - **Agent D-032** : toujours en cours (oracles gelés dans son worktree, `cafdc04` ; code non commité ; mutants et non-régression en course).
-   - Relecteurs des lots 6, 7a, 7b et 8 : **tous rendus** et suivis (D-036, D-037, D-038, README).
-   Au retour d'un relecteur : recopier le rapport sous `preuves/`, journaliser le verdict, inscrire les suites (D ou O), corriger (oracle d'abord ; tout changement d'un test gelé = D + relecture isolée du seul diff).
-4. **Courses de tests** (O-122) : toujours `scratchpad/run_serial.sh <commande>` ; une course longue sur une copie propre (`scratchpad/regress_clean.sh <commit> <lot>`, worktree détaché) ; ne jamais modifier `src/` pendant une course dans l'arbre.
-5. Prochaines actions, dans l'ordre :
-   1. suites des retours ci-dessus ;
-   2. fusion de D-032, puis code de D-036 (oracles gelés d'abord) ;
-   3. suites restantes de la relecture du lot 6 hors D-036 (m-5 message de rangement partiel, m-6 lisibilité de `setup.py`) ;
-   4. README : limites à ajouter après D-036 (ordre laissé par une session précédente ; exécutions hors registre) ;
-   5. P7 (§7).
+1. Lis ce fichier en entier, puis `REGISTRE.md` (D-039 à D-041 en fin de fichier) et les 15 dernières lignes de `JOURNAL.md`.
+2. Arbre : `git -C /home/user/BroTrading status --short`. Derniers commits :
+   - `a69d7d7` oracle D-041 gelé seul (test_d041_renfort.py + fake_d041.py, rouge 3/3) ;
+   - `3d24c36` brouillon de `RAPPORT_FINAL.md` (repères `__COMMIT__`, `__VERIFY__`, `__BUNDLE_SHA__` à remplir) ;
+   - `0f3506b` GESTES_PROD finalisé (code vérifié `3dc5a38`, **à mettre à jour** vers le commit final) ;
+   - `3dc5a38` D-040 inscrit.
+   Non commités au moment de ce handoff : `src/brotrading/node.py` (papier : `PAPER_POST_STOP_SECS = 1` au lieu de 0) et `scripts/verify.py` (délai 1800 s ; `UV_LOCKED` retiré pour `--frozen`).
+3. **Tâches de fond** (ne pas relancer en double) :
+   - course `blijy8q1w` : oracle D-041 ×3 puis `test_d036_renfort -k test_b` ×20 avec le correctif (sorties `scratchpad/flake/vert_d041_*.log`, `fix_*.log`) ;
+   - relecteur indépendant de D-041 (agent neuf) : rapport dans `scratchpad/review_d041.md`.
+4. **Suite, dans l'ordre** :
+   1. si verts et relecture sans bloquant : preuve `preuves/d041/vert_d041.txt`, commit du code (node.py + verify.py), journal ;
+   2. vérification complète rejouée sur un worktree propre du nouveau commit, **sans `UV_LOCKED` dans l'environnement de lancement** : `env -u PYTHONUNBUFFERED PYTHONPATH=$W/src BROTRADING_KEYRING=memory .venv/bin/python scripts/verify.py --full`, puis `--e2e` (≈ 70 min ; sorties `raw/p7/verify_full.out`, `verify_e2e.out`) ; ensuite `uv sync --locked` dans `/home/user/BroTrading` (le `uv run` du worktree redirige l'installation éditable) ;
+   3. verte : copier les résumés dans `preuves/p7/verify_full.txt`, `verify_e2e.txt` ; retirer le worktree ; GESTES_PROD (commit vérifié) ; `git bundle create brotrading.bundle claude/loving-einstein-ag5cc1` (ignoré par git), `git bundle verify`, sha256 ;
+   4. RAPPORT_FINAL : remplir les repères ; nombre de tests (somme mesurée, ≈ 706 + 1 de D-041) ; D-041 dans les décisions ; risques résiduels ;
+   5. pointeur `autonomie: terminee`, HANDOFF, GATE G7 au journal, commit, tentative de push (403 attendu, D-006) ;
+   6. SendUserFile du bundle, message final (format du skill), PushNotification.
+5. **Courses de tests** (O-122) : toujours `scratchpad/run_serial.sh <commande>` ; ne jamais modifier `src/` pendant une course dans l'arbre.
 
 ## 1. Mandat et règles (non négociables)
 - Brief verbatim : `JOURNAL.md` §Lancement. Skill `ahhh-autonomous-bro` : autonomie de P0 à P7, sans validation intermédiaire.
@@ -64,37 +53,28 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - **Invariants** I1 à I8 : `docs/PLANNING.md` §5.
 
 ## 4. État (mesuré, voir le journal)
-- **21 items sur 21 `passing`** (IT-00 à IT-20), preuves dans FEATURES.
-- Non-régression propre de `29429af` (`preuves/lot7/regress.txt`) : 24 fichiers, aucune régression de code ; 33 empreintes d'oracles égales à FEATURES.
-- Lot 7b : IT-16 55/55, IT-17 25/25, IT-08 10/10, `test_d024_renfort_lot3` 41/41 (sortie de `check_and_sign`).
+- **21 items sur 21 `passing`** ; vérification complète du 2026-12-03 12:04Z → 13:09Z sur `3dc5a38` : **ROUGE**, 24 verts, 3 échecs (D-041) ; `--e2e` VERT.
+  - IT-18 : `UV_LOCKED=1` hérité du lancement, refusé avec `--frozen` (défaut du lancement ; `verify.py` s'en protège désormais) ;
+  - IT-20 : `test_d032_renfort.py` (≈ 946 s) coupé par le délai de 900 s de `verify.py` (porté à 1800 s) ;
+  - IT-11 : `test_d036_renfort::test_b` instable (2 rouges sur 12 sur le code actuel) : délai d'après-arrêt papier à 0 (cause lue dans Nautilus, REGISTRE D-041).
+- Audit final (D-040) traité ; restent en risques résiduels : M-5, M-6, m-4, m-8 à m-13, m-15, O-135.
 - ruff propre ; scan de secrets : 0 constat.
-- Push : bloqué (D-006, 403 : l'application GitHub Claude n'a pas accès à `TheDiRocco/BroTrading`). L'humain a été informé (2026-12-03 vers 07:15, heure de Zurich) : reconnecter GitHub et installer l'application sur le dépôt. `add_repo` dit le dépôt déjà attaché. Retenter le push à chaque gate ; sinon livraison par bundle.
-- **Auto-compaction** : à la demande de l'humain, coupée puis **rétablie** (`autoCompactEnabled: true` dans `~/.claude.json`, seuil `autoCompactWindow` 1 000 000 dans `~/.claude/settings.json`). Ne plus y toucher. Le skill ne cite pas `/handoff-compaction` comme commande : les consignes de handoff sont celles de `methods/HANDOFF.md`.
-- Pointeur : `autonomie: attente-humain` (D-006 seulement ; aucun lot n'en dépend).
+- Push : bloqué (D-006, 403). L'humain ajoutera BroTrading à l'application GitHub « Claude » plus tard (il est sur mobile). Retenter à la livraison ; sinon bundle.
+- **Auto-compaction** : rétablie (`autoCompactEnabled: true`, `autoCompactWindow` 1 000 000). Ne plus y toucher.
+- Pointeur : `autonomie: attente-humain` (D-006 seulement).
 
 ## 5. Ce qui est livré
-- Dossier `.ahhh/chantiers/brotrading/` : JOURNAL, REGISTRE (D-001 à D-035, O-001 à O-134 ; D-036 cadré au journal), PROFIL_PROJET, AUDIT_FONDATION, RECHERCHE, FEATURES.json v2, `spikes/`, `lots/LOT-0..8.md`, `GESTES_PROD.md` (brouillon aligné sur le README), `preuves/`.
-- `docs/PLANNING.md` v2, gelé.
-- Code (`src/brotrading/`) :
-  - CLI : `init`, `config check`, `run`, `strategies list`, `wallet show|import|forget`, `secret set|list|forget`, `markets jupiter|jupiter-predict|kalshi|polymarket`, `polymarket setup`, `doctor [--deep]`, `probe kalshi|polymarket`, `kill [--flatten]`, `unkill` ;
-  - socle, `strategies/`, `venues/` (FAKE, Jupiter, JUPPRED, Kalshi, Polymarket), `signals/`, `research/`, `pool.py`, `doctor.py`, `probe.py`.
-- README complet (repris après relecture), `scripts/install.ps1` (codes de sortie contrôlés, UTF-8 avec BOM).
-- Oracles gelés : `tests/conftest.py` (D-034), `test_it00..20`, renforts D-020, D-022, D-024, D-027, doublures (dont `doctor_it16.py`, `polymarket_it16.py`).
+- Dossier `.ahhh/chantiers/brotrading/` : JOURNAL, REGISTRE (D-001 à D-041, O-001 à O-135), PROFIL_PROJET, AUDIT_FONDATION, RECHERCHE (avec revalidation P7), FEATURES.json, `lots/`, `GESTES_PROD.md` (final, à ré-aligner sur le commit vérifié), `RAPPORT_FINAL.md` (brouillon), `preuves/`.
+- Code complet (`src/brotrading/`), README, `scripts/install.ps1`, `examples/strategies/essai_ordre.py`, CI (`timeout-minutes: 150`).
+- Oracles gelés : 21 items + renforts D-020 à D-041 (empreintes dans FEATURES `oracles`).
 
 ## 6. Décisions
-- **Par délégation, les plus lourdes** : D-004 base Nautilus ; D-012 Kalshi maison ; D-007 clé Phantom exportée ; D-024 lignes de conduite d'exécution ; D-031 point 1 Polymarket live par le client Nautilus (la relecture du lot 6 conteste la couverture du redémarrage : D-036 B et C) ; D-033 contrat du lot 7 ; D-035 précisions du lot 7b ; D-034 conftest ; D-002 papier par défaut.
+- **Par délégation, les plus lourdes** : D-004 base Nautilus ; D-012 Kalshi maison ; D-007 clé Phantom exportée ; D-024 lignes de conduite d'exécution ; D-031 Polymarket live par le client Nautilus ; D-036 annulation des ordres au repos à l'arrêt ; D-040 suites de l'audit final ; D-041 délai d'après-arrêt papier.
 - **En attente de l'humain** : D-006, accès GitHub en écriture.
 
 ## 7. Points ouverts, dans l'ordre
-1. Retours en attente (§0.3).
-2. D-036 (suites du lot 6 + O-134) : oracles, gel, code après D-032.
-3. Dettes et risques : SIGBREAK sous Windows non vérifié ; ordre resté ouvert qui bloque la liquidation (D-027, piste CRITICAL après ~5 min) ; `ruff format` non appliqué.
-4. **P7** :
-   - revue adversariale finale ; vérification complète rejouée sur copie propre (`scripts/verify.py` + toute la suite) ;
-   - `GESTES_PROD.md` final (commit relevé, bundle, commandes de doctor et des sondes) ;
-   - `RAPPORT_FINAL.md` (travail futur : `simulateTransaction` avant signature, programme JUPPRED non documenté, file D-024 pour Polymarket, hooks du skill à committer dans le dépôt si l'humain le veut) ;
-   - push, ou bundle par SendUserFile ; message final + notification ;
-   - retirer les worktrees (`agent-a3b7b0e3db0a86f90`, D-032, `scratchpad/wt-29429af`, `scratchpad/regress-29429af`) et les copies du scratchpad.
+1. D-041 : verts, relecture, commit (§0.4).
+2. G7 : vérification complète rejouée, bundle, rapport, message final (§0.4).
 
 ## 8. Carte des sources
 | Besoin | Où |
@@ -162,6 +142,11 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - **`PYTHONUNBUFFERED=1`** est posé dans cet environnement : un `print(a, b)` part en morceaux, coupés par le journal Rust de Nautilus. Les fixtures `run_py` et `uv_cli` le retirent (D-034) ; un `Popen` maison doit faire de même s'il cherche une ligne imprimée en plusieurs morceaux.
 - **Ne jamais modifier un script bash pendant qu'il tourne** : bash le lit au fil de l'exécution (fin de `regress_clean.sh` cassée le 2026-12-03).
 - **Copie propre = worktree détaché** (`git worktree add --detach`), pas `git archive` : IT-00 lance `git ls-files` et `git check-ignore`.
+
+- **`uv run` dans un worktree dont `.venv` est un lien** réinstalle le projet éditable vers le worktree : `uv sync --locked` dans `/home/user/BroTrading` ensuite (vérifier `python -c "import brotrading;print(brotrading.__file__)"`).
+- **`UV_LOCKED` et `--frozen`** : uv refuse les deux ensemble ; ne jamais exporter `UV_LOCKED` au lancement de `verify.py` (il le pose lui-même).
+- **Délai d'après-arrêt à 0** : Nautilus cesse de traiter les événements à l'échéance (branche prioritaire du `select!`) ; tout accusé après le premier tour est perdu (D-041).
+- `test_d032_renfort.py` dure ≈ 16 min sur 4 cœurs ; `verify --full` ≈ 65 à 75 min.
 
 ## 11. Contexte hors périmètre
 Aucun autre chantier dans l'arbre.
