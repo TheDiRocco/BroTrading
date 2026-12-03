@@ -1,0 +1,11 @@
+== env PYTHONUNBUFFERED=1
+write_through True couche FileIO
+écritures sur fd 1 : 4
+29083 write(1, "CONSTRUIT", 9)          = 9
+29083 write(1, " ", 1)                  = 1
+29083 write(1, "LiveNode", 8)           = 8
+29083 write(1, "\n", 1)                 = 1
+== env -u PYTHONUNBUFFERED
+write_through False couche BufferedWriter
+écritures sur fd 1 : 1
+29091 write(1, "CONSTRUIT LiveNode\n", 19) = 19

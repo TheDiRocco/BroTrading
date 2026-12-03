@@ -63,13 +63,25 @@ def cli(capsys, monkeypatch):
     return _run
 
 
+def _child_env() -> dict[str, str]:
+    """Environnement d'un sous-processus : UTF-8, et sortie standard tamponnée (D-034).
+
+    `PYTHONUNBUFFERED`, s'il vient de l'environnement du lanceur, ferait partir chaque morceau d'un
+    `print(a, b, flush=True)` en écriture séparée, que le journal de Nautilus (écrit par un thread Rust
+    sur la même sortie) peut couper. Tamponnée, la ligne part en une seule écriture.
+    """
+    full_env = dict(os.environ)
+    full_env.pop("PYTHONUNBUFFERED", None)
+    full_env.update({"PYTHONUTF8": "1"})
+    return full_env
+
+
 @pytest.fixture
 def run_py(tmp_path):
     def _run(script: str, env: dict[str, str] | None = None, timeout: int = 120) -> CliResult:
         path = tmp_path / "scenario.py"
         path.write_text(textwrap.dedent(script), encoding="utf-8")
-        full_env = dict(os.environ)
-        full_env.update({"PYTHONUTF8": "1"})
+        full_env = _child_env()
         if env:
             full_env.update(env)
         proc = subprocess.run(
@@ -86,8 +98,7 @@ def uv_cli(tmp_path):
     def _run(
         *args: str, env: dict[str, str] | None = None, stdin: str | None = None, timeout: int = 180
     ) -> CliResult:
-        full_env = dict(os.environ)
-        full_env.update({"PYTHONUTF8": "1"})
+        full_env = _child_env()
         if env:
             full_env.update(env)
         exe = Path(sys.executable).with_name("brotrading.exe" if os.name == "nt" else "brotrading")

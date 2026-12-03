@@ -9,8 +9,8 @@
     {
       "item": "commun",
       "chemin": "tests/conftest.py",
-      "sha256": "9a5e7ab0ccfb7d45fd368cbf4d5f5ba6c5ec974d6bc202a252806f2e21499af0",
-      "gele": "2026-12-02 (P5)"
+      "sha256": "6008327e8bde7433bd76f95ef301ad3422df89a3a6294fdbf58504b6cef6e008",
+      "gele": "2026-12-02 (P5) ; re-gelé le 2026-12-03 par D-034 (sous-processus sans PYTHONUNBUFFERED), relecture isolée : accepté"
     },
     {
       "item": "IT-00",

@@ -77,6 +77,7 @@
 | D-031 | D | Implémentation de Polymarket : exécution par le client de Nautilus (sans le « un à la fois » de D-024), prix exacts sur la grille, pUSD compté en USD, WARN générique d'instrument introuvable, identifiants d'instrument non masqués | acceptée par délégation | 2026-12-03 |
 | D-032 | D | Suites de la relecture du lot 5 (Kalshi) : issue ambiguë résolue sur 30 s puis statut inconnu, 409/404 résolus, liquidation tournante, positions Kalshi tenues par l'adaptateur, ordres GTC annulés à l'arrêt, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
 | D-033 | D | Contrat du lot 7 (webhook TradingView, analyse technique, recherche Firecrawl, doctor, sondes), coupé en 7a (IT-13 à IT-15) et 7b (IT-16, après D-032) | acceptée par délégation | 2026-12-03 |
+| D-034 | D | `tests/conftest.py` (gelé) : les sous-processus des fixtures `run_py` et `uv_cli` tournent sans `PYTHONUNBUFFERED`, pour qu'une ligne imprimée parte d'un bloc, sans être coupée par le journal Rust de Nautilus | acceptée par délégation ; relecture isolée : accepté, aucun affaiblissement | 2026-12-03 |
 | D-035 | D | Précisions du contrat du lot 7b tranchées par l'oracle IT-16 : lectures publiques par plateforme, ordre des lignes, mode de la config, code 1 sur `deep`, petit montant, formes de sortie des sondes, garde Polymarket posée sur `secure.SyncTransport` à l'appel | acceptée par délégation | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
@@ -1256,3 +1257,11 @@ Verdict : **aucun affaiblissement**.
 - **Doutes notés** : l'oracle suit le SDK installé (`polymarket-client` 0.20.0, épinglé) ; la garde n'est prouvée que par le cas « identifiants inactifs » (le seul où le SDK tente un POST). Une sonde qui contrôlerait elle-même les identifiants avant `SecureClient.create` passerait sans garde : le code du lot 7b passe donc par `SecureClient.create`, garde posée.
 - **Gel** : `tests/acceptance/test_it16_doctor.py`, `tests/fixtures/doctor/doctor_it16.py`, `tests/fixtures/polymarket/polymarket_it16.py` (empreintes dans FEATURES).
 - **Coût de retour** : faible (précisions d'un contrat neuf, local au lot 7b).
+
+### D-034 · Sortie des sous-processus de test tamponnée · acceptée par délégation · 2026-12-03T06:07Z
+- **Constat** : non-régression propre de 29429af (`preuves/lot7/regress.txt`) : `test_live_node_builds_from_the_values_passed_by_brotrading` (IT-11) échoue, la ligne `CONSTRUIT LiveNode` étant coupée par des lignes du journal de Nautilus.
+- **Cause** : l'environnement de développement pose `PYTHONUNBUFFERED=1`, hérité par les sous-processus de test. Un `print(a, b, flush=True)` part alors en écritures séparées (4 contre 1 sous strace : `preuves/lot7/d034_preuve_ecritures.txt`), que le thread Rust du journal de Nautilus, qui écrit sur la même sortie, peut couper. Le défaut est dans l'outillage des tests, pas dans BroTrading.
+- **Décision** : `tests/conftest.py` construit l'environnement des sous-processus de `run_py` et `uv_cli` par `_child_env()`, qui retire `PYTHONUNBUFFERED` (UTF-8 inchangé). C'est le mode de la CI et d'un poste ordinaire.
+- **Relecture isolée du seul diff** (agent neuf, `preuves/lot7/review_d034.md`) : **accepté**. Diagnostic reproduit : ligne coupée 2 fois sur 40 avec la variable, 0 sur 40 sans. Aucun test affaibli ni passant à tort : les 13 scénarios `run_py` et les `uv_cli` finissent normalement, tous leurs `print` ont `flush=True`. Les tests qui cherchent des lignes (COTE, SOLDES, REJETE) sont même renforcés. Les tests qui lancent leurs propres sous-processus (d022, d024, it00, it03) ne cherchent que des lignes écrites d'un bloc. IT-11 passe avec le diff (22 réussis).
+- **Gel** : nouvelle empreinte de `tests/conftest.py` dans FEATURES.
+- **Coût de retour** : nul (outillage de test, deux fixtures).
