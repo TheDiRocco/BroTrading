@@ -1,0 +1,45 @@
+{"id": "MP1", "cible": {"rc": 1, "tail": "1 failed in 3.42s", "failed": ["test_predict_one_order_at_a_time"], "secs": 4}}
+{"id": "MP2", "cible": {"rc": 1, "tail": "1 failed in 0.38s", "failed": ["test_predict_kill_switch_refuses_buys_and_lets_sells_through"], "secs": 1}}
+{"id": "MP3", "cible": {"rc": 1, "tail": "1 failed in 1.36s", "failed": ["test_predict_trace_left_before_a_restart_blocks_orders"], "secs": 2}}
+{"id": "MP6b", "cible": {"rc": 1, "tail": "2 failed in 1.36s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[lamports:9995001]", "test_swap_transaction_is_bounded_to_the_lamport[lamports:10000001]"], "secs": 2}}
+{"id": "MP7", "cible": {"rc": 1, "tail": "1 failed in 1.35s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[price:654876]"], "secs": 2}}
+{"id": "MS1", "cible": {"rc": 1, "tail": "2 failed in 2.45s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[create:9990001]", "test_swap_transaction_is_bounded_to_the_lamport[create:10000001]"], "secs": 3}}
+{"id": "MS2", "cible": {"rc": 1, "tail": "1 failed in 1.35s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[token:escrow:6000001]"], "secs": 2}}
+{"id": "MS3", "cible": {"rc": 1, "tail": "1 failed in 0.26s", "failed": ["test_swap_transaction_is_bounded_to_the_lamport[lamports:10000001]"], "secs": 1}}
+{"id": "ML2", "cible": {"rc": 1, "tail": "1 failed in 28.64s", "failed": ["test_ml2_a_fill_resets_the_flatten_failure_count"], "secs": 29}}
+{"id": "ML5", "cible": {"rc": 1, "tail": "1 failed in 19.65s", "failed": ["test_ml5_flatten_sells_a_float_artefact_position_exactly"], "secs": 20}}
+{"id": "ML7", "cible": {"rc": 1, "tail": "2 failed in 1.37s", "failed": ["test_unreadable_trace_blocks_orders[predict]", "test_unreadable_trace_blocks_orders[swap]"], "secs": 2}}
+{"id": "F-M1-occupe", "cible": {"rc": 1, "tail": "1 failed in 30.72s", "failed": ["test_m1_busy_rejection_is_not_a_flatten_failure"], "secs": 31}}
+{"id": "F-M1-saut", "cible": {"rc": 0, "tail": "2 passed in 59.10s", "failed": [], "secs": 59}}
+{"id": "F-M1-ajout", "cible": {"rc": 0, "tail": "1 passed in 28.59s", "failed": [], "secs": 29}}
+{"id": "F-M1-cache", "cible": {"rc": 0, "tail": "1 passed in 30.64s", "failed": [], "secs": 31}}
+{"id": "F-M2-sans-chaine", "cible": {"rc": 1, "tail": "2 failed in 45.12s", "failed": ["test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled[failed_landed]", "test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled[400_landed]"], "secs": 45}}
+{"id": "F-M2-err", "cible": {"rc": 1, "tail": "1 failed in 6.34s", "failed": ["test_predict_failed_execute_that_landed_in_error_is_a_clean_rejection"], "secs": 7}}
+{"id": "F-M2-rpc", "cible": {"rc": 1, "tail": "2 failed in 4.54s", "failed": ["test_predict_unreadable_chain_after_failed_execute_is_unknown[error]", "test_predict_unreadable_chain_after_failed_execute_is_unknown[neterr]"], "secs": 5}}
+{"id": "F-M2-expiry", "cible": {"rc": 1, "tail": "3 failed in 45.40s", "failed": ["test_predict_failed_execute_landing_after_a_few_reads_is_followed", "test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry[failed_lost]", "test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry[400_lost]"], "secs": 46}}
+{"id": "F-M2-4xx", "cible": {"rc": 1, "tail": "1 failed in 22.61s", "failed": ["test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled[400_landed]"], "secs": 23}}
+{"id": "F-M2-partiel", "cible": {"rc": 1, "tail": "1 failed in 2.49s", "failed": ["test_predict_partial_then_failed_without_history_is_unknown"], "secs": 3}}
+{"id": "F-M2-fill-partiel", "cible": {"rc": 1, "tail": "1 failed in 2.34s", "failed": ["test_predict_partial_fill_then_failed_fills_what_history_shows"], "secs": 3}}
+{"id": "F-M3-priorite", "cible": {"rc": 1, "tail": "2 failed in 1.38s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[cu:1000000:9995001]", "test_swap_transaction_is_bounded_to_the_lamport[payer_cu:1000000:9995001]"], "secs": 2}}
+{"id": "F-M3-signatures", "cible": {"rc": 1, "tail": "1 failed in 1.35s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[lamports:9995001]"], "secs": 2}}
+{"id": "F-M3-arrondi", "cible": {"rc": 1, "tail": "1 failed in 1.34s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[cu:500000:19990001]"], "secs": 2}}
+{"id": "F-M3-annonce", "cible": {"rc": 1, "tail": "1 failed in 0.23s", "failed": ["test_swap_transaction_is_bounded_to_the_lamport[payer_cu:200000:50000:9999]"], "secs": 0}}
+{"id": "F-M3-source", "cible": {"rc": 1, "tail": "2 failed in 1.56s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[token:other_source:1000000]", "test_swap_transaction_is_bounded_to_the_lamport[token:other_source:1000000]"], "secs": 2}}
+{"id": "F-M3-mint", "cible": {"rc": 1, "tail": "2 failed in 0.52s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[token:other_mint:1000000]", "test_swap_transaction_is_bounded_to_the_lamport[token:other_mint:1000000]"], "secs": 1}}
+{"id": "F-M3-destination", "cible": {"rc": 1, "tail": "2 failed in 1.39s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[token:third_party:1000000]", "test_swap_transaction_is_bounded_to_the_lamport[token:third_party:1000000]"], "secs": 2}}
+{"id": "F-M3-swap-dest", "cible": {"rc": 1, "tail": "1 failed in 0.25s", "failed": ["test_swap_transaction_is_bounded_to_the_lamport[token:third_party:1000000]"], "secs": 1}}
+{"id": "F-m1-predict", "cible": {"rc": 1, "tail": "1 failed in 1.36s", "failed": ["test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute[predict]"], "secs": 2}}
+{"id": "F-m1-swap", "cible": {"rc": 1, "tail": "1 failed in 0.24s", "failed": ["test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute[swap]"], "secs": 1}}
+{"id": "F-m2", "cible": {"rc": 1, "tail": "1 failed in 1.34s", "failed": ["test_m2_unreadable_fill_keeps_the_trace"], "secs": 2}}
+{"id": "F-m6-trace", "cible": {"rc": 1, "tail": "1 failed in 1.33s", "failed": ["test_m6_trace_carries_the_signature_before_execute"], "secs": 2}}
+{"id": "F-m7-une-fois", "cible": {"rc": 1, "tail": "1 failed in 2.45s", "failed": ["test_m7_programs_are_logged_and_a_new_program_warns_once"], "secs": 3}}
+{"id": "F-m9", "cible": {"rc": 1, "tail": "1 failed in 1.36s", "failed": ["test_m9_stale_quote_is_not_a_reference"], "secs": 2}}
+{"id": "F-m11", "cible": {"rc": 1, "tail": "1 failed in 0.17s", "failed": ["test_m11_untrusted_paper_pnl_halts_paper_orders_without_the_shared_kill"], "secs": 0}}
+{"id": "F-m11-kill", "cible": {"rc": 1, "tail": "1 failed in 0.17s", "failed": ["test_m11_untrusted_paper_pnl_halts_paper_orders_without_the_shared_kill"], "secs": 0}}
+{"id": "F-m8", "cible": {"rc": 1, "tail": "1 failed in 0.28s", "failed": ["test_m8_trace_and_kill_file_are_written_durably"], "secs": 1}}
+{"id": "F-m5", "cible": {"rc": 1, "tail": "1 failed in 0.08s", "failed": ["test_m5_malformed_log_call_never_shows_a_secret"], "secs": 0}}
+{"id": "F-m12", "cible": {"rc": 1, "tail": "1 failed in 1.35s", "failed": ["test_predict_transaction_is_bounded_to_the_lamport[cost:6000001]"], "secs": 2}}
+{"id": "F-M1-saut", "cible": {"rc": 1, "tail": "2 failed in 59.11s", "failed": ["test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute", "test_m1_flatten_two_instruments_of_one_venue_one_after_the_other"], "secs": 59}}
+{"id": "F-M1-ajout", "cible": {"rc": 1, "tail": "1 failed in 28.64s", "failed": ["test_m1_flatten_two_instruments_of_one_venue_one_after_the_other"], "secs": 29}}
+{"id": "F-M1-cache", "cible": {"rc": 1, "tail": "1 failed in 30.64s", "failed": ["test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute"], "secs": 31}}
+{"id": "F-M1-occupe", "cible": {"rc": 1, "tail": "1 failed in 30.64s", "failed": ["test_m1_busy_rejection_is_not_a_flatten_failure"], "secs": 31}}

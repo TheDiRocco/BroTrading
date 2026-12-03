@@ -73,6 +73,7 @@
 | D-027 | D | Suites de la relecture du lot 4 : M1 liquidation, M2 `Failed` relu (IT-10 rouvert), M3 inspection, mineurs, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
 | D-028 | D | Précisions d'implémentation de Kalshi (contrôles avant acceptation, réconciliation par journal, prix NON tiré du OUI, `cancel_order(ordre)`) | acceptée par délégation | 2026-12-03 |
 | D-029 | D | Contrat de l'adaptateur Polymarket : client Rust de Nautilus en papier et en live, LIMIT seulement, grille et minimum de l'instrument, `setup` sans déploiement ni approbation | acceptée par délégation | 2026-12-03 |
+| D-030 | D | Tests changés par D-027 : cas IT-10 `[failed]`/`[400]` retirés (remplacés par des cas plus exigeants), oracle M1 renforcé après le correctif ; relecture isolée du seul diff des tests | acceptée par délégation, relecture isolée en cours | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1032,3 +1033,12 @@ Verdicts :
 | O-131 | Données papier tirées d'un autre chemin que le live | Même client Rust, testé contre un faux serveur | IT-11 |
 | O-132 | Région bloquée (403) pendant `setup` | Message clair, rien rangé | IT-19 |
 | O-133 | Deposit Wallet non déployé | Message vers polymarket.com, rien rangé, rien déployé | IT-19 |
+
+### D-030 · Tests changés par D-027 · acceptée par délégation · 2026-12-03T04:30Z
+- **Faits** (rapport de l'agent D-027, empreintes relues après la fusion `efec3f1`) :
+  - `7d08e2d` retire de `test_it10_jupiter_predict_exec.py::test_definitive_failure_is_rejected_without_resubmission` les cas `{"executes": ["failed"]}` et `{"executes": ["400"]}` : depuis D-027, `Failed` et un 4xx de `/execute` ne sont plus des rejets nets (la transaction signée a pu atterrir). Leurs remplaçants, plus exigeants (lecture de la chaîne, `[failed_landed]`, `[400_landed]`, `[failed_lost]`, `[400_lost]`), sont dans `test_d027_renfort.py`.
+  - `88b6956`, **après** le commit du correctif `62c494b` : M1-a et M1-b gagnent une assertion (un rejet « déjà en cours » ne suit qu'un fill, au plus un par fill). Ajout seulement ; rouge sur `49ace89` (« 1 rejets, 0 fills »), vert trois fois sur le correctif, tue les trois mutants M1 qui survivaient.
+- **Décision** : les deux changements sont gardés. Le second déroge à « oracle gelé avant le code » (D-025) ; il est accepté parce qu'il n'ajoute qu'une exigence, qu'il est vu rouge sur le code d'avant et qu'il tue des mutants. Une relecture isolée du seul diff des tests (agent neuf, sans le code) juge s'ils affaiblissent quoi que ce soit.
+- **Empreintes gelées** : FEATURES `oracles` (D-027 : `36b11358…`, doublures `681a54f7…`, `e5cb99d1…` ; IT-10 : `0e8b2fc3…`).
+- **Aussi** : `d027_rouge.txt` déplacé de `tests/acceptance/` vers `preuves/d027/rouge.txt` ; deux `I001` préexistants dans des oracles gelés (`test_it03_modes.py`, `test_it07_jupiter_data.py`), masqués par le cache de ruff, sont exemptés nommément dans `pyproject.toml` plutôt que corrigés (les corriger changerait les oracles).
+- **Coût de retour** : faible (rétablir deux cas de paramètres, retirer une assertion).

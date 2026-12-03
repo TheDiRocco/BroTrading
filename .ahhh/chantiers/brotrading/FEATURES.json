@@ -87,14 +87,32 @@
     {
       "item": "IT-10",
       "chemin": "tests/acceptance/test_it10_jupiter_predict_exec.py",
-      "sha256": "78571c8e9eed2741d829d820b85045255697d53d853704a47971cb5dee73633e",
-      "gele": "2026-12-03 (lot 4, avant le code ; 31 rouges sur 32)"
+      "sha256": "0e8b2fc3eae10224dfd69810a3d436506b28b5f39fc8f4240dd2309f91a4bac4",
+      "gele": "2026-12-03 (lot 4, avant le code ; D-027 : cas [failed] et [400] retirés, remplacés par test_d027_renfort.py ; relecture isolée D-030)"
     },
     {
       "item": "IT-09, IT-10",
       "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_double.py",
       "sha256": "16707a2d0bc6062e9c71e496649f95348b104a9d617af69998e4ee59c96a624b",
       "gele": "2026-12-03 (lot 4, avant le code)"
+    },
+    {
+      "item": "D-027",
+      "chemin": "tests/acceptance/test_d027_renfort.py",
+      "sha256": "36b113580124e235166cf81317bcc457e7e18c5dca3b0652746c309c111e2432",
+      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030)"
+    },
+    {
+      "item": "D-027",
+      "chemin": "tests/fixtures/jupiter/jupiter_d027.py",
+      "sha256": "681a54f773821c1a3b2649b472546d386dec47ec508bab847e7140d61000d306",
+      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030)"
+    },
+    {
+      "item": "D-027",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_d027.py",
+      "sha256": "e5cb99d119555ee0e678aa706bd953f1bfda968ba960929e5d6d35951fb25e2f",
+      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030)"
     },
     {
       "item": "IT-11",

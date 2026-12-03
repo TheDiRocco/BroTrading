@@ -53,3 +53,6 @@ ignore = ["S101"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108", "S311", "S603", "S607"]
 "scripts/**" = ["S603", "S607"]
+# Oracles gelés (sha256 dans FEATURES) : tri des imports non conforme, laissé tel quel (D-016).
+"tests/acceptance/test_it03_modes.py" = ["I001"]
+"tests/acceptance/test_it07_jupiter_data.py" = ["I001"]
