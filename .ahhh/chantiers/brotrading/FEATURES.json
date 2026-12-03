@@ -411,10 +411,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it11_polymarket.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "preuves/lot7/regress.txt (29429af) : 21 passed, 1 sortie entrelacée (D-034) ; avec D-034 (72da285) : 22 passed in 33.74s (raw/lot7/it11_d034.log)",
+      "maj": "2026-12-03T06:11Z"
     },
     {
       "id": "IT-12",
@@ -450,10 +450,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it19_polymarket_setup.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "preuves/lot7/regress.txt (29429af) : test_it19_polymarket_setup 12 passed",
+      "maj": "2026-12-03T06:11Z"
     },
     {
       "id": "IT-13",
@@ -463,10 +463,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it13_tv_webhook.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "preuves/lot7/regress.txt (29429af, worktree propre) : test_it13_tv_webhook 28 passed",
+      "maj": "2026-12-03T06:11Z"
     },
     {
       "id": "IT-14",
@@ -476,10 +476,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it14_tv_ta.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "preuves/lot7/regress.txt (29429af) : test_it14_tv_ta 8 passed",
+      "maj": "2026-12-03T06:11Z"
     },
     {
       "id": "IT-15",
@@ -489,10 +489,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it15_research.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "preuves/lot7/regress.txt (29429af) : test_it15_research 12 passed",
+      "maj": "2026-12-03T06:11Z"
     },
     {
       "id": "IT-16",
