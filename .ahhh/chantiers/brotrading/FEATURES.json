@@ -153,17 +153,20 @@
     {
       "item": "IT-13",
       "chemin": "tests/acceptance/test_it13_tv_webhook.py",
-      "sha256": null
+      "sha256": "f4d0f6ef4cf93d6323c92260a994d47fbf6aa88eaf84cc738cb1fee054ef3bae",
+      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
     },
     {
       "item": "IT-14",
       "chemin": "tests/acceptance/test_it14_tv_ta.py",
-      "sha256": null
+      "sha256": "8ec822e2b73afea855090ba68007b83e1c894895e10068c0ceedf69099a92560",
+      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
     },
     {
       "item": "IT-15",
       "chemin": "tests/acceptance/test_it15_research.py",
-      "sha256": null
+      "sha256": "ebbb625e9566c6411df569cc850d3c9213cec70e7197248ea6d39e9254ee3191",
+      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
     },
     {
       "item": "IT-16",

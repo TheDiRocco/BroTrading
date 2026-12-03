@@ -73,9 +73,10 @@
 | D-027 | D | Suites de la relecture du lot 4 : M1 liquidation, M2 `Failed` relu (IT-10 rouvert), M3 inspection, mineurs, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
 | D-028 | D | Précisions d'implémentation de Kalshi (contrôles avant acceptation, réconciliation par journal, prix NON tiré du OUI, `cancel_order(ordre)`) | acceptée par délégation | 2026-12-03 |
 | D-029 | D | Contrat de l'adaptateur Polymarket : client Rust de Nautilus en papier et en live, LIMIT seulement, grille et minimum de l'instrument, `setup` sans déploiement ni approbation | acceptée par délégation | 2026-12-03 |
-| D-030 | D | Tests changés par D-027 : cas IT-10 `[failed]`/`[400]` retirés (remplacés par des cas plus exigeants), oracle M1 renforcé après le correctif ; relecture isolée du seul diff des tests | acceptée par délégation, relecture isolée en cours | 2026-12-03 |
+| D-030 | D | Tests changés par D-027 : cas IT-10 `[failed]`/`[400]` retirés (remplacés par des cas plus exigeants), oracle M1 renforcé après le correctif ; relecture isolée du seul diff des tests | acceptée par délégation ; relecture isolée : aucun affaiblissement (suite O-134) | 2026-12-03 |
 | D-031 | D | Implémentation de Polymarket : exécution par le client de Nautilus (sans le « un à la fois » de D-024), prix exacts sur la grille, pUSD compté en USD, WARN générique d'instrument introuvable, identifiants d'instrument non masqués | acceptée par délégation | 2026-12-03 |
 | D-032 | D | Suites de la relecture du lot 5 (Kalshi) : issue ambiguë résolue sur 30 s puis statut inconnu, 409/404 résolus, liquidation tournante, positions Kalshi tenues par l'adaptateur, ordres GTC annulés à l'arrêt, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
+| D-033 | D | Contrat du lot 7 (webhook TradingView, analyse technique, recherche Firecrawl, doctor, sondes), coupé en 7a (IT-13 à IT-15) et 7b (IT-16, après D-032) | acceptée par délégation | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1109,3 +1110,122 @@ Verdict du relecteur : « conforme avec réserves », sans bloquant, avec 5 maje
   - en papier, un prix Kalshi hors grille est refusé par la règle de forme, comme en live (même message) ;
   - au démarrage en papier, un WARN en français liste ce qui n'est pas simulé : frais, statut du marché, un ordre à la fois, profondeur au-delà du meilleur niveau, netting OUI/NON, règlement, données de production contre démo en live. Le README le reprendra (lot 8).
 - **Coût de retour** : moyen, local à `venues/kalshi/`, à la liquidation et à `KalshiRules`.
+
+### Relecture isolée du diff des tests de D-027 (D-030), rapport reçu à 2026-12-03T04:41Z
+Verdict : **aucun affaiblissement**.
+- Les cas retirés d'IT-10 exigeaient moins que leurs remplaçants (`[failed_lost]`, `[400_lost]`, plus les cas atterri, atterri en échec et chaîne illisible).
+- Le renfort M1 est vu rouge par le relecteur lui-même sur `49ace89`, et il n'est pas vide sur le correctif.
+- Rapport : `preuves/d027/review_d030.md`.
+
+### O-134 · relecteur D-030, M-1 et mineurs · règle d'expiration de M2 non fixée par l'oracle · à faire (renfort de test)
+- **Constat** : dans `test_d027_renfort.py`, l'expiration arrive toujours à la 3e lecture, avant `fill_timeout_secs`, avec `lastValidBlockHeight` = 1000. Trois codes faux passent donc :
+  - un rejet net à `fill_timeout` ;
+  - un rejet après un nombre fixe de lectures ;
+  - un statut lu avant la hauteur, sans relecture.
+  En production, l'expiration prend 60 à 90 s.
+- **Règle** : déjà tranchée par D-027, et le code la suit (`jupiter_predict/execution.py`, `_chain_outcome`). La hauteur est lue avant le statut. Le rejet n'a lieu que si le statut est absent alors que la hauteur dépasse `lastValidBlockHeight`. Sans issue après `CHAIN_WAIT_MAX_SECS` (150 s), le statut est inconnu (kill switch, CRITICAL), indépendamment de `fill_timeout_secs`.
+- **À faire** : un renfort de test, sans changement de code attendu.
+  - Une doublure dérivée avec `height_start`, `height_step` et un `lastValidBlockHeight` propre à l'ordre.
+  - Un cas où l'expiration tombe après `fill_timeout`. Contrôles sur le journal : aucun rejet avant une hauteur supérieure à `lastValidBlockHeight`, une lecture du statut après cette hauteur, un nombre de lectures qui suit `txMeta`.
+  - Un cas sans issue avec une limite injectable, donnant un statut inconnu.
+  - Les mineurs m-1 à m-7 du rapport : `Failed` sans signature, compteur M1 par fill, contrôle sur le journal, comptes de `/execute` et `create_order`, `400_onchain_err`, cas sur nœud resserrés.
+  - Preuve : les trois mutants ci-dessus tués.
+  Réalisé après la fusion de D-032, avant P7.
+
+### D-033 · Contrat du lot 7 · acceptée par délégation · 2026-12-03T04:42Z
+- **Découpage** :
+  - 7a = IT-13, IT-14, IT-15 : oracles gelés puis code, tout de suite ;
+  - 7b = IT-16 (doctor, sondes) : oracle gelé puis code, après la fusion de D-032, parce que `probe kalshi` s'appuie sur l'adaptateur Kalshi que D-032 change.
+  Chaque partie a ses oracles gelés avant son code (D-016).
+- **Webhook TradingView (IT-13)**, `brotrading.signals.webhook` :
+  - **Objet** : `WebhookServer(hub, secret, host="127.0.0.1", port=8787, max_body=65536, read_timeout=5.0)` ; `start()` lie le port (0 = port libre) et sert dans un thread démon `brotrading-webhook` ; `.port` donne le port réel ; `stop()` ferme. Serveur `ThreadingHTTPServer` (D-015).
+  - **Route** `POST /webhook/tradingview`, query ignorée. Codes de réponse :
+    - autre chemin : 404 ;
+    - autre méthode : 405 ;
+    - sans `Content-Length` : 411 ;
+    - corps de plus de 64 Kio : 413, sans lire le corps ;
+    - corps incomplet au bout de `read_timeout` : 408 ;
+    - JSON UTF-8 qui n'est pas un objet : 400 ;
+    - `secret` absent ou faux : 401, comparé par `hmac.compare_digest` **avant** tout autre champ ;
+    - `action` qui n'est pas une chaîne non vide, ou ni `instrument` ni `symbol` en chaîne non vide : 422 ;
+    - file pleine : 503 ;
+    - sinon : 200 `{"ok": true}`.
+    Les réponses d'erreur valent `{"ok": false, "error": "<français>"}` et ne renvoient jamais l'entrée.
+  - **Signal déposé** (`hub.put_signal`) : un `dict` neuf. C'est le corps sans `secret`, avec `action` en minuscules, plus `source: "tradingview"` et `received_at` (ISO 8601 UTC). Même forme que les signaux des oracles gelés (`action`, `instrument`, `amount_usd`) : `tv_signal` ne change pas.
+  - **Stratégie visée** : un signal dont `strategy` désigne une autre stratégie que celle qui tourne n'est pas livré, avec un INFO « alerte TradingView ignorée : destinée à la stratégie X ». C'est la vidange de `BroStrategy` qui filtre.
+  - **Journal** :
+    - INFO « alerte TradingView reçue : <action> <instrument ou symbol> » ;
+    - WARN sur 401 (« secret invalide »), 400, 413, 422 et 503, sans le corps ;
+    - ni le corps ni le secret, à aucun niveau, DEBUG compris ;
+    - journal d'accès de `http.server` coupé.
+  - **Nœud** :
+    - démarré si `tradingview.webhook.enabled`, en papier comme en live ;
+    - secret `tradingview_webhook_secret`, lu dans le coffre ou dans `BROTRADING_TRADINGVIEW_WEBHOOK_SECRET`, et enregistré au masque ;
+    - secret absent ou de moins de 16 caractères : webhook non démarré, WARN avec la commande `brotrading secret set tradingview_webhook_secret` (et, pour un secret trop court, « au moins 16 caractères »), et le bot tourne ;
+    - port déjà pris : ERROR, et le bot tourne ;
+    - INFO « webhook TradingView à l'écoute sur http://<hôte>:<port>/webhook/tradingview » ;
+    - `host` autre que 127.0.0.1 ou localhost : WARN « exposé au réseau : préférez un tunnel HTTPS » ;
+    - arrêté avec le nœud.
+  - Le récepteur ne touche à aucun objet Nautilus et ne passe aucun ordre (I3, I5).
+- **Analyse technique (IT-14)**, `brotrading.signals.ta` :
+  - **Config** `tradingview.ta` :
+    - `exchange` (défaut BINANCE) ;
+    - `screener` (crypto) ;
+    - `interval` (1h, parmi les intervalles de `tradingview-ta`) ;
+    - `timeout_secs` (5, plus de 0 et au plus 30) ;
+    - `ttl_secs` (60, au moins 5).
+  - **Objet** : `TaProvider(exchange, screener, interval, timeout_secs, ttl_secs)`, avec `TaProvider.from_config(cfg)`, `latest(symbol, interval=None) -> TaReading` et `close()`. Un symbole `BOURSE:SYMBOLE` prend sa bourse.
+  - **`TaReading`**, dataclass figée :
+    - `symbol`, `interval` ;
+    - `status` : « ok », « en attente » ou « indisponible » ;
+    - `recommendation` (chaîne ou None), `summary`, `indicators` ;
+    - `at` (UTC ou None), `reason`.
+  - **`latest` n'attend jamais** :
+    - cache frais : rendu tel quel ;
+    - sinon : un rafraîchissement part dans un pool de 2 threads, un à la fois par (symbole, intervalle), et `latest` rend la dernière lecture, même périmée, ou « en attente » ;
+    - erreur de lecture : « indisponible », avec la raison ;
+    - lecture en cours depuis plus de `timeout_secs` + 1 s : « indisponible » (« délai dépassé ») ; un résultat tardif reste accepté ;
+    - WARN au passage à « indisponible », une fois par passage ; INFO au retour à « ok ».
+  - **`FETCH`**, point d'injection du module :
+    - `None` = `tradingview_ta.TA_Handler(symbol=…, exchange=…, screener=…, interval=…, timeout=timeout_secs).get_analysis()`, avec le délai toujours passé ;
+    - sinon un appelable `(symbol, exchange, screener, interval, timeout) -> {"summary", "indicators", …}`.
+  - **Dans la stratégie** : `self.ta`, toujours présent (services `ta`). Le pool est fermé à l'arrêt.
+- **Recherche (IT-15)**, `brotrading.research` :
+  - **Port `ResearchProvider`**, synchrone (pour le doctor et la façade) :
+    - `health()`, qui lève `ResearchError` en cas de problème ;
+    - `scrape(url) -> Page` ;
+    - `search(query, limit=5) -> list[SearchHit]`.
+    `Page` porte `url`, `markdown`, `title`, `status_code`. `SearchHit` porte `kind` (web, news, images), `url`, `title`, `description`, `markdown`.
+  - **Adaptateur `research.firecrawl.FirecrawlProvider(base_url, api_key=None, timeout_secs=30)`** :
+    - `GET /health/liveness` ;
+    - `POST /v2/scrape` avec `{"url", "formats": ["markdown"], "onlyMainContent": true}` ;
+    - `POST /v2/search` avec `{"query", "limit"}` ; `data` est une liste ou `{web, news, images}`, et les résultats sont rendus dans l'ordre web, news, images (RECHERCHE F-061, F-062) ;
+    - `success: false` ou erreur HTTP : `ResearchError` « Firecrawl : <erreur> (HTTP n) » ;
+    - hôte injoignable : « Firecrawl indisponible (<url>) : <raison> » ;
+    - clé facultative `firecrawl_api_key` (en-tête Bearer) ;
+    - client httpx synchrone `brotrading.net.client()`, nouveau, avec le même point d'injection `TRANSPORT`.
+  - **Façade `research.Research(provider, hub, max_parallel)`** = `self.research`, fermée à l'arrêt par `close()` :
+    - `scrape(url)`, `search(query, limit=5)` et `health()` rendent un `request_id` sans attendre ;
+    - le résultat est déposé par `hub.put_research` et arrive à `on_research(result)` sur le thread du nœud ;
+    - `ResearchResult`, dataclass figée : `request_id`, `kind`, `query`, `ok`, `data`, `error` ;
+    - échec : `ok=False`, WARN, et le bot tourne ;
+    - file pleine : WARN « résultat de recherche perdu (file pleine) ».
+  - **Config** `research` : `firecrawl_url` (URL http(s), défaut `http://localhost:3002`), `timeout_secs` (30), `max_parallel` (2). Aucun appel réseau au démarrage.
+- **Doctor et sondes (IT-16, lot 7b)** :
+  - **`doctor [--config] [--deep]`**, en lecture seule (requêtes GET seulement) :
+    - une ligne par contrôle : `[OK]`, `[INDISPONIBLE]`, `[NON CONFIGURÉ]` ou `[À FAIRE]`, puis le nom et le détail ;
+    - contrôles : config, wallet, Firecrawl (facultatif), webhook, puis chaque plateforme. Une plateforme désactivée est « non configuré » ; un prérequis manquant est « à faire » avec le message de `missing` ; sinon une lecture publique dit « OK » ou « indisponible » ;
+    - code 0 sans « à faire » ni « indisponible » sur la config et les plateformes activées ; 1 sinon ; 2 si la config est invalide.
+  - **`doctor --deep`** : signature à blanc Jupiter. `GET /swap/v2/order` sur un petit montant avec taker = wallet, inspection, signature locale, **jamais `/execute`**.
+  - **`probe kalshi`**, démo seulement :
+    1. lecture du statut et du solde ;
+    2. plan affiché ;
+    3. confirmation « oui » ;
+    4. un ordre limite d'achat d'un contrat au prix le plus bas sur un marché déclaré (ou `--ticker`), relu, annulé, puis relu « annulé ».
+    Un refus envoie rien.
+  - **`probe polymarket`**, en lecture seule :
+    - lit la clé EVM, les identifiants L2 rangés et le `funder` ;
+    - pose sur le transport du SDK une garde qui refuse toute requête non GET avant envoi ;
+    - affiche le funder, le solde pUSD, les approbations et les ordres ouverts ;
+    - identifiants inactifs : arrêt, avec le conseil `polymarket setup`.
+- **Coût de retour** : faible, car le lot est neuf et local à `signals/`, `research/`, `doctor.py` et `probe.py`.

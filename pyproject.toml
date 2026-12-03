@@ -50,6 +50,11 @@ target-version = "py313"
 select = ["E", "F", "W", "I", "B", "UP", "S"]
 ignore = ["S101"]
 
+[tool.ruff.lint.isort]
+# Les oracles gelés avant le code importent des modules encore absents : sans ceci, ruff les classe
+# comme tiers et le tri change une fois le code écrit (D-033).
+known-first-party = ["brotrading"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108", "S311", "S603", "S607"]
 "scripts/**" = ["S603", "S607"]

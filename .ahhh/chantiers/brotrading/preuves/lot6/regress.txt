@@ -1,0 +1,6 @@
+# Non-régression du lot 6 sur 903ae98, lancée 2026-12-03T04:35Z
+# BROTRADING_KEYRING=memory .venv/bin/python -m pytest <fichier> -q -p no:cacheprovider
+test_d020_renfort_lot1 rc=0 1s | 22 passed in 0.37s
+test_d022_renfort_lot2 rc=0 92s | 31 passed in 92.08s (0:01:32)
+test_d024_renfort_lot2 rc=0 75s | 27 passed in 74.85s (0:01:14)
+test_d024_renfort_lot3 rc=0 553s | 41 passed in 552.24s (0:09:12)
