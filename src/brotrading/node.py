@@ -20,9 +20,20 @@ from typing import TYPE_CHECKING
 
 from brotrading.lock import InstanceLock, LockError, wallet_lock_path
 from brotrading.logs import register_secret, setup_logging
+from brotrading.research import Research
+from brotrading.research.firecrawl import FirecrawlProvider
 from brotrading.risk import DailyPnl, KillSwitch
-from brotrading.secrets import KNOWN_SECRETS, SOLANA_KEY, SecretStore, SecretStoreError
+from brotrading.secrets import (
+    FIRECRAWL_API_KEY,
+    KNOWN_SECRETS,
+    SOLANA_KEY,
+    WEBHOOK_SECRET,
+    SecretStore,
+    SecretStoreError,
+    env_name,
+)
 from brotrading.signals import SignalHub
+from brotrading.signals.ta import TaProvider
 from brotrading.strategies.base import BroServices
 from brotrading.venues import VenueContext, preflight
 
@@ -65,6 +76,59 @@ def _load_secrets(store: SecretStore | None) -> dict[str, str]:
     if wallet.evm_address:
         addresses["evm"] = wallet.evm_address
     return addresses
+
+
+def _secret(store: SecretStore | None, name: str) -> str | None:
+    """Valeur d'un secret (environnement puis coffre) ; l'environnement seul si le coffre manque."""
+    if store is None:
+        return os.environ.get(env_name(name)) or None
+    try:
+        value = store.get(name)
+    except SecretStoreError:
+        return None
+    return value.get_secret_value() if value is not None else None
+
+
+def _start_webhook(config, store: SecretStore | None, hub: SignalHub):
+    """Démarre le récepteur des alertes TradingView si la config le demande ; None sinon. Le bot tourne
+    dans tous les cas (D-033)."""
+    from brotrading.signals.webhook import MIN_SECRET_LENGTH, WebhookServer, is_local_host
+
+    settings = config.tradingview.webhook
+    if not settings.enabled:
+        return None
+    command = f"`brotrading secret set {WEBHOOK_SECRET}`"
+    secret = _secret(store, WEBHOOK_SECRET)
+    if not secret:
+        log.warning(
+            "webhook TradingView non démarré : aucun secret. Rangez-en un (au moins %d caractères) avec %s",
+            MIN_SECRET_LENGTH, command,
+        )
+        return None
+    register_secret(secret)
+    if len(secret) < MIN_SECRET_LENGTH:
+        log.warning(
+            "webhook TradingView non démarré : secret trop court, il faut au moins %d caractères. "
+            "Changez-le avec %s", MIN_SECRET_LENGTH, command,
+        )
+        return None
+    server = WebhookServer(hub=hub, secret=secret, host=settings.host, port=settings.port)
+    try:
+        server.start()
+    except OSError as exc:
+        log.error(
+            "webhook TradingView non démarré : impossible d'écouter sur %s:%d (%s). "
+            "Port déjà pris ? Changez `tradingview.webhook.port`.",
+            settings.host, settings.port, exc.strerror or exc,
+        )
+        return None
+    log.info("webhook TradingView à l'écoute sur %s", server.url)
+    if not is_local_host(settings.host):
+        log.warning(
+            "webhook TradingView exposé au réseau (%s) : préférez un tunnel HTTPS vers 127.0.0.1",
+            settings.host,
+        )
+    return server
 
 
 def _open_store() -> SecretStore | None:
@@ -248,16 +312,43 @@ def _run_ready(
         return EXIT_USAGE
     log.info("plateformes actives : %s", ", ".join(spec.name for spec in ready))
 
+    hub = SignalHub()
+    research_cfg = config.research
+    firecrawl = FirecrawlProvider(
+        research_cfg.firecrawl_url,
+        api_key=_secret(store, FIRECRAWL_API_KEY),
+        timeout_secs=research_cfg.timeout_secs,
+    )
     services = BroServices(
         mode=decision.mode,
         risk=config.risk,
         kill=KillSwitch(base),
         pnl=DailyPnl(base, keep_positions=decision.mode == "live"),
-        hub=SignalHub(),
+        hub=hub,
         wallet_addresses=addresses,
         data_dir=base,
         declared=tuple(instrument for spec in ready for instrument in spec.known_instruments(ctx)),
+        ta=TaProvider.from_config(config.tradingview.ta),
+        research=Research(firecrawl, hub, max_parallel=research_cfg.max_parallel),
     )
+    try:
+        return _run_services(prepared, decision, duration, flag, ctx, ready, services, store)
+    finally:
+        services.ta.close()
+        services.research.close()
+
+
+def _run_services(
+    prepared: Prepared,
+    decision: ModeDecision,
+    duration: float | None,
+    flag: _StopFlag,
+    ctx: VenueContext,
+    ready: list,
+    services: BroServices,
+    store: SecretStore | None,
+) -> int:
+    config = prepared.config
     if flag.signum is not None:
         return _stopped_early()
     try:
@@ -266,6 +357,7 @@ def _run_ready(
         log.error("démarrage impossible : %s: %s", type(exc).__name__, exc)
         log.debug("détail", exc_info=True)
         return EXIT_ERROR
+    webhook = _start_webhook(config, store, services.hub)
     if duration is None:
         log.info("BroTrading tourne. Ctrl+C pour arrêter ; `brotrading kill` pour couper les ordres.")
     try:
@@ -279,6 +371,8 @@ def _run_ready(
         return EXIT_ERROR
     finally:
         flag.install()  # la boucle a rendu ses gestionnaires : un signal pendant la fermeture reste noté
+        if webhook is not None:
+            webhook.stop()
     with contextlib.suppress(Exception):
         node.dispose()
     log.info("arrêt propre")

@@ -296,12 +296,41 @@ class WebhookConfig(_Strict):
     port: int = Field(8787, ge=1, le=65535)
 
 
+TA_INTERVALS = Literal["1m", "5m", "15m", "30m", "1h", "2h", "4h", "1d", "1W", "1M"]
+
+
+class TaConfig(_Strict):
+    """Analyse technique TradingView (`self.ta` de la stratégie)."""
+
+    exchange: str = Field("BINANCE", min_length=1, max_length=32)
+    screener: str = Field("crypto", min_length=1, max_length=32)
+    interval: TA_INTERVALS = "1h"
+    timeout_secs: float = Field(5, gt=0, le=30)
+    ttl_secs: float = Field(60, ge=5)
+
+
 class TradingViewConfig(_Strict):
     webhook: WebhookConfig = WebhookConfig()
+    ta: TaConfig = TaConfig()
 
 
 class ResearchConfig(_Strict):
+    """Recherche web (`self.research` de la stratégie) : Firecrawl auto-hébergé."""
+
     firecrawl_url: str = "http://localhost:3002"
+    timeout_secs: float = Field(30, gt=0, le=300)
+    max_parallel: int = Field(2, ge=1, le=8)
+
+    @field_validator("firecrawl_url")
+    @classmethod
+    def _http_url(cls, value: str) -> str:
+        from urllib.parse import urlsplit
+
+        value = value.strip()
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError("URL http(s) attendue, par exemple http://localhost:3002")
+        return value.rstrip("/")
 
 
 class BroConfig(_Strict):
@@ -512,16 +541,28 @@ venues:
 paper:
   starting_balance_usd: 1000
 
-# Alertes TradingView (webhook). Le secret se range avec le coffre, jamais ici.
+# TradingView.
 tradingview:
+  # Alertes (webhook) : POST http://127.0.0.1:8787/webhook/tradingview. Secret d'au moins 16 caractères,
+  # rangé par `brotrading secret set tradingview_webhook_secret`, jamais ici.
   webhook:
     enabled: false
     host: 127.0.0.1
     port: 8787
+  # Analyse technique (`self.ta.latest("SOLUSDT")` dans la stratégie) : jamais bloquante.
+  ta:
+    exchange: BINANCE
+    screener: crypto
+    interval: 1h             # 1m 5m 15m 30m 1h 2h 4h 1d 1W 1M
+    timeout_secs: 5
+    ttl_secs: 60
 
-# Recherche web par votre Firecrawl local.
+# Recherche web par votre Firecrawl local (`self.research` dans la stratégie).
+# Clé facultative : `brotrading secret set firecrawl_api_key`.
 research:
   firecrawl_url: http://localhost:3002
+  timeout_secs: 30
+  max_parallel: 2
 """
 
 

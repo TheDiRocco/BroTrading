@@ -13,6 +13,13 @@ from typing import Any
 DEFAULT_MAXSIZE = 256
 
 
+def printable(value: object, limit: int = 80) -> str:
+    """Valeur reçue de l'extérieur, rendue sûre pour une ligne de journal : sans caractère de
+    contrôle (pas de fausse ligne), et coupée à `limit` caractères."""
+    text = "".join(ch if ch.isprintable() else "?" for ch in str(value))
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 class SignalHub:
     def __init__(self, maxsize: int = DEFAULT_MAXSIZE) -> None:
         self._signals: queue.Queue[Any] = queue.Queue(maxsize=maxsize)

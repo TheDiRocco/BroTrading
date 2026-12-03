@@ -4,3 +4,18 @@ test_d020_renfort_lot1 rc=0 1s | 22 passed in 0.37s
 test_d022_renfort_lot2 rc=0 92s | 31 passed in 92.08s (0:01:32)
 test_d024_renfort_lot2 rc=0 75s | 27 passed in 74.85s (0:01:14)
 test_d024_renfort_lot3 rc=0 553s | 41 passed in 552.24s (0:09:12)
+test_d027_renfort rc=0 278s | 59 passed in 277.87s (0:04:37)
+test_it00_socle rc=0 1s | 6 passed in 0.94s
+test_it01_config rc=0 1s | 10 passed in 0.30s
+test_it02_wallet rc=0 0s | 8 passed in 0.25s
+test_it03_modes rc=0 1s | 11 passed in 0.29s
+test_it04_strategies rc=0 7s | 7 passed in 7.43s
+test_it05_risk rc=0 21s | 28 passed in 20.74s
+test_it06_paper_e2e rc=0 15s | 3 passed in 14.28s
+test_it07_jupiter_data rc=0 13s | 11 passed in 13.04s
+test_it08_jupiter_exec rc=0 183s | 10 passed in 182.22s (0:03:02)
+test_it09_jupiter_predict_data rc=0 34s | 12 passed in 33.46s
+# INTERROMPUE 2026-12-03T04:58Z pendant test_it10_jupiter_predict_exec : la course tournait dans l'arbre
+# principal, que le code du lot 7a modifiait depuis 04:49Z (net.py, secrets.py ; puis config, base, node
+# vers 04:56Z). Lignes valides : d020 à d024_lot3 (finies avant 04:49Z). d027 et suivantes : non probantes.
+# Reprise : non-régression complète sur une copie propre (git archive du commit du lot 7a), voir le journal.

@@ -61,6 +61,7 @@ from brotrading.config import RiskConfig
 from brotrading.risk import BUSY_MARK, USD_LIKE, DailyPnl, KillSwitch, OrderIntent, RiskGuard
 from brotrading.rules import OrderShape, rules_for
 from brotrading.signals import SignalHub
+from brotrading.signals.hub import printable
 from brotrading.verdict import ACCEPTED, Verdict, refused
 
 log = logging.getLogger("brotrading.strategy")
@@ -93,6 +94,8 @@ class BroServices:
     wallet_addresses: dict[str, str] = field(default_factory=dict)
     data_dir: Path | None = None
     declared: tuple[str, ...] = ()  # instruments déclarés par les plateformes actives (config)
+    ta: Any = None  # TaProvider : analyse technique TradingView (créée à la demande si absente)
+    research: Any = None  # Research : recherche web (Firecrawl) ; résultats par `on_research`
 
 
 # Travail de BroTrading fait juste avant le code de la stratégie, pour certains crochets.
@@ -257,6 +260,36 @@ class BroStrategy(Strategy):
     @property
     def kill_engaged(self) -> bool:
         return self._bro_kill.engaged
+
+    @property
+    def ta(self) -> Any:
+        """Analyse technique TradingView : `self.ta.latest("SOLUSDT")` rend une `TaReading` sans attendre."""
+        if self.services.ta is None:
+            from brotrading.signals.ta import TaProvider
+
+            self.services.ta = TaProvider()
+        return self.services.ta
+
+    @property
+    def research(self) -> Any:
+        """Recherche web : `self.research.search("…")` ou `.scrape(url)` rendent un identifiant tout de
+        suite ; le résultat arrive dans `on_research(result)`."""
+        if self.services.research is None:
+            from brotrading.research import Research
+            from brotrading.research.firecrawl import FirecrawlProvider
+
+            hub = self.services.hub if self.services.hub is not None else SignalHub()
+            self.services.research = Research(FirecrawlProvider("http://localhost:3002"), hub)
+        return self.services.research
+
+    def _bro_signal_for_me(self, signal: Any) -> bool:
+        """Un signal qui vise une autre stratégie (`strategy`) n'est pas livré (D-033)."""
+        target = signal.get("strategy") if isinstance(signal, dict) else None
+        mine = self.name or type(self).__name__
+        if target is None or str(target) == mine:
+            return True
+        log.info("alerte TradingView ignorée : destinée à la stratégie %s", printable(target))
+        return False
 
     def position(self, instrument: str) -> float:
         """Quantité détenue (négative si vendue à découvert), d'après les exécutions.
@@ -746,7 +779,8 @@ class BroStrategy(Strategy):
         if hub is None or self._bro_suspended or self._bro_stopping:
             return
         for signal in hub.drain_signals():
-            self.on_signal(signal)
+            if self._bro_signal_for_me(signal):
+                self.on_signal(signal)
         for result in hub.drain_research():
             self.on_research(result)
 

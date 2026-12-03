@@ -25,3 +25,13 @@ def async_client(
     if TRANSPORT is not None:
         kwargs["transport"] = TRANSPORT
     return httpx.AsyncClient(**kwargs)
+
+
+def client(base_url: str = "", headers: dict[str, str] | None = None, timeout: float = 15.0) -> httpx.Client:
+    """Client synchrone, pour le travail fait hors de la boucle du nœud (pools, doctor)."""
+    merged = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    merged.update(headers or {})
+    kwargs: dict[str, Any] = {"base_url": base_url, "headers": merged, "timeout": timeout}
+    if TRANSPORT is not None:
+        kwargs["transport"] = TRANSPORT
+    return httpx.Client(**kwargs)
