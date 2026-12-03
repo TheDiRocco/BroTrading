@@ -1,4 +1,4 @@
-# HANDOFF — brotrading — 2026-12-03T05:02Z — phase P6, lot 7a codé (29429af), non-régression propre et relectures en cours
+# HANDOFF — brotrading — 2026-12-03T05:12Z — phase P6 : lot 7a codé, lot 8 écrit (IT-17 24/25), oracle 7b en écriture, retours attendus
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
@@ -23,6 +23,11 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
      - lancer une relecture isolée du diff d'IT-20, puis envisager un relecteur du code de D-032.
    - **Relecteur du lot 6** : rapport `scratchpad/review_lot6.md`, brief `preuves/lot6/brief_relecteur.md`.
    - **Relecteur du lot 7a** : rapport `scratchpad/review_lot7a.md`, brief `preuves/lot7/brief_relecteur_7a.md`.
+   - **Écrivain de l'oracle IT-16** (agent neuf, fichiers neufs seulement, aucun commit) : brief `preuves/lot7/brief_oracle_7b.md`, rapport `scratchpad/oracle_7b.md`, preuve rouge `preuves/lot7/rouge_7b.txt`. À son retour :
+     - relire l'oracle et ses doublures (discrimine-t-il ? respecte-t-il D-033 et les précisions [P] du brief ?) ;
+     - inscrire les précisions tranchées au registre (D-034) ;
+     - geler : sha dans FEATURES ; commit seul ;
+     - puis coder le lot 7b **après la fusion de D-032**.
    Au retour d'un relecteur :
    - recopier le rapport sous `preuves/lot6/` ou `preuves/lot7/` ;
    - journaliser le verdict ;
@@ -32,10 +37,10 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 5. Prochaines actions, dans l'ordre :
    1. suites des retours ci-dessus ;
    2. O-134 (oracle d'expiration JUPPRED, après la fusion de D-032) ;
-   3. lot 7b (IT-16 : oracle gelé rouge, puis code ; contrat D-033 §Doctor) ;
-   4. relecteur du lot 7b ;
-   5. lot 8 (README) ;
-   6. P7.
+   3. code du lot 7b (contrat D-033 §Doctor, plus les précisions de l'oracle) ; IT-17 passe alors 25/25 ;
+   4. relecteur du lot 7b, et du lot 8 (README relu contre le code) ;
+   5. P7 : `GESTES_PROD.md` est un brouillon à finaliser (commit, bundle, commandes exactes de doctor et des sondes).
+6. Lot 8 fait : oracle IT-17 gelé (`e1fe4d4`), README et `scripts/install.ps1` (`eee4b4d`), IT-17 24/25 (manquent `doctor` et `probe`).
 
 ## 1. Mandat et règles (non négociables)
 - Brief verbatim : `JOURNAL.md` §Lancement. Skill `ahhh-autonomous-bro` : autonomie de P0 à P7, sans validation intermédiaire.

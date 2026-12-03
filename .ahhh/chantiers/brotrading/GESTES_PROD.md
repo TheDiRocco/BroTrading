@@ -1,0 +1,199 @@
+# Gestes de prod : brotrading — 2026-12-03 (BROUILLON, à finaliser en P7)
+
+> **Claude n'exécute rien ici** : il prépare, documente et propose. Tu lis, tu comprends, tu exécutes sur ton poste Windows. Aucun de ces gestes n'a été fait par Claude : l'environnement de développement ne joint aucune plateforme de trading, et ne peut pas pousser sur GitHub (D-006).
+
+> **Pour** : toi, l'humain du chantier. **Rédigé** le 2026-12-03 à partir de l'état relevé à 05:11Z (06:11, heure de Zurich), commit `eee4b4d`. Relevé définitif en P7.
+> **Ordre** : A (récupérer le code) → B (installer et essayer en papier) → C (wallet et clés) → D (Kalshi en démo) → E (Polymarket) → F (TradingView) → G (premier ordre réel), parce que chaque partie s'appuie sur la précédente, et que l'argent réel vient en dernier.
+> **Durée** : A ≈ 5 min ; B ≈ 15 min ; C ≈ 10 min ; D ≈ 15 min ; E ≈ 20 min ; F ≈ 20 min ; G ≈ 15 min.
+> **Première action** : A0, étape 1.
+
+**Règles** :
+- Une seule console PowerShell à la fois vers le bot, sauf pour `brotrading kill`.
+- Les commandes sont collables telles quelles, dans PowerShell, depuis le dossier `BroTrading`.
+- Toute sortie différente de l'attendu ⇒ **STOP**, et tu m'envoies la sortie (sans clé : BroTrading masque les siennes, mais relis avant d'envoyer).
+- Aucun secret dans ce fichier : on dit où il va, jamais sa valeur.
+
+## Ce qui tourne aujourd'hui (relevé)
+
+| Composant | Version ou révision | Empreinte (retour arrière) | Ce qui part en plus de ce chantier |
+|---|---|---|---|
+| BroTrading | 0.1.0, branche `claude/loving-einstein-ag5cc1` | commit à relever en P7 | rien : le dépôt est neuf |
+| NautilusTrader | 2.0.0rc10 (préversion, épinglée dans `uv.lock`) | `uv.lock` | — |
+| Python | 3.13 (installé par uv) | — | — |
+| Plateformes | aucune connexion réelle faite pendant le développement | — | — |
+
+## Revue de production readiness (tout prouvé en local)
+
+| # | Critère | Statut | Preuve locale |
+|---|---|---|---|
+| R1 | Dépendances et frontières connues | à relever en P7 | `uv.lock` ; matrice du README ; `AUDIT_FONDATION.md` |
+| R2 | Instrumentation | journal `logs\brotrading.log`, masque des secrets, bannière live | IT-05, IT-13, renforts D-020 à D-027 |
+| R3 | Modes de défaillance | registre R-001 à R-007, O-001 à O-134 | non-régression complète (P7) |
+| R4 | Capacité | un bot, un wallet, débits bornés par plateforme | config `max_requests_per_sec` |
+| R5 | Déploiement progressif | papier par défaut ; démo Kalshi ; plafonds `risk` à 5 USD pour le premier live | IT-03, IT-05 |
+| R6 | Retour arrière | `brotrading kill --flatten`, puis arrêt ; `wallet forget` | IT-05, renfort D-024 |
+| R7 | Répétition locale | sondes en doublure (IT-16) | à faire (lot 7b) |
+| R8 | Faits volatils | API Jupiter Prediction bêta, NautilusTrader rc, `tradingview-ta` non officielle | `RECHERCHE.md` |
+| R9 | Menaces et risques acceptés | R-001 à R-007 | `REGISTRE.md` |
+
+## Partie A — Récupérer le code (≈ 5 min)
+
+### A0. Prérequis
+1. Windows 10 ou 11 en 64 bits, avec git :
+   ```
+   git --version
+   ```
+   Attendu : `git version 2.x`. Sinon : `winget install --id Git.Git -e`, puis rouvrir PowerShell.
+
+### A1. Cloner
+- **Pourquoi** : le code n'a pas pu être poussé sur GitHub depuis l'environnement de développement (403, D-006).
+- **Deux chemins** :
+  - si l'accès GitHub est réparé et la branche poussée :
+    ```
+    git clone --branch claude/loving-einstein-ag5cc1 https://github.com/TheDiRocco/BroTrading.git
+    ```
+  - sinon, avec le fichier `brotrading.bundle` reçu dans l'application Claude, posé dans ton dossier Téléchargements :
+    ```
+    git clone --branch claude/loving-einstein-ag5cc1 $env:USERPROFILE\Downloads\brotrading.bundle BroTrading
+    ```
+- **Attendu** : un dossier `BroTrading`. `git -C BroTrading log --oneline -1` montre le commit relevé en P7.
+- **Retour arrière** : supprimer le dossier.
+
+## Partie B — Installer et essayer en papier (≈ 15 min)
+
+### B1. Installer
+```
+cd BroTrading
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+- **Attendu** : dernière ligne « BroTrading est installé. » et `brotrading 0.1.0`.
+- **Critère d'arrêt** : toute erreur rouge.
+
+### B2. Premier lancement, hors ligne
+```
+uv run brotrading init
+uv run brotrading config check
+uv run brotrading run --duration 30
+```
+- **Attendu** : « mode papier », « plateformes actives : fake », des « ordre simulé » de la stratégie `demo`, puis « arrêt propre ».
+
+### B3. Arrêt par Ctrl+Pause (vérification de SIGBREAK, jamais faite sous Windows)
+```
+uv run brotrading run
+```
+Puis Ctrl+Pause dans la console. **Attendu** : « arrêt propre » en moins de 30 s. Envoie-moi la sortie dans tous les cas.
+
+### B4. Les tests, sur ton poste
+```
+uv run pytest tests/acceptance -q -p no:cacheprovider
+```
+- **Attendu** : tout passe, sauf ce qui exige le réseau des plateformes (aucun test ne le fait : tout passe en doublure). Durée ≈ 40 min.
+- **Critère d'arrêt** : un échec ⇒ envoie-moi la sortie.
+
+## Partie C — Wallet et clés (≈ 10 min)
+
+### C1. Compte Phantom dédié
+Dans Phantom : crée un compte neuf, réservé au bot. Approvisionne-le avec une petite somme (par exemple 20 USD de SOL et d'USDC). Exporte sa clé privée Solana (et EVM pour Polymarket).
+
+### C2. Ranger les clés
+```
+uv run brotrading wallet import --solana
+uv run brotrading wallet import --evm
+uv run brotrading wallet show
+```
+- **Attendu** : les adresses publiques, identiques à celles de Phantom.
+- **Retour arrière** : `uv run brotrading wallet forget`.
+
+### C3. Clé d'API Jupiter (gratuite, portal.jup.ag)
+```
+uv run brotrading secret set jupiter_api_key
+```
+
+### C4. Diagnostic
+```
+uv run brotrading doctor
+uv run brotrading doctor --deep
+```
+- **Attendu** : `[OK]` sur la config, le wallet et Jupiter ; `--deep` signe un ordre à blanc chez Jupiter, sans l'envoyer. C'est la première fois qu'une vraie réponse de `/order` passe l'inspection de BroTrading (O-088).
+- **Critère d'arrêt** : `[INDISPONIBLE]` ou un refus d'inspection sur `--deep` ⇒ envoie-moi la sortie.
+
+## Partie D — Kalshi en démo (≈ 15 min)
+
+1. Crée un compte sur la démo de Kalshi (demo.kalshi.co), puis une clé d'API. Range le fichier PEM hors du dossier du projet, par exemple `C:\Users\<toi>\cles\kalshi-demo.pem`.
+2. Range l'identifiant de clé :
+   ```
+   uv run brotrading secret set kalshi_api_key_id
+   ```
+3. Dans `brotrading.yaml` : `venues.kalshi.enabled: true`, `environment: demo`, `private_key_path` vers ton PEM, et un marché ouvert trouvé par `uv run brotrading markets kalshi <mot>`.
+4. Sonde :
+   ```
+   uv run brotrading probe kalshi
+   ```
+   **Attendu** : solde de démo lu ; après ton « oui », un ordre d'un contrat au prix le plus bas, relu, annulé, relu « annulé ». C'est la première preuve réelle de l'API Kalshi (R-007).
+
+## Partie E — Polymarket (≈ 20 min)
+
+1. Vérifie que ton pays a le droit d'utiliser Polymarket (R-004).
+2. Sur polymarket.com, avec le wallet EVM du compte dédié : connecte-toi (le Deposit Wallet se déploie), active le trading (approbations), dépose quelques pUSD.
+3. Identifiants d'API :
+   ```
+   uv run brotrading polymarket setup
+   ```
+   **Attendu** : après ton « oui », identifiants rangés, et l'extrait de config affiché (`signature_type`, `funder`) à copier dans `brotrading.yaml`. Un arrêt « wallet non déployé » : refais l'étape 2, puis relance (la clé déjà créée est retrouvée, D-031 point 8).
+4. Sonde en lecture seule :
+   ```
+   uv run brotrading probe polymarket
+   ```
+   **Attendu** : funder, solde pUSD, approbations complètes, ordres ouverts.
+
+## Partie F — TradingView (≈ 20 min)
+
+1. Secret du webhook (au moins 16 caractères, choisis-le long et aléatoire) :
+   ```
+   uv run brotrading secret set tradingview_webhook_secret
+   ```
+2. `tradingview.webhook.enabled: true` dans `brotrading.yaml`, puis `uv run brotrading run` : la ligne « webhook TradingView à l'écoute sur http://127.0.0.1:8787/webhook/tradingview » doit apparaître.
+3. Tunnel HTTPS, dans une seconde console :
+   ```
+   winget install --id Cloudflare.cloudflared -e
+   cloudflared tunnel --url http://127.0.0.1:8787
+   ```
+   Note l'adresse `https://….trycloudflare.com` affichée.
+4. Dans TradingView, crée une alerte avec le webhook `https://….trycloudflare.com/webhook/tradingview` et le message JSON du README. Laisse la stratégie en papier.
+5. **Attendu** : au déclenchement, « alerte TradingView reçue : buy … » dans le journal du bot.
+
+## Partie G — Premier ordre réel (≈ 15 min)
+
+- **Pourquoi** : prouver la chaîne d'un ordre réel, avec un montant que tu acceptes de perdre.
+- **Préparation** : dans `brotrading.yaml`, `mode: live`, `risk.max_order_usd: 5`, `risk.max_daily_loss_usd: 10`, Jupiter activé avec `pairs: ["SOL/USDC"]`, et la stratégie `demo` réglée sur `instrument: SOL/USDC.JUPITER`, `amount_usd: 5`, `interval_secs: 60`.
+- **Commande** :
+  ```
+  uv run brotrading run --live --duration 90
+  ```
+  Tape `LIVE` à la demande.
+- **Attendu** : bannière « MODE LIVE », un achat d'environ 5 USD de SOL, puis sa revente une minute plus tard. Les transactions sont visibles sur un explorateur Solana (adresse du wallet).
+- **Critère d'arrêt** : toute ligne ERROR ou CRITICAL ⇒ `uv run brotrading kill --flatten` dans une autre console, puis envoie-moi le journal.
+- **Retour arrière** :
+  ```
+  uv run brotrading kill --flatten
+  ```
+- **Risque** : perte de quelques centimes à quelques dollars (frais, écart de prix) · **Dépend de** : C · **Fenêtre conseillée** : quand tu peux surveiller la console.
+
+Même geste ensuite, au choix, pour Jupiter Prediction (5 USD sur un marché déclaré) et Kalshi en production (seulement après D).
+
+## Validation après le geste (en étages)
+
+1. **Infrastructure** : `uv run brotrading --version` ; `git log --oneline -1` égal au commit relevé.
+2. **Données**, en lecture seule : `uv run brotrading doctor`, tout `[OK]` sur les plateformes activées.
+3. **Comportement** : `uv run pytest tests/acceptance -q -p no:cacheprovider` vert sur ton poste ; puis les sondes D4 et E4.
+
+## Retour arrière global (§R)
+
+1. `uv run brotrading kill --flatten`, puis Ctrl+C.
+2. `uv run brotrading wallet forget` ; retirer les secrets par `uv run brotrading secret forget <nom>`.
+3. Révoquer les clés d'API chez Kalshi et Jupiter ; sur polymarket.com, retirer les approbations si tu arrêtes.
+4. Supprimer le dossier `BroTrading` et `%LOCALAPPDATA%\BroTrading`.
+
+## Journal des passages
+
+- (vide)
