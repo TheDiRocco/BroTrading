@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from brotrading.verdict import ACCEPTED, Verdict, refused
@@ -29,11 +30,19 @@ class OrderShape:
 
 
 def _positive(value: float | None) -> bool:
-    return value is not None and value > 0
+    """Nombre fini et strictement positif (NaN, l'infini, 0 et les négatifs ne le sont pas)."""
+    if value is None or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value) and value > 0
+    except TypeError:
+        return False
 
 
 def _has_size(shape: OrderShape) -> bool:
-    return _positive(shape.quantity) or _positive(shape.quote_quantity) or _positive(shape.notional_usd)
+    """Chaque taille donnée est finie et positive, et il y en a au moins une."""
+    sizes = [v for v in (shape.quantity, shape.quote_quantity, shape.notional_usd) if v is not None]
+    return bool(sizes) and all(_positive(v) for v in sizes)
 
 
 class VenueRules:
@@ -52,9 +61,11 @@ class VenueRules:
             allowed = " ou ".join(self.order_types)
             return refused(CODE, f"{self.venue} : ordre {order_type} non permis (permis : {allowed})")
         if not _has_size(shape):
-            return refused(CODE, f"{self.venue} : quantité nulle ou absente")
+            return refused(CODE, f"{self.venue} : quantité nulle, négative, infinie ou absente")
         if order_type == "LIMIT" and not _positive(shape.price):
-            return refused(CODE, f"{self.venue} : ordre à cours limité sans prix positif")
+            return refused(CODE, f"{self.venue} : ordre à cours limité sans prix positif et fini")
+        if shape.price is not None and not _positive(shape.price):
+            return refused(CODE, f"{self.venue} : prix invalide : {shape.price}")
         return self.venue_check(shape, order_type, side)
 
     def venue_check(self, shape: OrderShape, order_type: str, side: str) -> Verdict:

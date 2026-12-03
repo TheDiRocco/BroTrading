@@ -59,7 +59,7 @@
 | O-035 à O-049 | O | Relecture indépendante du lot 1 : 0 bloquant, 5 majeurs, 10 mineurs | triées | 2026-12-02 |
 | D-021 | D | Lot 3 : point d'injection `brotrading.net.TRANSPORT`, schéma `venues.jupiter`, papier sans clé, live avec le wallet seul | acceptée par délégation | 2026-12-02 |
 | O-050 à O-060 | O | Pré-mortem du lot 3 (Jupiter Swap) : 11 causes d'échec, toutes outillées sauf O-058 | accommodées (O-058 en part) | 2026-12-02 |
-| O-061 à O-076 | O | Relecture indépendante du lot 2 : 2 bloquants, 5 majeurs, 10 mineurs, 5 survivants de D-020 | en cours de correction | 2026-12-03 |
+| O-061 à O-076 | O | Relecture indépendante du lot 2 : 2 bloquants, 5 majeurs, 10 mineurs, 5 survivants de D-020 | accommodées (O-061 en part pour les marchés binaires, lots 5-6 ; O-072 Windows non vérifié) | 2026-12-03 |
 | D-022 | D | Renfort des oracles du lot 2 et des survivants de D-020 (`test_d022_renfort_lot2.py`), gelé avant le code | acceptée par délégation | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -678,3 +678,111 @@ Verdict du relecteur : « non conforme » à `cd88cb3`. Ses scripts sont dans le
   - les 8 cas verts sur l'ancien code tuent chacun une version fausse citée par le relecteur : PnL sans latent, exécutions non enregistrées, ordres après l'arrêt, kill à la première erreur, live sans `--live`, CI filtrée, verrou, réaffichage, `sys.exit`.
 - **Empreinte** : sha256 `20a4fa6921d6e38e72f160272968063d59f118829e11ec6046f5c867764de68b`. Copie gelée : `.ahhh/run/tmp/d022/test_d022_gele.py`.
 - **Coût de retour** : faible. Le fichier est autonome.
+
+### O-061 · B1 · une vente à cours limité était évaluée au prix limite · accommodée (en part pour les marchés binaires)
+- **Correctif** :
+  - une vente vaut désormais `quantité × max(prix limite, prix acheteur)`. Sans cotation, sa valeur est inconnue et l'ordre est refusé (`NO_USD_PRICE`) ;
+  - un achat à cours limité reste évalué à son prix limite, qui est un plafond ;
+  - les comptes papier FAKE et Jupiter passent au comptant (`AccountType.CASH`) : pas de vente à découvert en simulation (m7).
+- **Où** :
+  - `strategies/base.py`, `_bro_notional_usd` ;
+  - `venues/fake.py` ;
+  - `venues/jupiter/__init__.py`.
+- **Preuve** : D-022 `test_limit_sell_is_valued_at_bid_and_paper_account_cannot_short`. La grosse vente bradée est refusée (`MAX_ORDER_USD`). Sur le chemin direct, deux ventes de 0,05 pour 0,05 détenu donnent une seule exécution.
+- **Reste** : pour Kalshi et Polymarket, une vente à découvert engage `(1 − p) × quantité`. C'est à traiter avec ces plateformes (lots 5 et 6) : le pré-mortem de ces lots le reprend.
+- **Limite admise** : le filet du moteur Nautilus (`max_notional_per_order`) calcule toujours une vente limite au prix limite. Il ne vaut que pour le chemin direct `Strategy.submit_order`, qui contourne BroTrading (à écrire dans le README, m8).
+
+### O-062 · B2 · « réduit l'exposition » ignorait les ordres en vol · accommodée
+- **Correctif** :
+  - un ordre réduit l'exposition s'il est couvert par la position tenue moins les ordres du même sens pas encore clos (`cache.orders`, `leaves_qty`) ;
+  - nouvelle aide publique `pending(instrument, side)` ;
+  - `tv_signal` vend `position − ventes en vol`, et ignore une seconde alerte « close ».
+- **Preuve** : D-022 `test_reducing_orders_count_orders_in_flight_and_ignore_the_flag` (`OK,KILL_SWITCH,KILL_SWITCH,KILL_SWITCH`, position finale 0) et `test_tv_signal_does_not_sell_twice_on_two_close_alerts`.
+
+### O-063 · M1 · un deuxième kill avec liquidation était ignoré · accommodée
+- **Correctif** :
+  - l'état appliqué est gardé en deux parties : kill vu, liquidation vue. Une liquidation qui passe à vrai est appliquée ;
+  - un kill avec liquidation posé avant la course est appliqué au démarrage ;
+  - la liquidation reprend à chaque tour de surveillance (1 s) tant qu'une position reste : ordre découpé sous le plafond, instrument surveillé s'il n'a pas de cotation, poussière ignorée. Elle s'appuie sur le registre de BroTrading, gardé en live (O-066), et plus sur `market_exit` de Nautilus, qui ignore les positions d'avant le redémarrage.
+- **Preuve** : D-022 `test_second_kill_with_flatten_liquidates`, `test_flatten_kill_engaged_before_run_is_applied_at_start` ; IT-05 `test_kill_switch_cancels_flattens_and_blocks` reste vert.
+
+### O-064 · M2 · un crochet hérité d'un mixin échappait à l'encadrement · accommodée
+- **Correctif** : `_wrap_hooks` résout chaque crochet par `getattr(cls, nom)`, donc par la chaîne d'héritage, et encadre toute fonction Python qui ne l'est pas encore.
+- **Preuve** : D-022 `test_hooks_inherited_from_a_mixin_are_framed`. On y voit l'exécution enregistrée (position 0,050), l'ordre ouvert annulé par le kill et le crochet du mixin appelé.
+
+### O-065 · M4 · le drapeau `reduce_only` était cru · accommodée
+- **Correctif** : le drapeau est ignoré. Seule la position tenue décide.
+- **Preuve** : D-022. Un achat `reduce_only` sous kill, sans position à découvert, est refusé (`KILL_SWITCH`).
+
+### O-066 · M3 · positions non gardées au redémarrage · accommodée
+- **Correctif** :
+  - `DailyPnl(..., keep_positions=True)` en live garde les positions, le coût moyen et le dernier prix dans `<données>/pnl/positions.json` ;
+  - le papier ne garde rien, car le simulateur repart de zéro.
+- **Limite** : une vente faite à la main dans Phantom n'est pas vue. Le registre peut alors surestimer la position. Le rapprochement avec le solde du wallet sera repris au lot 7 (`doctor`).
+- **Preuve** : D-022 `test_daily_pnl_keeps_positions_only_when_asked`, et `test_live_position_is_known_after_restart` (doublure Jupiter : 0,013293334 SOL connus au second lancement).
+
+### O-067 · M5 · six versions fausses passaient les oracles du lot 2 · accommodée par D-022
+Chacune est tuée par un cas de D-022 :
+- vente toujours « réduisante » : sous kill, la vente sans position est refusée ;
+- PnL sans latent : `test_daily_pnl_counts_unrealized_loss` ;
+- exécutions non enregistrées : `test_fills_feed_the_daily_loss_on_the_node` et le mixin ;
+- filtre de secrets retiré : `test_secrets_are_masked_in_every_python_log_and_in_the_kill_file` ;
+- ordres après l'arrêt : `STOPPING` dans `on_stop` ;
+- kill à la première erreur : `test_one_error_is_not_a_kill_and_no_order_after_stop`.
+
+### O-068 · D-020 · cinq versions fausses survivantes, et m2 (secrets hors du journal) · accommodée
+- **Survivants de D-020** :
+  - live sans `--live` : `mode: live` + `yes`, sans le drapeau, reste en papier ;
+  - CI filtrée par branche : refusée ;
+  - verrous : une erreur autre qu'« occupé » n'est pas « tourne déjà », et le verrou par wallet est vérifié par `run_node` en live (`wallet_lock_path`) ;
+  - réaffichage du tableau de 64 octets ou du mot de passe d'URL : vérifié ;
+  - `sys.exit()` dans un fichier maison : signalé, pas fatal.
+- **m2** :
+  - la console et le fichier sont branchés sur le logger racine, avec le masque. Le journal `logging.getLogger(__name__)` d'une stratégie maison est masqué et arrive dans `brotrading.log` ;
+  - la raison écrite dans `KILL` est masquée ;
+  - les bibliothèques bavardes (httpx…) restent au niveau WARNING ;
+  - limite : le journal Rust de Nautilus (`self.log`) n'est pas masqué (README, lot 8).
+
+### O-069 · m1 · exceptions non comptées hors des crochets encadrés · accommodée
+- **Correctif** : tous les crochets `on_*` de `Strategy` sont encadrés. Ceux du cycle de vie (`on_stop`, `on_save`…) tournent même stratégie suspendue.
+- **Limite** : une minuterie posée directement par `clock.set_timer` n'est pas encadrée. `every()` l'est.
+- **Preuve** : D-022 `test_errors_in_any_strategy_hook_are_counted` (`on_order_submitted`).
+
+### O-070 · m3 · les aides levaient au lieu de rendre un verdict · accommodée
+- **Correctif** :
+  - une quantité ou un prix non fini, nul, négatif, ou nul à la précision de l'instrument, donne `ORDER_SHAPE` ;
+  - les quantités sont arrondies vers zéro : jamais plus que demandé.
+- **Preuve** : D-022 `test_helpers_return_a_verdict_for_impossible_sizes_and_refusals_are_spaced`.
+
+### O-071 · m4 · règles trop permissives sur la taille · accommodée
+- **Correctif** : toute taille donnée doit être finie et positive, comme tout prix donné.
+- **Preuve** : D-022 `test_rules_refuse_sizes_that_are_not_finite_and_positive`.
+
+### O-072 · m6 · durée et arrêt · accommodée (Windows non vérifié)
+- **Correctif** :
+  - `--duration` doit être fini et positif (code 2 sinon) ;
+  - SIGTERM arrête proprement : `on_stop`, puis « arrêt propre », code 0 ;
+  - sous Windows, SIGBREAK (Ctrl+Pause) est branché sur le même arrêt.
+- **Non vérifié** : Windows, et la fermeture de la console. C'est à la liste de vérification humaine.
+- **Preuve** : D-022 `test_run_refuses_a_duration_that_is_not_finite_and_positive`, `test_sigterm_stops_cleanly` (POSIX).
+
+### O-073 · m5 · `brotrading secret set` n'existait pas · accommodée au lot 3
+- **Preuve** : `cli.py` (`secret set|list|forget`).
+
+### O-074 · m8 · le chemin direct `Strategy.submit_order` ignore le kill switch · à documenter (lot 8)
+- Admis par le contrat (critère 5 du lot 2).
+- Au comptant, il ne peut plus vendre à découvert en papier.
+
+### O-075 · m9 · disque qui refuse l'écriture · accommodée
+- **Correctif** :
+  - `kill` et `unkill` donnent un message et le code 1 ;
+  - un PnL qui ne peut pas être sauvé donne un avertissement espacé, et le registre continue en mémoire ;
+  - un `KILL` impossible à écrire après trois erreurs suspend quand même la stratégie.
+- **Preuve** : D-022 `test_kill_and_unkill_report_disk_errors_without_traceback`, `test_a_pnl_file_that_cannot_be_written_does_not_hide_fills`.
+
+### O-076 · m10 · codes hors contrat et refus non espacés · accommodée
+- **Contrat** : D-017 est complété par D-022. Les codes de refus avant le RiskGuard comprennent aussi :
+  - `UNKNOWN_INSTRUMENT` : instrument inconnu ou plateforme exclue ;
+  - `STOPPING` : la stratégie s'arrête.
+- **Correctif** : les refus avant le RiskGuard (`ORDER_SHAPE`, `UNKNOWN_INSTRUMENT`, `NO_USD_PRICE`) sont espacés comme ceux du RiskGuard (5 s par code et instrument).
+- **Preuve** : D-022 (un ou deux refus `ORDER_SHAPE` à l'écran pour 26 tentatives).

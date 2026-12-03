@@ -37,10 +37,11 @@ class TvSignal(BroStrategy):
         if action == "buy":
             self.take_usd(instrument, float(get("amount_usd", None) or self.params.amount_usd))
         elif action in ("sell", "close"):
-            held = self.position(instrument)
-            if held > 0:
-                self.take(instrument, "SELL", held)
+            # Une vente déjà en vol compte : deux alertes « close » ne vendent pas deux fois (O-062).
+            available = self.position(instrument) - self.pending(instrument, "SELL")
+            if available > 0:
+                self.take(instrument, "SELL", available)
             else:
-                log.info("signal %s ignoré : aucune position sur %s", action, instrument)
+                log.info("signal %s ignoré : aucune position libre sur %s", action, instrument)
         else:
             log.warning("signal ignoré : action inconnue %r", action)

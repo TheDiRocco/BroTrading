@@ -24,8 +24,14 @@ class KillSwitch:
         self.path = kill_path(Path(data_dir))
 
     def engage(self, reason: str = "manuel", flatten: bool = False) -> None:
+        """Pose le kill switch. Les secrets connus du journal sont masqués dans la raison (O-068).
+
+        Lève `OSError` si le fichier ne peut pas être écrit : l'appelant le dit à l'humain.
+        """
+        from brotrading.logs import mask
+
         now = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-        payload = {"reason": reason, "flatten": flatten, "at": now}
+        payload = {"reason": mask(str(reason)), "flatten": flatten, "at": now}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -144,19 +150,33 @@ class RiskGuard:
 # --- PnL du jour ----------------------------------------------------------------------------------
 
 
+SAVE_WARN_EVERY_SECS = 60.0
+
+
 class DailyPnl:
     """Registre du PnL du jour en USD : réalisé (gardé sur disque) + latent (positions au dernier prix).
 
     Le réalisé du jour est écrit dans `<données>/pnl/AAAA-MM-JJ.json` (UTC), pour qu'un redémarrage
     n'efface pas la perte déjà subie. Seuls les instruments cotés en USD (ou USDC, USDT, PUSD) comptent.
+
+    Avec `keep_positions` (le live), les positions, leur coût moyen et le dernier prix sont gardés dans
+    `<données>/pnl/positions.json` : après un redémarrage, la perte latente compte encore et une vente
+    est jugée sur ce qui est vraiment détenu (O-066). En papier, le simulateur repart de zéro, le
+    registre aussi.
+
+    Un disque qui refuse l'écriture n'arrête rien : un avertissement, et le registre reste en mémoire.
     """
 
-    def __init__(self, data_dir: str | os.PathLike[str] | None = None) -> None:
+    def __init__(self, data_dir: str | os.PathLike[str] | None = None, keep_positions: bool = False) -> None:
         self._dir = Path(data_dir) / "pnl" if data_dir is not None else None
+        self._keep = keep_positions and self._dir is not None
         self._day = self._today()
         self._realized = self._load()
         self._positions: dict[str, tuple[float, float]] = {}  # instrument -> (quantité signée, coût moyen)
         self._marks: dict[str, float] = {}
+        self._last_warning = float("-inf")
+        if self._keep:
+            self._load_positions()
 
     @staticmethod
     def _today() -> str:
@@ -174,14 +194,55 @@ class DailyPnl:
         except (OSError, ValueError, AttributeError):
             return 0.0
 
+    def _positions_file(self) -> Path | None:
+        return self._dir / "positions.json" if self._dir is not None else None
+
+    def _load_positions(self) -> None:
+        path = self._positions_file()
+        if path is None or not path.exists():
+            return
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            log.warning("positions gardées illisibles (%s) : %s ; registre vide", path, exc)
+            return
+        for instrument_id, entry in (data.items() if isinstance(data, dict) else []):
+            try:
+                qty, cost = float(entry["qty"]), float(entry["cost"])
+                mark = entry.get("mark")
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+            if qty:
+                self._positions[str(instrument_id)] = (qty, cost)
+                if mark is not None:
+                    self._marks[str(instrument_id)] = float(mark)
+
+    @staticmethod
+    def _write(path: Path, payload: object) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(tmp, path)
+
     def _save(self) -> None:
         path = self._file()
         if path is None:
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"realized_usd": round(self._realized, 6)}), encoding="utf-8")
-        os.replace(tmp, path)
+        try:
+            self._write(path, {"realized_usd": round(self._realized, 6)})
+            positions = self._positions_file()
+            if self._keep and positions is not None:
+                self._write(positions, {
+                    iid: {"qty": qty, "cost": cost, "mark": self._marks.get(iid)}
+                    for iid, (qty, cost) in self._positions.items()
+                    if qty
+                })
+        except OSError as exc:
+            now = time.monotonic()
+            if now - self._last_warning >= SAVE_WARN_EVERY_SECS:
+                self._last_warning = now
+                log.warning("sauvegarde du PnL impossible (%s) : %s ; le registre reste en mémoire",
+                            path.parent, exc.strerror or exc)
 
     def _roll(self) -> None:
         today = self._today()
@@ -190,6 +251,10 @@ class DailyPnl:
 
     def position(self, instrument_id: str) -> float:
         return self._positions.get(instrument_id, (0.0, 0.0))[0]
+
+    def positions(self) -> dict[str, float]:
+        """Quantité signée de chaque instrument détenu (ou vendu à découvert)."""
+        return {iid: qty for iid, (qty, _) in self._positions.items() if qty}
 
     def on_fill(self, instrument_id: str, side: str, qty: float, price: float, fee_usd: float = 0.0) -> None:
         self._roll()

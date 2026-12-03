@@ -10,11 +10,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-import tempfile
+import os
+import signal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from brotrading.lock import InstanceLock, LockError
+from brotrading.lock import InstanceLock, LockError, wallet_lock_path
 from brotrading.logs import register_secret, setup_logging
 from brotrading.risk import DailyPnl, KillSwitch
 from brotrading.secrets import KNOWN_SECRETS, SOLANA_KEY, SecretStore, SecretStoreError
@@ -99,8 +100,26 @@ def _build_node(prepared: Prepared, mode: str, ready: list, ctx: VenueContext, s
     return node
 
 
+def _on_stop_signals(loop: asyncio.AbstractEventLoop, stop) -> None:
+    """SIGTERM (POSIX) ou Ctrl+Pause (Windows, SIGBREAK) : arrêt propre, comme à la fin de `--duration`."""
+
+    def request(*_args: object) -> None:
+        loop.call_soon_threadsafe(log.info, "arrêt demandé (signal)")
+        loop.call_soon_threadsafe(stop)
+
+    if os.name == "nt":
+        sigbreak = getattr(signal, "SIGBREAK", None)
+        if sigbreak is not None:
+            with contextlib.suppress(ValueError, OSError):
+                signal.signal(sigbreak, request)
+        return
+    with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
+        loop.add_signal_handler(signal.SIGTERM, request)
+
+
 async def _run(node, duration: float | None) -> None:
     handle = node.handle()
+    _on_stop_signals(asyncio.get_running_loop(), handle.stop)
     task = asyncio.create_task(node.run_async())
     waiters = {task}
     timer = None
@@ -142,9 +161,8 @@ def run_node(prepared: Prepared, decision: ModeDecision, base: Path, duration: f
     if decision.mode == "live" and addresses:
         # Le coffre est commun à tous les dossiers de données : un seul bot live par wallet (O-041).
         address = addresses.get("solana") or addresses["evm"]
-        path = Path(tempfile.gettempdir()) / f"brotrading-wallet-{address}.lock"
         try:
-            wallet_lock = InstanceLock(path, what=f"ce wallet ({address})").acquire()
+            wallet_lock = InstanceLock(wallet_lock_path(address), what=f"ce wallet ({address})").acquire()
         except LockError as exc:
             log.error("%s", exc)
             return EXIT_USAGE
@@ -180,7 +198,7 @@ def _run_ready(
         mode=decision.mode,
         risk=config.risk,
         kill=KillSwitch(base),
-        pnl=DailyPnl(base),
+        pnl=DailyPnl(base, keep_positions=decision.mode == "live"),
         hub=SignalHub(),
         wallet_addresses=addresses,
         data_dir=base,

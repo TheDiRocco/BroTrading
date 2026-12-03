@@ -1,6 +1,10 @@
 """Journal de BroTrading : console (stdout) et fichier tournant `<données>/logs/brotrading.log`.
 
 Toute valeur de secret enregistrée par `register_secret` est masquée dans les deux sorties.
+
+Les deux sorties sont branchées sur le logger racine : le journal d'une stratégie maison
+(`logging.getLogger(__name__)`) passe par le même masque et arrive aussi dans le fichier (O-068).
+Le journal Rust de Nautilus (`self.log`) n'est pas du `logging` Python : il n'est pas masqué.
 """
 
 from __future__ import annotations
@@ -49,22 +53,48 @@ class SecretFilter(logging.Filter):
         return True
 
 
+# Bibliothèques bavardes au niveau INFO (requêtes HTTP, boucle asyncio) : avertissements seulement.
+QUIET_LOGGERS = ("httpx", "httpcore", "asyncio", "urllib3", "keyring", "hpack", "websockets")
+
+
+class _Stdout(logging.StreamHandler):
+    """Console qui écrit toujours sur le `sys.stdout` du moment (utile quand il est remplacé)."""
+
+    def __init__(self) -> None:
+        super().__init__(sys.stdout)
+
+    @property  # type: ignore[override]
+    def stream(self):  # noqa: ANN201 - même type que StreamHandler.stream
+        return sys.stdout
+
+    @stream.setter
+    def stream(self, _value) -> None:  # noqa: ANN001 - StreamHandler.__init__ l'affecte
+        pass
+
+
 def setup_logging(base: str | os.PathLike[str], level: str = "INFO") -> logging.Logger:
-    """Branche la console et le fichier sur le logger `brotrading` (idempotent)."""
+    """Branche la console et le fichier sur le logger racine (idempotent) ; `brotrading` y remonte."""
+    root = logging.getLogger()
+    for owner in (root, logging.getLogger(LOGGER)):
+        for handler in list(owner.handlers):
+            if getattr(handler, "_brotrading", False) or owner is not root:
+                owner.removeHandler(handler)
+                handler.close()
+    root.setLevel(logging.INFO)
     logger = logging.getLogger(LOGGER)
-    for handler in list(logger.handlers):
-        logger.removeHandler(handler)
-        handler.close()
     logger.setLevel(logging.DEBUG)
-    logger.propagate = False
+    logger.propagate = True
+    for name in QUIET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
     formatter = logging.Formatter(FORMAT, datefmt="%Y-%m-%d %H:%M:%S")
     secret_filter = SecretFilter()
 
-    console = logging.StreamHandler(sys.stdout)
+    console = _Stdout()
     console.setLevel(getattr(logging, level, logging.INFO))
     console.setFormatter(formatter)
     console.addFilter(secret_filter)
-    logger.addHandler(console)
+    console._brotrading = True  # type: ignore[attr-defined]
+    root.addHandler(console)
 
     directory = logs_dir(Path(base))
     directory.mkdir(parents=True, exist_ok=True)
@@ -74,5 +104,6 @@ def setup_logging(base: str | os.PathLike[str], level: str = "INFO") -> logging.
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(formatter)
     file_handler.addFilter(secret_filter)
-    logger.addHandler(file_handler)
+    file_handler._brotrading = True  # type: ignore[attr-defined]
+    root.addHandler(file_handler)
     return logger

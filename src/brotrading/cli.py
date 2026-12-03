@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import math
 import os
 import sys
 from typing import NoReturn
@@ -270,10 +271,28 @@ def cmd_secret_forget(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _duration(value: str) -> float:
+    try:
+        seconds = float(value)
+    except ValueError:
+        seconds = math.nan
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError(
+            f"--duration attend un nombre de secondes fini et positif, pas {value!r}"
+        )
+    return seconds
+
+
 def cmd_kill(args: argparse.Namespace) -> int:
     from brotrading.risk import KillSwitch
 
-    KillSwitch(data_dir()).engage(args.reason or "manuel", flatten=args.flatten)
+    kill = KillSwitch(data_dir())
+    try:
+        kill.engage(args.reason or "manuel", flatten=args.flatten)
+    except OSError as exc:
+        _err(f"erreur : kill switch impossible à poser ({kill.path}) : {exc.strerror or exc}")
+        _err("Arrêtez le bot (Ctrl+C) si vous ne pouvez pas libérer ce fichier.")
+        return EXIT_ERROR
     _out(f"Kill switch posé (raison : {args.reason or 'manuel'}).")
     _out("Le bot refuse tout nouvel ordre et annule ses ordres ouverts"
          + (" ; il liquide aussi ses positions." if args.flatten else "."))
@@ -288,7 +307,11 @@ def cmd_unkill(args: argparse.Namespace) -> int:
     if not kill.engaged:
         _out("Kill switch déjà retiré.")
         return EXIT_OK
-    kill.release()
+    try:
+        kill.release()
+    except OSError as exc:
+        _err(f"erreur : kill switch impossible à retirer ({kill.path}) : {exc.strerror or exc}")
+        return EXIT_ERROR
     _out("Kill switch retiré : les nouveaux ordres sont de nouveau permis.")
     return EXIT_OK
 
@@ -366,7 +389,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--live", action="store_true", help="argent réel (exige aussi `mode: live` et une confirmation)"
     )
-    p.add_argument("--duration", type=float, help="arrêt propre après ce nombre de secondes")
+    p.add_argument("--duration", type=_duration, help="arrêt propre après ce nombre de secondes")
     p.set_defaults(func=cmd_run)
 
     p = sub.add_parser("strategies", help="stratégies")

@@ -10,21 +10,31 @@ Ce que BroTrading fait autour de ces crochets, sans que la stratégie ait à app
 - avant `on_quote` : dernier prix connu (valeur en USD des ordres, PnL latent) ;
 - avant `on_order_filled`, `on_order_denied`, `on_order_rejected`, `on_order_canceled` : journal
   et registre du PnL ;
-- toute exception d'un crochet est attrapée et comptée : à `risk.max_strategy_errors`, le kill
-  switch est posé et la stratégie est suspendue.
+- toute exception d'un crochet `on_*` est attrapée et comptée : à `risk.max_strategy_errors`, le
+  kill switch est posé et la stratégie est suspendue.
+
+L'encadrement vaut aussi pour un crochet hérité d'une classe utilitaire (mixin, O-064).
 
 Chaque ordre passe par `submit_order` : règles de la plateforme, puis RiskGuard, puis le marché.
-Les aides `buy`, `sell`, `buy_quote` et `limit` rendent ce verdict (`ok`, `code`, `reason`).
+Les aides `buy`, `sell`, `buy_quote`, `limit`, `take` et `take_usd` rendent toujours un verdict
+(`ok`, `code`, `reason`), même pour une taille impossible (O-070).
+
+Un ordre « réduit l'exposition » (et passe le kill switch) s'il est couvert par la position tenue,
+moins les ordres du même sens encore en vol (O-062). Le drapeau `reduce_only` n'y suffit pas (O-065).
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import functools
+import inspect
 import logging
+import math
+import time
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -43,6 +53,8 @@ log = logging.getLogger("brotrading.strategy")
 KILL_POLL_SECS = 1.0
 DRAIN_SECS = 0.25
 EPSILON = 1e-9
+REFUSAL_LOG_EVERY_SECS = 5.0
+FLATTEN_CHUNK = 0.95  # part du plafond par ordre utilisée par chaque ordre de liquidation
 
 
 class BroParams(BaseModel):
@@ -65,8 +77,8 @@ class BroServices:
     data_dir: Path | None = None
 
 
-# Crochets encadrés : (nom, travail de BroTrading fait juste avant le code de la stratégie).
-_PRE_HOOKS: dict[str, str | None] = {
+# Travail de BroTrading fait juste avant le code de la stratégie, pour certains crochets.
+_PRE_HOOKS: dict[str, str] = {
     "on_start": "_bro_before_start",
     "on_stop": "_bro_before_stop",
     "on_quote": "_bro_before_quote",
@@ -74,27 +86,27 @@ _PRE_HOOKS: dict[str, str | None] = {
     "on_order_denied": "_bro_before_denied",
     "on_order_rejected": "_bro_before_rejected",
     "on_order_canceled": "_bro_before_canceled",
-    "on_trade": None,
-    "on_bar": None,
-    "on_signal": None,
-    "on_research": None,
-    "on_timer": None,
-    "on_order_accepted": None,
-    "on_order_expired": None,
-    "on_position_opened": None,
-    "on_position_changed": None,
-    "on_position_closed": None,
 }
+# Crochets du cycle de vie : le code de la stratégie y tourne même suspendue ou à l'arrêt.
+_LIFECYCLE = frozenset({"on_stop", "on_dispose", "on_save", "on_load", "on_reset", "on_resume",
+                        "on_degrade", "on_fault"})
+# Tous les crochets encadrés : ceux de Nautilus (O-069) et ceux de BroTrading.
+_HOOKS: tuple[str, ...] = tuple(sorted(
+    {name for name in dir(Strategy) if name.startswith("on_")}
+    | set(_PRE_HOOKS)
+    | {"on_signal", "on_research", "on_timer"}
+))
 
 
 def _wrap(hook_name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
-    pre = _PRE_HOOKS[hook_name]
+    pre = _PRE_HOOKS.get(hook_name)
+    always = hook_name in _LIFECYCLE
 
     @functools.wraps(fn)
-    def hook(self: BroStrategy, *args: Any) -> Any:
+    def hook(self: BroStrategy, *args: Any, **kwargs: Any) -> Any:
         active: set[str] = self._bro_active
         if hook_name in active:  # appel par super() : l'encadrement est déjà fait
-            return fn(self, *args)
+            return fn(self, *args, **kwargs)
         active.add(hook_name)
         try:
             if pre is not None:
@@ -102,10 +114,10 @@ def _wrap(hook_name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
                     getattr(self, pre)(*args)
                 except Exception:
                     log.exception("erreur interne de BroTrading avant %s", hook_name)
-            if (self._bro_suspended or self._bro_stopping) and hook_name != "on_stop":
+            if (self._bro_suspended or self._bro_stopping) and not always:
                 return None
             try:
-                return fn(self, *args)
+                return fn(self, *args, **kwargs)
             except Exception as exc:  # noqa: BLE001 - une stratégie ne doit pas abattre le nœud
                 self._bro_strategy_error(hook_name, exc)
                 return None
@@ -117,9 +129,13 @@ def _wrap(hook_name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
 
 
 def _wrap_hooks(cls: type) -> None:
-    for hook_name in _PRE_HOOKS:
-        fn = cls.__dict__.get(hook_name)
-        if callable(fn) and not getattr(fn, "_bro_wrapped", False):
+    """Encadre chaque crochet tel que la classe le résout, mixins compris (O-064)."""
+    for hook_name in _HOOKS:
+        raw = inspect.getattr_static(cls, hook_name, None)
+        if isinstance(raw, (staticmethod, classmethod)):
+            continue
+        fn = getattr(cls, hook_name, None)
+        if inspect.isfunction(fn) and not getattr(fn, "_bro_wrapped", False):
             setattr(cls, hook_name, _wrap(hook_name, fn))
 
 
@@ -134,6 +150,21 @@ def _float(value: Any) -> float | None:
         return float(str(value).split()[0])
     except (ValueError, IndexError):
         return None
+
+
+def _finite_positive(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return False
+    try:
+        return math.isfinite(value) and value > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _floor(value: float, precision: int) -> Decimal:
+    """Arrondi vers zéro à `precision` décimales : on ne vend jamais plus que demandé."""
+    quantum = Decimal(1).scaleb(-precision)
+    return Decimal(str(value)).quantize(quantum, rounding=ROUND_DOWN)
 
 
 class BroStrategy(Strategy):
@@ -170,9 +201,13 @@ class BroStrategy(Strategy):
         self._bro_suspended = False
         self._bro_stopping = False
         self._bro_errors = 0
-        self._bro_kill_applied = False
+        self._bro_kill_applied = False  # le kill switch vu posé a été appliqué
+        self._bro_flatten_applied = False  # sa demande de liquidation aussi (O-063)
+        self._bro_flatten_wanted = False  # liquidation en cours, reprise à chaque tour de surveillance
         self._bro_quotes: dict[str, tuple[float, float]] = {}
         self._bro_instruments: set[str] = set()
+        self._bro_refusals: dict[tuple[str, str], float] = {}
+        self._bro_flatten_watched: set[str] = set()
 
     # --- Accès simples ----------------------------------------------------------------------------
 
@@ -191,8 +226,29 @@ class BroStrategy(Strategy):
         return self._bro_kill.engaged
 
     def position(self, instrument: str) -> float:
-        """Quantité détenue (négative si vendue à découvert), d'après les exécutions de cette course."""
+        """Quantité détenue (négative si vendue à découvert), d'après les exécutions.
+
+        En live, elle survit au redémarrage (registre gardé sur disque).
+        """
         return self._bro_pnl.position(instrument)
+
+    def pending(self, instrument: str, side: str) -> float:
+        """Quantité de base encore en vol (envoyée, pas encore remplie ni close) dans ce sens."""
+        try:
+            iid = InstrumentId.from_str(instrument)
+        except Exception:  # noqa: BLE001 - nom d'instrument mal formé : rien en vol
+            return 0.0
+        order_side = OrderSide.SELL if _side(side) == "SELL" else OrderSide.BUY
+        total = 0.0
+        for order in self.cache.orders(instrument_id=iid, side=order_side):
+            if order.is_closed:
+                continue
+            leaves = _float(order.leaves_qty) or 0.0
+            if order.is_quote_quantity:
+                reference = self._bro_reference_price(instrument, _side(side))
+                leaves = leaves / reference if reference else math.inf
+            total += leaves
+        return total
 
     def pnl_today(self) -> float:
         """PnL du jour en USD (réalisé + latent)."""
@@ -259,10 +315,55 @@ class BroStrategy(Strategy):
             return None, None
         return iid, self.cache.instrument(iid)
 
-    def _bro_unknown(self, instrument: str) -> Verdict:
-        verdict = refused("UNKNOWN_INSTRUMENT", f"instrument inconnu : {instrument} (plateforme exclue ?)")
-        log.warning("ordre refusé (%s) : %s", verdict.code, verdict.reason)
+    def _bro_refuse(self, code: str, reason: str, instrument: str) -> Verdict:
+        """Refus avant le RiskGuard. Le journal est espacé par (code, instrument), comme le RiskGuard."""
+        verdict = refused(code, reason)
+        key = (code, instrument)
+        now = time.monotonic()
+        last = self._bro_refusals.get(key)
+        if last is None or now - last >= REFUSAL_LOG_EVERY_SECS:
+            self._bro_refusals[key] = now
+            log.warning("ordre refusé (%s) : %s", code, reason)
+        else:
+            log.debug("ordre refusé (%s) : %s", code, reason)
         return verdict
+
+    def _bro_unknown(self, instrument: str) -> Verdict:
+        return self._bro_refuse(
+            "UNKNOWN_INSTRUMENT", f"instrument inconnu : {instrument} (plateforme exclue ?)", instrument
+        )
+
+    def _bro_shape(self, instrument: str, reason: str) -> Verdict:
+        return self._bro_refuse("ORDER_SHAPE", reason, instrument)
+
+    def _bro_quantity(self, instrument: str, found: Any, amount: Any, quote: bool) -> Quantity | Verdict:
+        """Quantité Nautilus à la précision de l'instrument (ou de la monnaie de cotation), ou un refus."""
+        if not _finite_positive(amount):
+            return self._bro_shape(instrument, f"quantité invalide : {amount!r} (nombre fini et positif)")
+        if quote:
+            precision = getattr(found.quote_currency, "precision", found.price_precision)
+        else:
+            precision = found.size_precision
+        try:
+            value = _floor(float(amount), precision)
+            if value <= 0:
+                return self._bro_shape(
+                    instrument, f"quantité {amount!r} trop petite : 0 à la précision {precision}"
+                )
+            return Quantity.from_str(str(value))
+        except (ValueError, OverflowError, InvalidOperation) as exc:
+            return self._bro_shape(instrument, f"quantité {amount!r} refusée : {exc}")
+
+    def _bro_price(self, instrument: str, found: Any, price: Any) -> Any:
+        if not _finite_positive(price):
+            return self._bro_shape(instrument, f"prix invalide : {price!r} (nombre fini et positif)")
+        try:
+            made = found.make_price(float(price))
+        except (ValueError, OverflowError) as exc:
+            return self._bro_shape(instrument, f"prix {price!r} refusé : {exc}")
+        if (_float(made) or 0.0) <= 0:
+            return self._bro_shape(instrument, f"prix {price!r} trop petit pour la précision de l'instrument")
+        return made
 
     def watch(self, instrument: str) -> bool:
         """S'abonne aux cotations de l'instrument (`on_quote`). Rend False s'il est inconnu."""
@@ -282,19 +383,13 @@ class BroStrategy(Strategy):
             f"user-{name}", dt.timedelta(seconds=seconds), callback=lambda _event: self.on_timer(name)
         )
 
-    def _bro_market(self, instrument: str, side: str, amount: float, quote: bool = False) -> Verdict:
+    def _bro_market(self, instrument: str, side: str, amount: Any, quote: bool = False) -> Verdict:
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
-        if amount is None or amount <= 0:
-            verdict = refused("ORDER_SHAPE", f"quantité nulle ou négative : {amount}")
-            log.warning("ordre refusé (%s) : %s", verdict.code, verdict.reason)
-            return verdict
-        if quote:
-            precision = getattr(found.quote_currency, "precision", found.price_precision)
-            quantity = Quantity.from_str(f"{amount:.{precision}f}")
-        else:
-            quantity = found.make_qty(amount)
+        quantity = self._bro_quantity(instrument, found, amount, quote)
+        if isinstance(quantity, Verdict):
+            return quantity
         order_side = OrderSide.SELL if side == "SELL" else OrderSide.BUY
         order = self.order_factory.market(iid, order_side, quantity, quote_quantity=quote)
         return self.submit_order(order)
@@ -316,12 +411,14 @@ class BroStrategy(Strategy):
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
-        if qty is None or qty <= 0 or price is None or price <= 0:
-            verdict = refused("ORDER_SHAPE", f"quantité ou prix invalide : {qty} @ {price}")
-            log.warning("ordre refusé (%s) : %s", verdict.code, verdict.reason)
-            return verdict
+        quantity = self._bro_quantity(instrument, found, qty, quote=False)
+        if isinstance(quantity, Verdict):
+            return quantity
+        made = self._bro_price(instrument, found, price)
+        if isinstance(made, Verdict):
+            return made
         order_side = OrderSide.SELL if _side(side) == "SELL" else OrderSide.BUY
-        order = self.order_factory.limit(iid, order_side, found.make_qty(qty), found.make_price(price))
+        order = self.order_factory.limit(iid, order_side, quantity, made)
         return self.submit_order(order)
 
     def take(self, instrument: str, side: str, qty: float) -> Verdict:
@@ -330,6 +427,8 @@ class BroStrategy(Strategy):
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
+        if not _finite_positive(qty):
+            return self._bro_shape(instrument, f"quantité invalide : {qty!r} (nombre fini et positif)")
         side = _side(side)
         rules = rules_for(str(iid.venue))
         reference = self._bro_reference_price(str(iid), side)
@@ -348,6 +447,8 @@ class BroStrategy(Strategy):
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
+        if not _finite_positive(usd):
+            return self._bro_shape(instrument, f"montant invalide : {usd!r} (nombre fini et positif)")
         rules = rules_for(str(iid.venue))
         if "MARKET" in rules.order_types and rules.quote_buys:
             return self.buy_quote(instrument, usd)
@@ -357,9 +458,9 @@ class BroStrategy(Strategy):
         return self.take(instrument, "BUY", usd / reference)
 
     def _bro_no_price(self, instrument: str) -> Verdict:
-        verdict = refused("NO_USD_PRICE", f"aucune cotation reçue pour {instrument} (appelez watch)")
-        log.warning("ordre refusé (%s) : %s", verdict.code, verdict.reason)
-        return verdict
+        return self._bro_refuse(
+            "NO_USD_PRICE", f"aucune cotation reçue pour {instrument} (appelez watch)", instrument
+        )
 
     # --- Le passage obligé de tout ordre ----------------------------------------------------------
 
@@ -376,7 +477,6 @@ class BroStrategy(Strategy):
         is_quote = bool(order.is_quote_quantity)
         price = _float(getattr(order, "price", None)) if order_type != "MARKET" else None
         notional = self._bro_notional_usd(iid, side, qty, is_quote, price)
-        reduce_only = bool(order.is_reduce_only)
         shape = OrderShape(
             order_type,
             side,
@@ -384,13 +484,13 @@ class BroStrategy(Strategy):
             quote_quantity=qty if is_quote else None,
             price=price,
             notional_usd=notional,
-            reduce_only=reduce_only,
+            reduce_only=bool(order.is_reduce_only),
         )
         verdict = rules_for(venue).check(shape)
         if not verdict.ok:
-            log.warning("ordre refusé (%s) : %s %s : %s", verdict.code, side, iid, verdict.reason)
-            return verdict
-        reduces = reduce_only or self._bro_reduces(iid, side, qty, is_quote)
+            return self._bro_refuse(verdict.code or "ORDER_SHAPE", f"{side} {iid} : {verdict.reason}", iid)
+        # Le drapeau `reduce_only` n'est pas cru : seule la position tenue compte (O-065).
+        reduces = self._bro_reduces(iid, side, qty, is_quote)
         intent = OrderIntent(iid, side, notional, self.name or type(self).__name__, reduces)
         verdict = self._bro_guard.check(intent)
         if not verdict.ok:
@@ -407,34 +507,51 @@ class BroStrategy(Strategy):
     def _bro_reference_price(self, iid: str, side: str) -> float | None:
         quote = self._bro_quotes.get(iid)
         if quote is None:
-            cached = self.cache.quote(InstrumentId.from_str(iid))
+            try:
+                cached = self.cache.quote(InstrumentId.from_str(iid))
+            except Exception:  # noqa: BLE001 - instrument mal formé : pas de prix
+                return None
             if cached is None:
                 return None
             quote = (_float(cached.bid_price) or 0.0, _float(cached.ask_price) or 0.0)
         bid, ask = quote
-        return ask if side == "BUY" else bid
+        reference = ask if side == "BUY" else bid
+        return reference if reference and reference > 0 else None
 
     def _bro_notional_usd(
         self, iid: str, side: str, qty: float, is_quote: bool, price: float | None
     ) -> float | None:
+        """Valeur en USD de l'ordre, jamais sous-estimée (O-061).
+
+        Un achat à cours limité vaut au plus son prix limite : il est rempli à ce prix ou moins cher.
+        Une vente vaut au moins le prix acheteur du marché, car une vente « bradée » à cours limité
+        est remplie à ce prix. Sans cotation, la valeur d'une vente est inconnue (NO_USD_PRICE).
+        """
         _, found = self._bro_resolve(iid)
         if found is None or str(found.quote_currency) not in USD_LIKE:
             return None
         if is_quote:
             return qty
-        reference = price if price is not None else self._bro_reference_price(iid, side)
+        market = self._bro_reference_price(iid, side)
+        if side == "SELL":
+            if market is None:
+                return None
+            reference = max(price, market) if price is not None else market
+        else:
+            reference = price if price is not None else market
         if not reference:
             return None
         multiplier = _float(getattr(found, "multiplier", 1)) or 1.0
         return qty * reference * multiplier
 
     def _bro_reduces(self, iid: str, side: str, qty: float, is_quote: bool) -> bool:
+        """Vrai si la position tenue, moins les ordres du même sens en vol, couvre l'ordre (O-062)."""
         if is_quote:
             return False
         held = self._bro_pnl.position(iid)
-        if side == "SELL":
-            return held > 0 and qty <= held + EPSILON
-        return held < 0 and qty <= -held + EPSILON
+        covered = held if side == "SELL" else -held
+        available = covered - self.pending(iid, side)
+        return available > EPSILON and qty <= available + EPSILON
 
     # --- Travail de BroTrading autour des crochets ------------------------------------------------
 
@@ -452,9 +569,13 @@ class BroStrategy(Strategy):
                 "kill switch posé (%s) : aucun nouvel ordre tant qu'il n'est pas retiré (brotrading unkill)",
                 self._bro_kill.reason,
             )
+            if self._bro_kill.flatten:
+                self._bro_flatten_applied = True
+                self._bro_start_flatten()
 
     def _bro_before_stop(self) -> None:
         self._bro_stopping = True
+        self._bro_flatten_wanted = False
         log.info(
             "bilan de la stratégie : PnL du jour %.2f USD (réalisé %.2f, latent %.2f)",
             *(
@@ -477,12 +598,12 @@ class BroStrategy(Strategy):
         commission = str(event.commission)
         parts = commission.split()
         fee_usd = _float(parts[0]) if len(parts) == 2 and parts[1] in USD_LIKE else 0.0
-        self._bro_pnl.on_fill(
-            iid, side, _float(event.last_qty) or 0.0, _float(event.last_px) or 0.0, fee_usd or 0.0
-        )
         self._bro_instruments.add(iid)
         log.info(
             "ordre rempli : %s %s %s à %s (frais %s)", side, event.last_qty, iid, event.last_px, commission
+        )
+        self._bro_pnl.on_fill(
+            iid, side, _float(event.last_qty) or 0.0, _float(event.last_px) or 0.0, fee_usd or 0.0
         )
 
     def _bro_before_denied(self, event: Any) -> None:
@@ -511,23 +632,70 @@ class BroStrategy(Strategy):
             if engaged and not self._bro_kill_applied:
                 self._bro_kill_applied = True
                 self._bro_apply_kill()
+            elif engaged and not self._bro_flatten_applied and self._bro_kill.flatten:
+                # Kill déjà appliqué, puis reposé avec liquidation (O-063).
+                self._bro_flatten_applied = True
+                log.critical("kill switch : liquidation demandée (%s)", self._bro_kill.reason)
+                self._bro_start_flatten()
             elif not engaged and self._bro_kill_applied:
                 self._bro_kill_applied = False
+                self._bro_flatten_applied = False
+                self._bro_flatten_wanted = False
                 if self._bro_suspended:
                     log.warning("kill switch retiré, mais la stratégie reste suspendue jusqu'au redémarrage")
                 else:
                     log.warning("kill switch retiré : les nouveaux ordres sont de nouveau permis")
+            if self._bro_flatten_wanted:
+                self._bro_flatten_step()
         except Exception:
             log.exception("erreur interne de BroTrading pendant la surveillance du kill switch")
 
     def _bro_apply_kill(self) -> None:
         reason, flatten = self._bro_kill.reason, self._bro_kill.flatten
         log.critical("kill switch posé (%s) : aucun nouvel ordre, ordres ouverts annulés", reason)
+        self._bro_cancel_all()
         if flatten:
-            log.warning("liquidation des positions demandée par le kill switch")
-            self.market_exit()
-        else:
-            self._bro_cancel_all()
+            self._bro_flatten_applied = True
+            self._bro_start_flatten()
+
+    def _bro_start_flatten(self) -> None:
+        log.warning("liquidation des positions demandée par le kill switch")
+        self._bro_cancel_all()
+        self._bro_flatten_wanted = True
+        self._bro_flatten_step()
+
+    def _bro_flatten_step(self) -> None:
+        """Un tour de liquidation : chaque position tenue est soldée par un ordre qui la réduit.
+
+        Repris à chaque tour de surveillance tant qu'il reste une position : un ordre trop gros pour
+        le plafond est découpé, un instrument sans cotation est surveillé puis soldé au tour suivant.
+        """
+        remaining = False
+        for iid, held in sorted(self._bro_pnl.positions().items()):
+            if abs(held) <= EPSILON:
+                continue
+            _, found = self._bro_resolve(iid)
+            if found is not None and _floor(abs(held), found.size_precision) <= 0:
+                continue  # poussière sous le pas de l'instrument : rien à vendre
+            remaining = True
+            side = "SELL" if held > 0 else "BUY"
+            left = abs(held) - self.pending(iid, side)
+            if left <= EPSILON:
+                continue
+            reference = self._bro_reference_price(iid, side)
+            if reference is None:
+                if iid not in self._bro_flatten_watched:
+                    self._bro_flatten_watched.add(iid)
+                    self.watch(iid)
+                continue
+            cap = self.services.risk.max_order_usd * FLATTEN_CHUNK
+            chunk = min(left, cap / reference)
+            verdict = self.take(iid, side, chunk)
+            if not verdict.ok:
+                log.debug("liquidation de %s reportée : %s", iid, verdict.reason)
+        if not remaining:
+            self._bro_flatten_wanted = False
+            log.warning("liquidation terminée : aucune position tenue")
 
     def _bro_cancel_all(self) -> None:
         instruments = set(self._bro_instruments)
@@ -551,7 +719,11 @@ class BroStrategy(Strategy):
         if self._bro_errors >= limit and not self._bro_suspended:
             self._bro_suspended = True
             reason = f"{self._bro_errors} erreurs de stratégie (dernière : {type(exc).__name__}: {exc})"
-            self._bro_kill.engage(reason)
+            try:
+                self._bro_kill.engage(reason)
+            except OSError as error:
+                log.critical("fichier KILL impossible à écrire (%s) : la stratégie est suspendue quand même",
+                             error.strerror or error)
             self._bro_kill_applied = True
             log.critical("kill switch posé (%s) : stratégie suspendue, ordres ouverts annulés", reason)
             self._bro_cancel_all()

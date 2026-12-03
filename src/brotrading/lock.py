@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import errno
 import os
+import tempfile
 from pathlib import Path
 
 # Codes d'erreur d'un verrou déjà tenu : flock (EAGAIN, EWOULDBLOCK), msvcrt.locking (EACCES, EDEADLK).
 _HELD = {errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, getattr(errno, "EDEADLK", -1),
          getattr(errno, "EDEADLOCK", -1)}
+
+
+def wallet_lock_path(address: str) -> Path:
+    """Verrou d'un wallet en live, commun à tous les dossiers de données de la machine (O-041)."""
+    return Path(tempfile.gettempdir()) / f"brotrading-wallet-{address}.lock"
 
 
 class LockError(RuntimeError):

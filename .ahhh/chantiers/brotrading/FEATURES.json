@@ -231,8 +231,8 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "verify --item IT-04 VERT (7 passed, .ahhh/run/verify/20261202T233330Z-item-IT-04.log) ; config strategy: puis --strategy lancent ma_strat sur nœud réel",
-      "maj": "2026-12-02T23:35Z"
+      "preuve": "verify --item IT-04 VERT 2/2 (dont D-022) le 2026-12-03T00:50Z ; .ahhh/run/verify/20261203T005037Z-item-IT-04.log",
+      "maj": "2026-12-03T00:54Z"
     },
     {
       "id": "IT-05",
@@ -245,8 +245,8 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "verify --item IT-05 VERT (28 passed, .ahhh/run/verify/20261202T233351Z-item-IT-05.log) ; mutants garde contournée (3 échecs), kill jamais lu (1), erreurs non comptées (1) sur copie .ahhh/run/tmp/mut2",
-      "maj": "2026-12-02T23:35Z"
+      "preuve": "verify --item IT-05 VERT 2/2 (dont D-022) le 2026-12-03T00:52Z ; .ahhh/run/verify/20261203T005231Z-item-IT-05.log",
+      "maj": "2026-12-03T00:54Z"
     },
     {
       "id": "IT-06",
@@ -259,8 +259,8 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "verify --item IT-06 VERT (3 passed, .ahhh/run/verify/20261202T233406Z-item-IT-06.log) ; run depuis init sans clé : ordre simulé, rempli, arrêt propre, journal fichier sans secret",
-      "maj": "2026-12-02T23:35Z"
+      "preuve": "verify --item IT-06 VERT 2/2 (dont D-022) le 2026-12-03T00:54Z ; .ahhh/run/verify/20261203T005418Z-item-IT-06.log",
+      "maj": "2026-12-03T00:54Z"
     },
     {
       "id": "IT-07",

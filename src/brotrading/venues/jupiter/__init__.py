@@ -88,7 +88,7 @@ class JupiterVenueSpec:
             SandboxExecutionClientFactory,
         )
         from nautilus_trader.execution import MakerTakerFeeModel
-        from nautilus_trader.model import Money, Venue
+        from nautilus_trader.model import AccountType, Money, Venue
 
         from brotrading.venues.jupiter.instruments import currency
 
@@ -107,5 +107,6 @@ class JupiterVenueSpec:
                 venue=Venue(VENUE),
                 starting_balances=list(balances.values()),
                 fee_model=MakerTakerFeeModel(maker_rate=Decimal("0"), taker_rate=Decimal("0")),
+                account_type=AccountType.CASH,  # au comptant : pas de vente à découvert (O-061)
             ),
         )

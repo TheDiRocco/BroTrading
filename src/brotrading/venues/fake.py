@@ -147,7 +147,7 @@ class FakeVenueSpec:
         )
         from nautilus_trader.config import DataClientConfig, InstrumentProviderConfig
         from nautilus_trader.execution import MakerTakerFeeModel
-        from nautilus_trader.model import Money
+        from nautilus_trader.model import AccountType, Money
 
         interval_ms = ctx.config.venues.fake.interval_ms
         balance = Decimal(str(ctx.config.paper.starting_balance_usd))
@@ -163,5 +163,6 @@ class FakeVenueSpec:
                 venue=VENUE,
                 starting_balances=[Money.from_str(f"{balance} USD"), Money(0, Currency.from_str("DEMO"))],
                 fee_model=MakerTakerFeeModel(maker_rate=Decimal("0.001"), taker_rate=Decimal("0.001")),
+                account_type=AccountType.CASH,  # au comptant : pas de vente à découvert (O-061)
             ),
         )
