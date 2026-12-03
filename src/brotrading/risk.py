@@ -179,6 +179,29 @@ class RiskGuard:
 SAVE_WARN_EVERY_SECS = 60.0
 
 
+def kept_positions(data_dir: str | os.PathLike[str]) -> dict[str, float]:
+    """Quantités gardées par le registre live (`<données>/pnl/positions.json`), lues sans rien modifier.
+
+    Fichier absent ou illisible : {} (le registre le met lui-même de côté et pose le kill switch, O-108).
+    Sert à l'adaptateur Kalshi pour comparer ses positions au registre au démarrage (D-032, M4b)."""
+    path = Path(data_dir) / "pnl" / "positions.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    found: dict[str, float] = {}
+    for iid, entry in data.items():
+        try:
+            qty = float(entry["qty"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if math.isfinite(qty) and qty:
+            found[str(iid)] = qty
+    return found
+
+
 class DailyPnl:
     """Registre du PnL du jour en USD : réalisé (gardé sur disque) + latent (positions au dernier prix).
 

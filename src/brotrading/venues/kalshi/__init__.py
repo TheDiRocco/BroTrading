@@ -1,8 +1,8 @@
 """Plateforme Kalshi (lot 5, IT-12 et IT-20, D-026).
 
 - Papier : cotations réelles lues en production sans clé ni signature, exécution simulée par le
-  Sandbox de Nautilus, au comptant en USD. Les frais de Kalshi et la grille de prix ne sont pas
-  simulés.
+  Sandbox de Nautilus, au comptant en USD. La grille de prix est vérifiée par la règle de forme comme
+  en live ; ce qui n'est pas simulé est dit en WARN au démarrage (D-032, R6).
 - Live : hôte de `environment` (démo par défaut), requêtes `/portfolio/*` signées. Identifiant de clé
   par le coffre (`kalshi_api_key_id`), clé privée PEM par `venues.kalshi.private_key_path` ou la
   variable `BROTRADING_KALSHI_PRIVATE_KEY`, jamais par le coffre. Les deux sont masquées dans les
@@ -25,6 +25,13 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("brotrading.kalshi")
 PRIVATE_KEY_ENV = "BROTRADING_KALSHI_PRIVATE_KEY"
+PAPER_LIMITS = (
+    "Kalshi en papier : exécution simulée en local, sans les frais de Kalshi, sans le statut du marché "
+    "(un marché fermé ou suspendu reste ouvert), sans la règle d'un ordre à la fois, sans la profondeur "
+    "du carnet au-delà du meilleur niveau, sans le netting oui/non des positions, sans le règlement à "
+    "l'échéance ; les cotations viennent de la production, alors que le live vise la démo par défaut. "
+    "Seule la grille de prix est vérifiée comme en live."
+)
 
 
 def _secret(ctx: VenueContext, name: str) -> str | None:
@@ -142,6 +149,7 @@ class KalshiVenueSpec:
         from nautilus_trader.execution import MakerTakerFeeModel
         from nautilus_trader.model import AccountType, Currency, Money, Venue
 
+        log.warning(PAPER_LIMITS)
         balance = Decimal(str(ctx.config.paper.starting_balance_usd))
         return builder.add_simulated_exec_client(
             VENUE,

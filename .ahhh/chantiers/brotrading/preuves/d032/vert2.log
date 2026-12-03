@@ -1,0 +1,41 @@
+# D-032 : renfort sur le code corrigé, course 2 (PYTHONPATH=src du worktree, -rfE) ; seul échec : l'oracle gelé jugé faux (voir oracle_signature.txt) ; chaînes d'allure secrète abrégées.
+..........................................F..                            [100%]
+=================================== FAILURES ===================================
+_________________ test_m1_signing_failure_is_rejected_at_once __________________
+
+bench = <function bench.<locals>._make at 0x7ff1cd859a80>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff1ce07be00>
+
+    def test_m1_signing_failure_is_rejected_at_once(bench, monkeypatch):
+        from brotrading.venues.kalshi.auth import KalshiSigner
+    
+        made = bench()
+    
+        async def actions(b: Bench) -> None:
+            def broken(self, message):
+                raise ValueError("clé inutilisable (banc D-032)")
+    
+            monkeypatch.setattr(KalshiSigner, "sign", broken)
+            await b.client._submit_order(SimpleNamespace(order=_limit("O-ACHAT-1", "BUY", "5", "0.4400", "IOC")))
+            await b.until(lambda: b.of("rejected") or b.kill_engaged, timeout=8)
+            await asyncio.sleep(0.5)
+    
+        run = made.run(actions)
+>       assert run.kind("create_order", "orders_list") == [], run.summary()
+E       AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': "ordre non envoyé à Kalshi (signature impossible (ValueError)) : rien n'est parti"})]
+E         journal=[('market', 'ok'), ('balance', None), ('positions', None), ('orders_list', 'ok')]
+E         logs=['INFO solde Kalshi (external-api.demo.kalshi.co) : USD 250', 'INFO aucune position Kalshi', "INFO ordre Kalshi rejeté : ordre non envoyé à Kalshi (signature impossible (ValueError)) : rien n'est parti"]
+E       assert [{'t': 24805....orders', ...}] == []
+E         
+E         Left contains one more item: {'t': 24805.305702713, 'method': 'GET', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/orders', ...}
+E         Use -v to get more diff
+
+tests/acceptance/test_d032_renfort.py:1161: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.kalshi:execution.py:247 solde Kalshi (external-api.demo.kalshi.co) : USD 250
+INFO     brotrading.kalshi:execution.py:310 aucune position Kalshi
+INFO     brotrading.kalshi:execution.py:527 ordre Kalshi rejeté : ordre non envoyé à Kalshi (signature impossible (ValueError)) : rien n'est parti
+=========================== short test summary info ============================
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_signing_failure_is_rejected_at_once
+1 failed, 44 passed in 945.92s (0:15:45)
+# début 07:46:27Z, fin 08:02:13Z, rc=1

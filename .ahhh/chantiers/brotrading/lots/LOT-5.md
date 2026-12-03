@@ -21,7 +21,7 @@
    - positions et solde ;
    - rapports de réconciliation.
 6. Ouvrir le côté opposé d'une position existante (YES contre NO) est refusé par les règles, en papier comme en live.
-7. Une réponse inconnue est un rejet explicite. L'identifiant de clé et le PEM n'apparaissent dans aucun journal.
+7. Une réponse inconnue n'est un rejet net que si rien n'a pu partir (signature impossible, connexion jamais établie) ou si Kalshi a refusé à coup sûr (400, 401, 403, 422, 429 ; 409 et 404 après deux lectures où l'ordre est absent). Un envoi qui a pu partir est cherché par son `client_order_id` pendant au moins 30 s : trouvé, il est suivi ; sinon statut inconnu, kill switch et CRITICAL (D-024, D-032, m9). L'identifiant de clé, le PEM et les signatures n'apparaissent dans aucun journal.
 
 ## Commandes de preuve
 - `uv run python scripts/verify.py --item IT-12`, puis `--item IT-20`

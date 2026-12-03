@@ -8,12 +8,16 @@ reste frais même après une attente du limiteur. Un seul limiteur par client es
 (données et ordres) ; un 429 le met en pause pour tous.
 
 Lectures (`_read`) : nouveaux essais bornés sur réseau, 429 et 5xx. Envois et lectures de suivi
-(`once`) : un seul envoi, jamais de nouvel essai ; l'issue est classée par l'exécution (I4). Ni
-l'identifiant de clé ni la signature n'apparaissent dans un message.
+(`once`) : un seul envoi, jamais de nouvel essai ; l'issue est classée par l'exécution (I4). `once`
+dit si la requête a pu partir : une signature impossible, un échec de connexion ou un `ConnectTimeout`
+n'ont rien envoyé (D-032, M1). Sa garde (`guard`) passe juste après l'attente du limiteur, avant la
+signature et l'envoi (D-032, m1). Ni l'identifiant de clé ni la signature n'apparaissent dans un
+message.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -55,6 +59,7 @@ class Reply:
     body: dict[str, Any] = field(default_factory=dict)
     error: str = ""
     readable: bool = True  # faux si le corps n'est pas un objet JSON
+    sent: bool = True  # faux si rien n'a pu partir (signature impossible, connexion jamais établie)
 
 
 def error_text(response: httpx.Response) -> str:
@@ -198,14 +203,24 @@ class KalshiHttp:
         path: str,
         params: dict[str, Any] | None = None,
         payload: dict[str, Any] | None = None,
+        guard: Callable[[], None] | None = None,
     ) -> Reply:
-        """Un seul envoi, sans nouvel essai (même sur 429). Ne lève jamais."""
+        """Un seul envoi, sans nouvel essai (même sur 429). Ne lève que si `guard` lève : la garde passe
+        après l'attente du limiteur, juste avant la signature et l'envoi, et peut encore tout arrêter."""
+        await self._limiter.wait()
+        if guard is not None:
+            guard()
         try:
-            response = await self._send(method, path, params, payload)
+            headers = self._headers(method, path)  # signé après l'attente : horodatage frais
+        except Exception as exc:  # noqa: BLE001 - signature impossible : rien n'est parti
+            why = str(exc) if isinstance(exc, KalshiError) else f"signature impossible ({type(exc).__name__})"
+            return Reply(None, error=mask_secrets(why), sent=False)
+        try:
+            response = await self._client.request(method, path, params=params, json=payload, headers=headers)
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            return Reply(None, error=f"connexion impossible ({type(exc).__name__})", sent=False)
         except httpx.TransportError as exc:
             return Reply(None, error=f"erreur réseau ({type(exc).__name__})")
-        except KalshiError as exc:
-            return Reply(None, error=str(exc))
         if response.status_code == 429:
             wait = wait_hint(response.headers)
             self._limiter.pause(_backoff(0) if wait is None else wait)
@@ -217,8 +232,8 @@ class KalshiHttp:
         error = "" if response.status_code < 400 else error_text(response)
         return Reply(response.status_code, body if readable else {}, error, readable)
 
-    async def create_order(self, payload: dict[str, Any]) -> Reply:
-        return await self.once("POST", "/portfolio/events/orders", payload=payload)
+    async def create_order(self, payload: dict[str, Any], guard: Callable[[], None] | None = None) -> Reply:
+        return await self.once("POST", "/portfolio/events/orders", payload=payload, guard=guard)
 
     async def cancel_order(self, order_id: str, ticker: str, exchange_index: int) -> Reply:
         params = {**self._shard(exchange_index), "market_ticker": ticker}
@@ -227,8 +242,15 @@ class KalshiHttp:
     async def order(self, order_id: str) -> Reply:
         return await self.once("GET", f"/portfolio/orders/{order_id}")
 
-    async def orders_for(self, ticker: str, exchange_index: int) -> Reply:
+    async def orders_for(
+        self, ticker: str, exchange_index: int, min_ts: int | None = None, cursor: str | None = None
+    ) -> Reply:
+        """Une page des ordres du ticker, créés depuis `min_ts` (secondes Unix) si donné."""
         params = {"ticker": ticker, "limit": str(PAGE_LIMIT), **self._shard(exchange_index)}
+        if min_ts is not None:
+            params["min_ts"] = str(min_ts)
+        if cursor:
+            params["cursor"] = cursor
         return await self.once("GET", "/portfolio/orders", params)
 
     async def fills_for(self, order_id: str, exchange_index: int) -> Reply:
