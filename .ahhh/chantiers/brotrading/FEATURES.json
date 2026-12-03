@@ -138,6 +138,12 @@
       "chemin": "tests/acceptance/test_d020_renfort_lot1.py",
       "sha256": "d33fbfa1ee686963b6c1279c202cf1942a8b852f0645656aaa821c3687f27f57",
       "gele": "2026-12-02 (lot 2, ajouté par D-020)"
+    },
+    {
+      "item": "IT-04, IT-05, IT-06, IT-01, IT-03, IT-18",
+      "chemin": "tests/acceptance/test_d022_renfort_lot2.py",
+      "sha256": "20a4fa6921d6e38e72f160272968063d59f118829e11ec6046f5c867764de68b",
+      "gele": "2026-12-03 (lot 2, ajouté par D-022 ; 20 rouges sur l'ancien code)"
     }
   ],
   "items": [
@@ -220,7 +226,8 @@
       "critere": "CA-2",
       "description": "Changer de stratégie = changer un nom (`strategy:`, `--strategy`, fichier dans `strategies/`) ; `strategies list` montre intégrées et maison ; une classe qui n'hérite pas de `BroStrategy` est refusée ; les Params sont validés.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it04_strategies.py -q"
+        "uv run pytest tests/acceptance/test_it04_strategies.py -q",
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -233,7 +240,8 @@
       "critere": "CA-10",
       "description": "Avant tout appel au marché, les règles de plateforme puis le RiskGuard refusent et journalisent : ordre > max_order_usd, hors liste blanche, perte du jour (réalisé + latent) dépassée, kill switch posé, forme d'ordre invalide (même verdict papier/live) ; kill = cancel_all_orders ; 3 erreurs de stratégie = kill ; une stratégie hostile qui appelle `Strategy.submit_order` est bornée par `LiveRiskEngineConfig.max_notional_per_order`.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it05_risk.py -q"
+        "uv run pytest tests/acceptance/test_it05_risk.py -q",
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -246,7 +254,8 @@
       "critere": "CA-1",
       "description": "`brotrading run` en papier sans aucune clé (FAKE + stratégie intégrée) passe des ordres simulés, journalise ses décisions en français sans secret, exclut avec WARN une plateforme activée sans prérequis, et s'arrête proprement après `--duration`.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q"
+        "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q",
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,

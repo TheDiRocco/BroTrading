@@ -60,6 +60,7 @@
 | D-021 | D | Lot 3 : point d'injection `brotrading.net.TRANSPORT`, schéma `venues.jupiter`, papier sans clé, live avec le wallet seul | acceptée par délégation | 2026-12-02 |
 | O-050 à O-060 | O | Pré-mortem du lot 3 (Jupiter Swap) : 11 causes d'échec, toutes outillées sauf O-058 | accommodées (O-058 en part) | 2026-12-02 |
 | O-061 à O-076 | O | Relecture indépendante du lot 2 : 2 bloquants, 5 majeurs, 10 mineurs, 5 survivants de D-020 | en cours de correction | 2026-12-03 |
+| D-022 | D | Renfort des oracles du lot 2 et des survivants de D-020 (`test_d022_renfort_lot2.py`), gelé avant le code | acceptée par délégation | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -653,3 +654,27 @@ Question : « dans 3 mois, le swap Jupiter a perdu de l'argent ou n'a jamais mar
 | O-058 | Doublures fidèles à la spec mais pas à l'API réelle (R-001 à R-003) | Formes tirées de la spec ; preuve réelle par `doctor --deep` (signature à blanc) puis un petit swap, gestes de l'humain. **Non accommodée localement** : le proxy refuse `api.jup.ag` | — (GESTES_PROD) |
 | O-059 | RPC de soldes en panne au démarrage : ordres sur un compte inconnu | Sans état de compte, aucun ordre (refus net) ; nouvel essai périodique, ERROR lisible | test unitaire du lot |
 | O-060 | Papier sur données Jupiter avec un solde en USD au lieu d'USDC : ordres refusés | Sandbox JUPITER crédité dans la monnaie de cotation des paires | IT-07 (achat puis vente en papier) |
+
+## Relecture indépendante du lot 2 (rapport reçu à 2026-12-03T00:11Z)
+
+Verdict du relecteur : « non conforme » à `cd88cb3`. Ses scripts sont dans le scratchpad de la session, sous `review-lot2/`.
+
+### D-022 · Renfort des oracles du lot 2 · acceptée par délégation · 2026-12-03T00:37Z
+- **Constat** : le relecteur a trouvé deux bloquants et cinq majeurs (O-061 à O-067). Il a aussi fait passer six versions fausses du code à travers les oracles du lot 2, et cinq à travers D-020 (O-068).
+- **Décision** :
+  - un nouveau fichier, `tests/acceptance/test_d022_renfort_lot2.py`, de 31 cas. Aucun oracle existant n'est modifié ;
+  - il s'ajoute à la vérification de IT-04, IT-05 et IT-06 ;
+  - il fixe aussi quelques compléments de contrat, listés ci-dessous.
+- **Compléments de contrat** :
+  - `DailyPnl(..., keep_positions=True)` en live ;
+  - `brotrading.lock.wallet_lock_path(adresse)` ;
+  - `--duration` fini et positif ;
+  - SIGTERM arrête proprement ;
+  - les codes de refus `UNKNOWN_INSTRUMENT` et `STOPPING` s'ajoutent à D-017 (O-076).
+- **Preuve du rouge** (ancien code, `0bc6199` + lot 3) :
+  - 20 échecs sur 27 cas lancés (`.ahhh/run/tmp/d022/rouge_avant.txt`) ;
+  - `--duration=0` et `-1` sont rouges ;
+  - `nan` et `inf` n'ont pas été lancés sur l'ancien code, car `inf` tourne sans fin ;
+  - les 8 cas verts sur l'ancien code tuent chacun une version fausse citée par le relecteur : PnL sans latent, exécutions non enregistrées, ordres après l'arrêt, kill à la première erreur, live sans `--live`, CI filtrée, verrou, réaffichage, `sys.exit`.
+- **Empreinte** : sha256 `20a4fa6921d6e38e72f160272968063d59f118829e11ec6046f5c867764de68b`. Copie gelée : `.ahhh/run/tmp/d022/test_d022_gele.py`.
+- **Coût de retour** : faible. Le fichier est autonome.
