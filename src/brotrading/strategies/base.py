@@ -435,6 +435,14 @@ class BroStrategy(Strategy):
     def _bro_price(self, instrument: str, found: Any, price: Any) -> Any:
         if not _finite_positive(price):
             return self._bro_shape(instrument, f"prix invalide : {price!r} (nombre fini et positif)")
+        precision = int(found.price_precision)
+        exponent = Decimal(str(float(price))).normalize().as_tuple().exponent
+        if isinstance(exponent, int) and -exponent > precision:
+            # Jamais arrondi en silence (D-036, D) : un prix plus fin que l'instrument est refusé.
+            return self._bro_shape(
+                instrument,
+                f"prix {price!r} hors de la grille : {precision} décimale(s) au plus pour {instrument}",
+            )
         try:
             if rules_for(str(found.id.venue)).exact_prices:
                 # Jamais arrondi à la grille en silence : les règles refusent un prix hors grille (D-029).
@@ -566,6 +574,31 @@ class BroStrategy(Strategy):
             coid = ClientOrderId(coid)
         super().cancel_order(coid, client_id=client_id, params=params)
 
+    def modify_order(self, *args: Any, **kwargs: Any) -> Verdict:  # type: ignore[override]
+        """Refusé (D-036, A) : une modification ne passerait ni par les règles, ni par les limites de
+        risque, ni par le kill switch, et sur Polymarket elle signe un nouvel ordre."""
+        return self._bro_refuse(
+            "ORDER_SHAPE",
+            "modification d'ordre refusée : annulez l'ordre (`cancel_order`) puis passez-en un nouveau "
+            "(BroTrading contrôle chaque ordre)",
+            "modify_order",
+        )
+
+    def modify_orders(self, *args: Any, **kwargs: Any) -> Verdict:  # type: ignore[override]
+        """Refusé (D-036, A), comme `modify_order`."""
+        return self._bro_refuse(
+            "ORDER_SHAPE",
+            "modification d'ordres refusée : annulez les ordres puis passez-en de nouveaux "
+            "(BroTrading contrôle chaque ordre)",
+            "modify_orders",
+        )
+
+    def submit_order_list(self, *args: Any, **kwargs: Any) -> Verdict:  # type: ignore[override]
+        """Refusé (D-036, A) : une liste d'ordres ne passerait pas par les contrôles de chaque ordre."""
+        return self._bro_refuse(
+            "ORDER_SHAPE", "liste d'ordres refusée : passez les ordres un par un", "submit_order_list"
+        )
+
     def _bro_no_price(self, instrument: str) -> Verdict:
         return self._bro_refuse(
             "NO_USD_PRICE", f"aucune cotation reçue pour {instrument} (appelez watch)", instrument
@@ -598,6 +631,7 @@ class BroStrategy(Strategy):
             time_in_force=str(order.time_in_force).upper().rsplit(".", 1)[-1],
             tick=tick,
             min_size=min_size,
+            ask=(self._bro_quotes.get(iid) or (None, None))[1],
             **self._bro_holdings(iid, venue),
         )
         verdict = rules_for(venue).check(shape)
@@ -739,6 +773,7 @@ class BroStrategy(Strategy):
     def _bro_before_stop(self) -> None:
         self._bro_stopping = True
         self._bro_flatten_wanted = False
+        self._bro_cancel_own_at_stop()
         log.info(
             "bilan de la stratégie : PnL du jour %.2f USD (réalisé %.2f, latent %.2f)",
             *(
@@ -938,6 +973,23 @@ class BroStrategy(Strategy):
                 iid, failures, reason, self._bro_pnl.position(iid),
             )
 
+    def _bro_cancel_own_at_stop(self) -> None:
+        """À l'arrêt, les ordres ouverts de la stratégie sont annulés sur toutes les plateformes, avant
+        l'arrêt du nœud : aucun ordre GTC laissé au repos sans surveillance (D-036, B)."""
+        try:
+            mine = [o for o in self.cache.orders_open() if str(o.strategy_id) == str(self.strategy_id)]
+        except Exception:
+            log.exception("lecture des ordres ouverts impossible à l'arrêt")
+            return
+        if not mine:
+            return
+        log.info("arrêt : annulation de %d ordre(s) ouvert(s)", len(mine))
+        for order in mine:
+            try:
+                self.cancel_order(order)
+            except Exception:
+                log.exception("annulation de l'ordre %s impossible à l'arrêt", order.client_order_id)
+
     def _bro_cancel_all(self) -> None:
         instruments = set(self._bro_instruments)
         try:
@@ -947,7 +999,8 @@ class BroStrategy(Strategy):
             log.exception("lecture des ordres ouverts impossible")
         for instrument in sorted(instruments):
             try:
-                self.cancel_all_orders(InstrumentId.from_str(instrument))
+                # Toute stratégie : un ordre retrouvé au démarrage (EXTERNAL) est annulé aussi (D-036, C).
+                self.cancel_all_orders(InstrumentId.from_str(instrument), strategy_only=False)
             except Exception:
                 log.exception("annulation des ordres de %s impossible", instrument)
 

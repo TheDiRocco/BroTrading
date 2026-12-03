@@ -41,6 +41,7 @@ class OrderShape:
     time_in_force: str | None = None  # « GTC », « IOC », « FOK »… (ordres à cours limité)
     tick: float | None = None  # pas de prix de l'instrument
     min_size: float | None = None  # taille minimale d'un achat annoncée par la plateforme
+    ask: float | None = None  # prix vendeur de la dernière cotation (achat « marchand » s'il est atteint)
 
 
 def _positive(value: float | None) -> bool:
@@ -217,11 +218,14 @@ class PolymarketRules(_BinaryPriceRules):
                 CODE, f"POLYMARKET : achat de {quantity:g} parts, minimum {shape.min_size:g} pour ce marché"
             )
         immediate = str(shape.time_in_force or "").upper() in ("IOC", "FOK")
+        # Achat « marchand » : son prix atteint le prix vendeur coté, quelle que soit sa durée (D-036, E).
+        marketable = _positive(shape.ask) and price >= (shape.ask or 0.0) - EPSILON
         notional = quantity * price
-        if immediate and notional < POLYMARKET_MIN_IMMEDIATE_BUY - EPSILON:
+        if (immediate or marketable) and notional < POLYMARKET_MIN_IMMEDIATE_BUY - EPSILON:
+            kind = "immédiat (IOC ou FOK)" if immediate else "marchand (au prix vendeur ou au-dessus)"
             return refused(
                 CODE,
-                f"POLYMARKET : un achat immédiat (IOC ou FOK) engage au moins "
+                f"POLYMARKET : un achat {kind} engage au moins "
                 f"{POLYMARKET_MIN_IMMEDIATE_BUY:g} pUSD ({notional:.4g} pUSD ici)",
             )
         return ACCEPTED
