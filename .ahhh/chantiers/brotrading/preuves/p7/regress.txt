@@ -1,0 +1,38 @@
+# Non-régression complète sur 0f74f2a (worktree détaché propre : /tmp/claude-0/-home-user-BroTrading/165c273c-b234-5fbe-a4cc-375086c3cfe3/scratchpad/regress-0f74f2a), lancée 2026-12-03T09:35Z
+# brotrading importé depuis : /tmp/claude-0/-home-user-BroTrading/165c273c-b234-5fbe-a4cc-375086c3cfe3/scratchpad/regress-0f74f2a/src/brotrading/__init__.py
+# PYTHONPATH=<copie>/src BROTRADING_KEYRING=memory .venv/bin/python -m pytest <fichier> -q -p no:cacheprovider
+test_d020_renfort_lot1 rc=0 479s | 22 passed in 0.53s
+test_d022_renfort_lot2 rc=0 101s | 31 passed in 94.51s (0:01:34)
+test_d024_renfort_lot2 rc=0 108s | 27 passed in 76.64s (0:01:16)
+test_d024_renfort_lot3 rc=0 1503s | 41 passed in 555.00s (0:09:15)
+test_d027_renfort rc=0 790s | 59 passed in 279.11s (0:04:39)
+test_d032_renfort rc=1 1010s | 1 failed, 44 passed in 945.24s (0:15:45)
+test_d036_renfort rc=0 103s | 24 passed in 97.71s (0:01:37)
+test_d037_renfort rc=0 82s | 79 passed, 1 skipped in 76.90s (0:01:16)
+test_d038_renfort rc=0 12s | 15 passed in 6.83s
+test_it00_socle rc=0 2s | 6 passed in 1.50s
+test_it01_config rc=0 1s | 10 passed in 0.48s
+test_it02_wallet rc=0 5s | 8 passed in 0.37s
+test_it03_modes rc=0 1s | 11 passed in 0.47s
+test_it04_strategies rc=0 8s | 7 passed in 8.01s
+test_it05_risk rc=0 22s | 28 passed in 21.61s
+test_it06_paper_e2e rc=0 15s | 3 passed in 14.88s
+test_it07_jupiter_data rc=0 19s | 11 passed in 13.25s
+test_it08_jupiter_exec rc=0 188s | 10 passed in 183.99s (0:03:03)
+test_it09_jupiter_predict_data rc=0 40s | 12 passed in 34.33s
+test_it10_jupiter_predict_exec rc=0 364s | 18 passed in 359.40s (0:05:59)
+test_it11_polymarket rc=0 36s | 22 passed in 35.04s
+test_it12_kalshi_data rc=0 96s | 22 passed in 95.15s (0:01:35)
+test_it13_tv_webhook rc=0 33s | 28 passed in 32.44s
+test_it14_tv_ta rc=0 19s | 8 passed in 12.07s
+test_it15_research rc=0 20s | 12 passed in 13.10s
+test_it16_doctor rc=0 15s | 55 passed in 7.88s
+test_it17_docs rc=0 6s | 25 passed in 5.63s
+test_it18_windows rc=0 1s | 3 passed in 0.03s
+test_it19_polymarket_setup rc=0 1s | 12 passed in 1.13s
+test_it20_kalshi_exec rc=0 476s | 22 passed in 475.51s (0:07:55)
+# fin 2026-12-03T11:08Z
+# Lecture : 30 fichiers ; 29 verts ; test_d032_renfort : 1 échec = test_m1_signing_failure_is_rejected_at_once, l'oracle gelé faux
+#   corrigé par D-039 après 0f74f2a (a2bfc0f) ; avec D-039 : test_d032_renfort 45 passed, IT-20 22 passed (preuves/d032/vert_d039.txt).
+# Empreintes : 42 oracles égaux à FEATURES ; 2 différents, attendus (test_d032_renfort.py et test_it20_kalshi_exec.py, re-gelés par D-039).
+# Durées longues de d020, d024_lot3, d027, d032 : attente du verrou de la file sérialisée (autres agents), pas la course elle-même.
