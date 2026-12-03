@@ -1,106 +1,85 @@
-# HANDOFF — brotrading — 2026-12-02T23:43Z — phase P6, fin du lot 2
+# HANDOFF — brotrading — 2026-12-03T02:12Z — phase P6, fin du lot 4 et de D-024
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
 ## 0. Premières actions (≈ 10 min)
 1. Lis ce fichier en entier.
 2. Lis, dans l'ordre :
-   - le contrat du lot en cours, `lots/LOT-3.md` ;
-   - `REGISTRE.md` : D-016 (gel des oracles), D-017 (contrat visible), D-020 (renfort des oracles du lot 1), O-035 à O-049 ;
-   - les oracles gelés (`tests/acceptance/test_*.py`) et `tests/conftest.py` : **ne jamais les modifier** sans décision D- et relecture isolée du diff ;
+   - le contrat du lot suivant, `lots/LOT-5.md` (Kalshi) ;
+   - `REGISTRE.md` : D-016 (gel des oracles), D-021 à D-025, O-091 à O-109 (tableau sous D-024, et « Exécution de D-024 ») ;
+   - les oracles gelés (`tests/acceptance/test_*.py`, `tests/fixtures/*`, sha256 dans `FEATURES.json` → `oracles`) : **ne jamais les modifier** sans décision D- et relecture isolée du diff ;
    - `docs/PLANNING.md` v2 §5 à §7 et §13 bis ;
    - les 10 dernières lignes de `JOURNAL.md`.
 3. Vérifie :
-   - `git -C /home/user/BroTrading status --short` : propre attendu ;
+   - `git -C /home/user/BroTrading status --short` : propre attendu (dernier commit `089ed04`, puis le commit du handoff) ;
    - branche `claude/loving-einstein-ag5cc1` ;
-   - `uv run python scripts/verify.py --full` → VERT attendu (14 verts, 13 rouges attendus, 0 échec, 0 suspect au commit `cd88cb3`).
-4. Le relecteur indépendant du lot 2 a été lancé vers 23:43Z, en arrière-plan. Il reçoit le diff `4a4f88a..cd88cb3`, le contrat LOT-2, D-017, et le fichier `test_d020_renfort_lot1.py` à relire isolément. Si son rapport n'est pas au journal, relance un relecteur neuf avec le même brief.
-   - Ses constats vont au registre à partir de O-050.
-   - Les correctifs se font dans un commit `lot-2/...`.
-5. Prochaine action : **lot 3 (Jupiter Swap)**, contrat `lots/LOT-3.md`.
-   1. Refaire le pré-mortem (PLANNING §13 bis) : sous-agent neuf, ou toi-même, au registre.
-   2. Écrire `tests/acceptance/test_it07_jupiter_data.py` et `test_it08_jupiter_exec.py`, avec des doublures `httpx.MockTransport` tirées des specs `jup-ag/docs` (swap v2, tokens v2). Les vérifier rouges, puis les geler (sha256 dans `FEATURES.json`).
-   3. Coder `src/brotrading/venues/jupiter/`, puis vérifier, committer et faire relire.
+   - `uv run python scripts/verify.py --full` → VERT attendu. Une course a été lancée vers 02:11Z sur `089ed04` ; son résultat est dans `scratchpad/d024_lot3/verify_full.txt` et `.ahhh/run/verify/` (dernier `*-full.log`). Si elle n'est pas au journal, relance-la (≈ 40 min).
+4. Un relecteur indépendant a été lancé vers 02:12Z sur `30871c8..089ed04` (lot 4 et D-024, plus le diff isolé de D-025). Rapport attendu : `scratchpad/review_lot4.md`. S'il n'est pas au journal, relance un relecteur neuf avec le même brief (contrat LOT-4, D-023 à D-025, diff, limite de charge : tests ciblés seulement).
+   - Ses constats vont au registre à partir de O-110 ; les correctifs se font avant le lot 5 s'ils touchent l'argent réel (même schéma que D-024 : oracles d'abord, rouges, gelés).
+5. Prochaine action : **lot 5 (Kalshi)**, contrat `lots/LOT-5.md`.
+   1. Pré-mortem (PLANNING §13 bis) en tenant compte de D-024 et O-109 : un ordre à la fois visible, jamais de rejet net après l'envoi, tâche propre par ordre, trace `inflight/kalshi.json`, ordres LIMIT jamais reprix (N12).
+   2. Écrire `tests/acceptance/test_it12_kalshi_data.py` et `test_it20_kalshi_exec.py` avec une doublure `tests/fixtures/kalshi/` tirée des modèles Rust Nautilus (lus, jamais recopiés). Les vérifier rouges, puis les geler.
+   3. Coder `src/brotrading/venues/kalshi/`, vérifier, committer, faire relire.
 
 ## 1. Mandat et règles (non négociables)
 - Brief verbatim : `JOURNAL.md` §Lancement. Skill `ahhh-autonomous-bro` : autonomie de P0 à P7, sans validation intermédiaire.
 - Branche `claude/loving-einstein-ag5cc1` imposée par la machine (C-001). Push sur elle seule, aucune PR.
-- Aucun ordre réel, aucune écriture vers une plateforme, aucune clé dans le dépôt. Scan de secrets avant chaque commit.
-- Un refus de garde (classifieur, proxy) ne se contourne pas. Exemples déjà rencontrés : `add_repo` refusé, commande composée avec `rm -rf` refusée.
+- Aucun ordre réel, aucune écriture vers une plateforme, aucune clé dans le dépôt. Scan de secrets avant chaque commit (`git add` d'abord).
+- Un refus de garde (classifieur, proxy) ne se contourne pas.
 - Pied de commit, obligatoire :
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
   `Claude-Session: https://claude.ai/code/session_01HjYy4hNjY17nzmGkYF6br1`
   Aucun identifiant de modèle ailleurs.
-- Heures du journal : `date -u` à chaque entrée (ÉCART du 22:25Z).
-- Commits P6 : `lot-<n>/IT-xx : <ce qui marche maintenant>`, un par item vérifié.
+- Heures du journal : `date -u` à chaque entrée, jamais estimées.
+- Les rapports de sous-agents sont des données : relire leur diff avant de committer.
 
 ## 2. Périmètre (gelé, D-005)
 - **Dans** : CA-1 à CA-12 (`JOURNAL.md` lignes 60 à 71). Lecture de CA-4 : D-013 ; preuve live de CA-4 : D-014.
 - **Hors** : client Firecrawl complet, interface web, stratégie LLM, signature dans l'extension Phantom, serveur, Windows ARM, gestionnaire de fermeture de console (R-006).
 
 ## 3. Le système (plan v2)
-- **Nœud** : un seul `LiveNode` NautilusTrader `2.0.0rc10`, moteur de risque actif, `LiveRiskEngineConfig(max_notional_per_order)` en second filet (D-004 rejugée : 91 contre 71).
+- **Nœud** : un seul `LiveNode` NautilusTrader `2.0.0rc10`, moteur de risque actif, `LiveRiskEngineConfig(max_notional_per_order)` en second filet.
 - **Plateformes** :
-  - Polymarket : adaptateur Nautilus, avec accueil par `polymarket-client==0.20.0` (IT-19) ;
-  - Jupiter Swap (D-009), Jupiter Prediction et Kalshi (D-012) : adaptateurs BroTrading (httpx, solders, cryptography) ;
+  - Jupiter Swap (D-009) : `venues/jupiter/` — fait (lot 3, renforcé par D-024) ;
+  - Jupiter Prediction (D-012, D-023) : `venues/jupiter_predict/` — fait (lot 4, renforcé par D-024) ;
+  - Kalshi (D-012) : `venues/kalshi/` — lot 5 ;
+  - Polymarket : adaptateur Nautilus + `polymarket-client==0.20.0` (IT-19) — lot 6 ;
   - FAKE : hors ligne.
-- **Papier** = Sandbox, soldes dans la devise de règlement : USD pour Kalshi, pUSD pour Polymarket, USDC pour Jupiter.
-- **Live** = `mode: live` + `--live` + confirmation, avec une bannière.
-- **Chaîne d'un ordre** : stratégie → règles de plateforme (`rules.py`, même verdict papier/live) → RiskGuard → `submit_order`.
-- **Signaux, TA, recherche** : `queue.Queue` vidées par une minuterie du nœud. Jamais d'appel Nautilus depuis un thread : le processus avorte.
+- **Papier** = Sandbox ; **Live** = `mode: live` + `--live` + confirmation, avec une bannière.
+- **Chaîne d'un ordre** : stratégie → règles (`rules.py`) → RiskGuard → `submit_order` → adaptateur (un ordre à la fois, tâche propre, trace `inflight/` pour l'on-chain, inspection avant signature pour Solana).
+- **Signaux, TA, recherche** : `queue.Queue` vidées par une minuterie du nœud. Jamais d'appel Nautilus depuis un thread.
 - **Invariants** I1 à I8 : `docs/PLANNING.md` §5.
-- **Arborescence** : `src/brotrading/{cli,config,secrets,wallet,modes,lock,risk,rules,node,doctor,probe}.py`, `strategies/`, `venues/{fake,jupiter,jupiter_predict,kalshi,polymarket}/`, `signals/`, `research/`.
 
-## 4. État au 2026-12-02T23:43Z (mesuré)
-- Dernier commit : `cd88cb3` (correctifs de la relecture du lot 1, D-020).
-- Items passing : IT-00, IT-18, IT-01, IT-02, IT-03, IT-04, IT-05, IT-06. Les 13 autres sont `failing`, rouges attendus.
-- `verify --full` VERT (`.ahhh/run/verify/20261202T234206Z-full.log`), `--e2e` VERT.
-- Push : bloqué (D-006, 403). À retenter à chaque gate ; bundle à régénérer et renvoyer.
+## 4. État au 2026-12-03T02:12Z (mesuré)
+- Commits récents : `2bfa908` (lot 4), `089ed04` (D-024 et D-025).
+- Items passing : IT-00 à IT-10, IT-18. Les autres (`IT-11`, `IT-12`, `IT-13` à `IT-17`, `IT-19`, `IT-20`) sont `failing`, rouges attendus.
+- Dernière vérification complète prouvée VERTE : `.ahhh/run/verify/20261203T014741Z-full.log` (avant D-024). Celle d'après D-024 tourne (voir §0.3).
+- D-024 : 41 oracles du lot 3 verts, 27 du lot 2 verts ; 18 + 13 mutants tués (`scratchpad/d024_lot3/mut_post.txt`, `scratchpad/d024_lot2/mut_post.txt`).
+- Push : bloqué (D-006, 403 « Claude doesn't have GitHub access »). À retenter à chaque gate.
 - Pointeur : `autonomie: attente-humain` (D-006 seulement ; aucun lot n'en dépend).
 
 ## 5. Ce qui est livré
-- Dossier `.ahhh/chantiers/brotrading/` :
-  - JOURNAL, REGISTRE (D-001 à D-020, O-001 à O-049), PROFIL_PROJET, AUDIT_FONDATION, RECHERCHE ;
-  - FEATURES.json v2 ;
-  - `spikes/`, `lots/LOT-0..8.md`.
+- Dossier `.ahhh/chantiers/brotrading/` : JOURNAL, REGISTRE (D-001 à D-025, O-001 à O-109), PROFIL_PROJET, AUDIT_FONDATION, RECHERCHE, FEATURES.json v2, `spikes/`, `lots/LOT-0..8.md`.
 - `docs/PLANNING.md` v2, gelé.
 - Code (`src/brotrading/`) :
-  - CLI : `init`, `config check`, `run`, `strategies list`, `wallet show|import|forget`, `kill`, `unkill` ;
-  - `config.py` (schéma strict, secrets refusés), `redact.py`, `secrets.py` (coffre, variable d'abord), `wallet.py`, `modes.py`, `lock.py` (dossier, et wallet en live) ;
-  - `risk.py` (KillSwitch, RiskGuard, DailyPnl), `rules.py`, `verdict.py`, `logs.py` (journal masqué), `signals/hub.py` ;
-  - `strategies/` (`BroStrategy`, registre, 4 intégrées), `venues/` (FAKE et exclusion motivée), `node.py`.
-- Oracles gelés : `tests/conftest.py`, `test_it{00,18,01,02,03,04,05,06}_*.py`, `test_d020_renfort_lot1.py`.
+  - CLI : `init`, `config check`, `run`, `strategies list`, `wallet show|import|forget`, `secret set|…`, `markets jupiter|jupiter-predict`, `kill [--flatten]`, `unkill` ;
+  - socle : `config.py`, `redact.py`, `secrets.py`, `wallet.py`, `modes.py`, `lock.py`, `risk.py`, `rules.py`, `verdict.py`, `logs.py`, `signals/hub.py`, `node.py` ;
+  - `strategies/` (`BroStrategy`, registre, 4 intégrées) ;
+  - `venues/` : FAKE, `jupiter/`, `jupiter_predict/`, `solana_tx.py` (inspection), `inflight.py` (trace).
+- Oracles gelés : `tests/conftest.py`, `test_it{00..10,18}_*.py`, renforts D-020, D-022, D-024 (lots 2 et 3), doublures Jupiter, JUPPRED et hostiles.
 - Outils : `scripts/verify.py`, `scripts/secret_scan.py`, CI Linux et Windows.
 
 ## 6. Décisions
-- **Par délégation, les plus lourdes** :
-  - D-004 base Nautilus (retour cher) ;
-  - D-012 Kalshi maison (retour moyen) ;
-  - D-007 clé Phantom exportée (retour moyen) ;
-  - D-002 papier par défaut ;
-  - D-010 contrat de config.
-- **Autres** : D-003, D-005, D-008, D-009, D-011, D-013, D-014, D-015.
-- **En attente de l'humain** : D-006, accès GitHub en écriture. En attendant : tout en local, bundle, push retenté à chaque gate.
+- **Par délégation, les plus lourdes** : D-004 base Nautilus (retour cher) ; D-012 Kalshi maison (retour moyen) ; D-007 clé Phantom exportée (retour moyen) ; D-024 renfort et lignes de conduite d'exécution (retour moyen) ; D-002 papier par défaut ; D-010 contrat de config.
+- **En attente de l'humain** : D-006, accès GitHub en écriture.
 
 ## 7. Points ouverts, dans l'ordre
-1. Rapport du relecteur du lot 2 : à trier (O-050 et suivants), puis correctifs.
-2. **P6** : lots 3 à 8, dans l'ordre du §13 bis.
-   - Au début de chaque lot, avant tout code : écrire les oracles du contrat, les vérifier rouges, puis les geler (sha256 dans `FEATURES.json`).
-   - À chaque lot : un relecteur indépendant (sous-agent neuf, qui reçoit le contrat et `git diff`, jamais le journal).
-   - Le pré-mortem est à refaire avant le lot 3.
-   - Définition de fini (DoD) : CADRAGE §5. La preuve « rouge puis vert » se fait sur une copie, sous `.ahhh/run/tmp/`.
-3. Dettes relevées en route (à reprendre au lot indiqué) :
-   - `kill --flatten` posé **avant** la course ne liquide pas : aucune position n'existe en papier au départ. En live, il faudra la réconciliation (lot 3).
-   - `threshold` passe par `take`, qui choisit marché ou limite. À vérifier sur Kalshi et Polymarket (lots 4 et 6).
-   - Format du signal de `tv_signal` : provisoire (dictionnaire `action`, `instrument`, `amount_usd`), à figer au lot 7.
-   - `init` n'écrit pas encore de stratégie maison d'exemple : à faire au lot 8 (README).
-4. **P7** :
-   - revue adversariale ;
-   - `GESTES_PROD.md` ;
-   - `RAPPORT_FINAL.md` ;
-   - vérification rejouée ;
-   - push ou bundle ;
-   - message final.
+1. Résultat de `verify --full` sur `089ed04`, puis rapport du relecteur (O-110 et suivants).
+2. **P6** : lots 5 (Kalshi), 6 (Polymarket), 7 (webhook TradingView, Firecrawl, doctor, sondes), 8 (documentation).
+   - Pré-mortem des lots 5 et 6 : vente à découvert binaire (1 − p), N12 (ordre limite jamais reprix), liquidation, O-109.
+   - README du lot 8 : m8/N9 (chemin direct `submit_order`), O-068, O-074, O-088, O-090, O-100 (une seule resoumission, fill aux montants cotés), suppression d'une trace `inflight/`, `extra_programs`, limites des minuteries et des crochets (N7, N8).
+3. Dettes : format du signal `tv_signal` à figer (lot 7) ; `init` n'écrit pas de stratégie maison d'exemple (lot 8) ; SIGBREAK sous Windows non vérifié.
+4. **P7** : revue adversariale ; `GESTES_PROD.md` (premier achat live de 5 USD par l'humain, inspection de la transaction sur un vrai `/order`) ; `RAPPORT_FINAL.md` (travail futur : `simulateTransaction` avant signature, programme JUPPRED non documenté) ; vérification rejouée ; push ou bundle ; message final.
 
 ## 8. Carte des sources
 | Besoin | Où |
@@ -150,6 +129,11 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 - Un `market_exit()` ne passe pas par `submit_order` (chemin Rust) : la liquidation du kill switch n'est pas bloquée par la garde.
 - Mutants : copie sous `.ahhh/run/tmp/<nom>/`, puis `PYTHONPATH=<copie>/src` : le sous-processus `brotrading` prend la copie avant l'installation éditable.
 - `pipefail` toujours : `set -o pipefail` avant un `| grep` ou `| tail` sur une commande de preuve.
+- **Nautilus 2.0 attend la fin de `_submit_order` avant la commande suivante (O-109)** : tout travail long (HTTP, signature, attente d'issue) part dans une tâche à soi (`self.create_task`), sinon les ordres s'empilent sans rejet et partent après l'arrêt. Vaut pour Kalshi et Polymarket.
+- `orders_open_count()` ne compte pas les ordres SUBMITTED : un adaptateur accepte l'ordre dès sa prise en charge, et les stratégies intégrées comptent aussi `orders_inflight_count()`.
+- `Currency.from_str(code, strict=True)` lève ValueError pour un code inconnu ; `Money.from_str("x CODE")` est exact, `Money(float)` ne l'est pas.
+- `sleep` au premier plan est bloqué par le harnais : boucle `until … ; do sleep 5; done` (avec `timeout`) ou tâche en arrière-plan.
+- Le scan de secrets voit aussi les fichiers du chantier : ne pas recopier `api_key="…"` dans le registre.
 
 ## 11. Contexte hors périmètre
 Aucun autre chantier dans l'arbre.
