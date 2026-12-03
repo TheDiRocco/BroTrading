@@ -78,3 +78,6 @@ brotrading.yaml
 # BroTrading : état d'exécution du chantier, et exemple d'environnement versionnable
 .ahhh/run/
 !.env.example
+
+# Worktrees temporaires des agents de Claude Code (état local, jamais versionné)
+.claude/worktrees/
