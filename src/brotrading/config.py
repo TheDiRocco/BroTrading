@@ -231,8 +231,48 @@ class KalshiVenue(_Strict):
         return value
 
 
+# Identifiant Nautilus d'une issue Polymarket : `<condition_id>-<token_id>.POLYMARKET` (D-029).
+POLYMARKET_INSTRUMENT = re.compile(r"0x[0-9a-fA-F]{64}-[0-9]{1,78}\.POLYMARKET")
+EVM_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
+
+
 class PolymarketVenue(_Strict):
+    """Polymarket (D-029) : issues déclarées par leur identifiant Nautilus, copié depuis
+    `brotrading markets polymarket <recherche>`. `signature_type` et `funder` viennent de
+    `brotrading polymarket setup` (live seulement)."""
+
     enabled: bool = False
+    instruments: list[str] = Field(default_factory=list)
+    signature_type: Literal["eoa", "proxy", "safe", "deposit"] = "deposit"
+    funder: str | None = None
+
+    @field_validator("instruments")
+    @classmethod
+    def _instruments(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        for instrument in value:
+            if not POLYMARKET_INSTRUMENT.fullmatch(instrument):
+                raise ValueError(
+                    f"instrument « {instrument} » : identifiant Polymarket attendu "
+                    "(<condition_id 0x + 64 hexadécimaux>-<jeton en chiffres>.POLYMARKET ; "
+                    "`brotrading markets polymarket <recherche>` les donne)"
+                )
+            if instrument in seen:
+                raise ValueError(f"instrument « {instrument} » en doublon")
+            seen.add(instrument)
+        return value
+
+    @field_validator("funder")
+    @classmethod
+    def _funder(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not EVM_ADDRESS.fullmatch(value):
+            raise ValueError(
+                "funder : adresse EVM attendue (0x + 40 hexadécimaux), celle que donne "
+                "`brotrading polymarket setup`"
+            )
+        return value
 
 
 class VenuesConfig(_Strict):
@@ -464,6 +504,9 @@ venues:
     environment: demo        # demo ou production (production : seulement en live)
   polymarket:
     enabled: false
+    instruments: []          # issues : `brotrading markets polymarket <recherche>`
+    signature_type: deposit  # live : `brotrading polymarket setup` donne le type et le funder
+    # funder: "0x..."
 
 # Mode papier : solde de départ simulé par plateforme.
 paper:

@@ -5,7 +5,10 @@
 - Kalshi : ordre à cours limité seulement, prix strictement entre 0 et 1 (USD par contrat) ; position
   longue seulement par instrument (D-026) : pas de vente au-delà de la quantité tenue, pas d'achat du
   côté opposé d'une position tenue (Kalshi nette OUI et NON : l'achat fermerait l'autre côté).
-- Polymarket : prix strictement entre 0 et 1.
+- Polymarket (D-029) : ordre à cours limité seulement ; prix sur la grille de l'instrument
+  (`price_increment`) dans [pas ; 1 − pas] ; achat d'au moins `min_order_size` parts ; achat immédiat
+  (IOC ou FOK) d'au moins 1 pUSD ; position longue seulement par issue ; jamais `reduce_only` (refusé
+  par Polymarket sur un ordre à cours limité). Tenir les deux issues d'un marché est permis.
 - FAKE (simulation) : une quantité strictement positive.
 """
 
@@ -18,6 +21,7 @@ from brotrading.verdict import ACCEPTED, Verdict, refused
 
 CODE = "ORDER_SHAPE"
 JUPPRED_MIN_BUY_USD = 5.0
+POLYMARKET_MIN_IMMEDIATE_BUY = 1.0  # pUSD
 EPSILON = 1e-9
 
 
@@ -32,6 +36,9 @@ class OrderShape:
     reduce_only: bool = False
     held: float | None = None  # quantité tenue, moins les ventes en vol (plateformes « longues »)
     held_opposite: float | None = None  # tenu ou en achat du côté opposé du même marché
+    time_in_force: str | None = None  # « GTC », « IOC », « FOK »… (ordres à cours limité)
+    tick: float | None = None  # pas de prix de l'instrument
+    min_size: float | None = None  # taille minimale d'un achat annoncée par la plateforme
 
 
 def _positive(value: float | None) -> bool:
@@ -58,6 +65,8 @@ class VenueRules:
     quote_buys = False  # achat au marché exprimé en monnaie de cotation (`buy_quote`) permis
     base_buys = True  # achat au marché exprimé en quantité de base (`buy`) permis
     long_only = False  # position longue seulement par instrument (`held`, `held_opposite` exigés)
+    reduce_only_sells = False  # vente immédiate marquée `reduce_only` (si la plateforme l'accepte)
+    exact_prices = False  # prix jamais arrondi à la grille : un prix hors grille est refusé (`tick`)
     complementary = False  # NON = 1 − OUI, cotés sur le même carnet (prix de l'un tiré de l'autre)
 
     @staticmethod
@@ -128,10 +137,22 @@ class JupiterPredictRules(VenueRules):
         return ACCEPTED
 
 
+def _sell_beyond_position(venue: str, shape: OrderShape, unit: str, held_word: str) -> Verdict:
+    quantity = shape.quantity or 0.0
+    if shape.held is not None and quantity > shape.held + EPSILON:
+        return refused(
+            CODE,
+            f"{venue} : vente de {quantity:g} {unit}, {max(shape.held, 0.0):g} {held_word} "
+            "(position longue seulement : pas de vente à découvert)",
+        )
+    return ACCEPTED
+
+
 class KalshiRules(_BinaryPriceRules):
     venue = "KALSHI"
     order_types = ("LIMIT",)
     long_only = True
+    reduce_only_sells = True
     complementary = True
 
     @staticmethod
@@ -147,13 +168,8 @@ class KalshiRules(_BinaryPriceRules):
         verdict = super().venue_check(shape, order_type, side)
         if not verdict.ok:
             return verdict
-        quantity = shape.quantity or 0.0
-        if side == "SELL" and shape.held is not None and quantity > shape.held + EPSILON:
-            return refused(
-                CODE,
-                f"KALSHI : vente de {quantity:g} contrats, {max(shape.held, 0.0):g} tenus "
-                "(position longue seulement : pas de vente à découvert)",
-            )
+        if side == "SELL":
+            return _sell_beyond_position(self.venue, shape, "contrats", "tenus")
         if side == "BUY" and shape.held_opposite is not None and shape.held_opposite > EPSILON:
             return refused(
                 CODE,
@@ -165,6 +181,43 @@ class KalshiRules(_BinaryPriceRules):
 
 class PolymarketRules(_BinaryPriceRules):
     venue = "POLYMARKET"
+    order_types = ("LIMIT",)
+    long_only = True
+    exact_prices = True
+
+    def venue_check(self, shape: OrderShape, order_type: str, side: str) -> Verdict:
+        verdict = super().venue_check(shape, order_type, side)
+        if not verdict.ok:
+            return verdict
+        if shape.reduce_only:
+            return refused(CODE, "POLYMARKET : reduce_only refusé sur un ordre à cours limité")
+        price = shape.price or 0.0
+        tick = shape.tick if _positive(shape.tick) else None
+        if tick is not None:
+            if price < tick - EPSILON or price > 1 - tick + EPSILON:
+                return refused(
+                    CODE, f"POLYMARKET : prix {price:g} hors de [{tick:g} ; {1 - tick:g}] (pas {tick:g})"
+                )
+            steps = price / tick
+            if abs(steps - round(steps)) > 1e-6:
+                return refused(CODE, f"POLYMARKET : prix {price:g} hors de la grille (pas {tick:g})")
+        quantity = shape.quantity or 0.0
+        if side == "SELL":
+            # Un reste plus petit que le minimum se vend : c'est Polymarket qui tranche (D-029).
+            return _sell_beyond_position(self.venue, shape, "parts", "tenues")
+        if _positive(shape.min_size) and quantity < (shape.min_size or 0.0) - EPSILON:
+            return refused(
+                CODE, f"POLYMARKET : achat de {quantity:g} parts, minimum {shape.min_size:g} pour ce marché"
+            )
+        immediate = str(shape.time_in_force or "").upper() in ("IOC", "FOK")
+        notional = quantity * price
+        if immediate and notional < POLYMARKET_MIN_IMMEDIATE_BUY - EPSILON:
+            return refused(
+                CODE,
+                f"POLYMARKET : un achat immédiat (IOC ou FOK) engage au moins "
+                f"{POLYMARKET_MIN_IMMEDIATE_BUY:g} pUSD ({notional:.4g} pUSD ici)",
+            )
+        return ACCEPTED
 
 
 _RULES: dict[str, VenueRules] = {

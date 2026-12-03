@@ -92,6 +92,7 @@ class BroServices:
     hub: SignalHub | None = None
     wallet_addresses: dict[str, str] = field(default_factory=dict)
     data_dir: Path | None = None
+    declared: tuple[str, ...] = ()  # instruments déclarés par les plateformes actives (config)
 
 
 # Travail de BroTrading fait juste avant le code de la stratégie, pour certains crochets.
@@ -390,7 +391,13 @@ class BroStrategy(Strategy):
         if not _finite_positive(price):
             return self._bro_shape(instrument, f"prix invalide : {price!r} (nombre fini et positif)")
         try:
-            made = found.make_price(float(price))
+            if rules_for(str(found.id.venue)).exact_prices:
+                # Jamais arrondi à la grille en silence : les règles refusent un prix hors grille (D-029).
+                from nautilus_trader.model import Price
+
+                made = Price(float(price), found.price_precision)
+            else:
+                made = found.make_price(float(price))
         except (ValueError, OverflowError) as exc:
             return self._bro_shape(instrument, f"prix {price!r} refusé : {exc}")
         if (_float(made) or 0.0) <= 0:
@@ -457,12 +464,12 @@ class BroStrategy(Strategy):
         if isinstance(made, Verdict):
             return made
         order_side = OrderSide.SELL if _side(side) == "SELL" else OrderSide.BUY
-        # Vente immédiate sur une plateforme « longue » : `reduce_only`, la plateforme ne peut pas
-        # retourner la position (Kalshi le permet en IOC seulement, D-026).
+        # Vente immédiate marquée `reduce_only` là où la plateforme l'accepte : elle ne peut pas
+        # retourner la position (Kalshi, en IOC seulement, D-026). Polymarket le refuse (D-029).
         reduce_only = (
             order_side == OrderSide.SELL
             and time_in_force == TimeInForce.IOC
-            and rules_for(str(iid.venue)).long_only
+            and rules_for(str(iid.venue)).reduce_only_sells
         )
         order = self.order_factory.limit(
             iid, order_side, quantity, made, time_in_force=time_in_force, reduce_only=reduce_only
@@ -534,6 +541,7 @@ class BroStrategy(Strategy):
         is_quote = bool(order.is_quote_quantity)
         price = _float(getattr(order, "price", None)) if order_type != "MARKET" else None
         notional = self._bro_notional_usd(iid, side, qty, is_quote, price)
+        tick, min_size = self._bro_instrument_limits(iid)
         shape = OrderShape(
             order_type,
             side,
@@ -542,6 +550,9 @@ class BroStrategy(Strategy):
             price=price,
             notional_usd=notional,
             reduce_only=bool(order.is_reduce_only),
+            time_in_force=str(order.time_in_force).upper().rsplit(".", 1)[-1],
+            tick=tick,
+            min_size=min_size,
             **self._bro_holdings(iid, venue),
         )
         verdict = rules_for(venue).check(shape)
@@ -563,6 +574,17 @@ class BroStrategy(Strategy):
         log.info("%s : %s %s %s %s%s (%s)", what, order_type, side, size, iid, at, value)
         super().submit_order(order, position_id=position_id, client_id=client_id)
         return ACCEPTED
+
+    def _bro_instrument_limits(self, iid: str) -> tuple[float | None, float | None]:
+        """(pas de prix, taille minimale d'un achat) de l'instrument, tirés du cache (Polymarket :
+        `price_increment` et `info.min_order_size`, relus à chaque ordre : le pas change, D-029)."""
+        _, found = self._bro_resolve(iid)
+        if found is None:
+            return None, None
+        tick = _float(getattr(found, "price_increment", None))
+        info = getattr(found, "info", None)
+        min_size = _float(info.get("min_order_size")) if isinstance(info, dict) else None
+        return tick, min_size
 
     def _bro_holdings(self, iid: str, venue: str) -> dict[str, float]:
         """Positions tenues pour les règles d'une plateforme « longue » (D-026) : tenu moins les ventes
@@ -611,7 +633,7 @@ class BroStrategy(Strategy):
         est remplie à ce prix. Sans cotation, la valeur d'une vente est inconnue (NO_USD_PRICE).
         """
         _, found = self._bro_resolve(iid)
-        if found is None or str(found.quote_currency) not in USD_LIKE:
+        if found is None or str(found.quote_currency).upper() not in USD_LIKE:  # pUSD (Polymarket)
             return None
         if is_quote:
             return qty
@@ -639,6 +661,7 @@ class BroStrategy(Strategy):
     # --- Travail de BroTrading autour des crochets ------------------------------------------------
 
     def _bro_before_start(self) -> None:
+        self._bro_check_declared()
         self.clock.set_timer(
             "bro-kill", dt.timedelta(seconds=KILL_POLL_SECS), callback=lambda _event: self._bro_poll_kill()
         )
@@ -655,6 +678,18 @@ class BroStrategy(Strategy):
             if self._bro_kill.flatten:
                 self._bro_flatten_applied = True
                 self._bro_start_flatten()
+
+    def _bro_check_declared(self) -> None:
+        """Instrument déclaré dans la config, absent après la connexion (marché fermé, identifiant
+        faux) : signalé, et les autres tournent (O-130)."""
+        for instrument in self.services.declared:
+            _, found = self._bro_resolve(instrument)
+            if found is None:
+                log.warning(
+                    "instrument déclaré introuvable : %s (marché fermé, identifiant faux ou plateforme "
+                    "injoignable) ; rien n'y sera tradé, les autres instruments tournent",
+                    instrument,
+                )
 
     def _bro_before_stop(self) -> None:
         self._bro_stopping = True
@@ -680,7 +715,7 @@ class BroStrategy(Strategy):
         iid = str(event.instrument_id)
         commission = str(event.commission)
         parts = commission.split()
-        fee_usd = _float(parts[0]) if len(parts) == 2 and parts[1] in USD_LIKE else 0.0
+        fee_usd = _float(parts[0]) if len(parts) == 2 and parts[1].upper() in USD_LIKE else 0.0
         self._bro_instruments.add(iid)
         self._bro_flatten_failures.pop(iid, None)
         log.info(

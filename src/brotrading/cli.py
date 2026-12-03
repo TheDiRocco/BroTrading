@@ -316,6 +316,12 @@ def cmd_unkill(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_polymarket_setup(args: argparse.Namespace) -> int:
+    from brotrading.venues.polymarket.setup import run_setup
+
+    return run_setup(args.signature_type, args.funder, _out, _err)
+
+
 def _confirm_live(banner: str) -> bool:
     if sys.stdin is None or not sys.stdin.isatty():
         return False
@@ -413,9 +419,24 @@ def build_parser() -> argparse.ArgumentParser:
     q.set_defaults(func=cmd_wallet_forget)
 
     p = sub.add_parser("markets", help="cherche ce qu'on peut trader sur une plateforme")
-    p.add_argument("venue", help="plateforme (jupiter, jupiter-predict, kalshi)")
+    p.add_argument("venue", help="plateforme (jupiter, jupiter-predict, kalshi, polymarket)")
     p.add_argument("query", help="symbole, nom, adresse ou mot du titre")
     p.set_defaults(func=cmd_markets)
+
+    p = sub.add_parser("polymarket", help="Polymarket : préparation du compte pour le live")
+    poly_sub = p.add_subparsers(dest="polymarket_command", metavar="<action>", required=True)
+    q = poly_sub.add_parser(
+        "setup",
+        help="crée ou retrouve les identifiants L2 (confirmation demandée), affiche funder et approbations",
+    )
+    q.add_argument(
+        "--signature-type",
+        choices=("deposit", "eoa", "proxy", "safe"),
+        default="deposit",
+        help="type de compte Polymarket (défaut : deposit, les comptes ouverts depuis mai 2026)",
+    )
+    q.add_argument("--funder", help="adresse du portefeuille Polymarket (exigée en proxy et safe)")
+    q.set_defaults(func=cmd_polymarket_setup)
 
     p = sub.add_parser("secret", help="clés d'API (coffre du système)")
     secret_sub = p.add_subparsers(dest="secret_command")

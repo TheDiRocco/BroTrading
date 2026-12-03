@@ -256,6 +256,7 @@ def _run_ready(
         hub=SignalHub(),
         wallet_addresses=addresses,
         data_dir=base,
+        declared=tuple(instrument for spec in ready for instrument in spec.known_instruments(ctx)),
     )
     if flag.signum is not None:
         return _stopped_early()

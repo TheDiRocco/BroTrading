@@ -1,8 +1,8 @@
 """Plateformes : prérequis (`missing`), installation dans le nœud (`install`), instruments connus.
 
 Une plateforme activée dont un prérequis manque est exclue avec un WARN, et les autres tournent.
-Jupiter Swap (lot 3), Jupiter Prediction (lot 4) et Kalshi (lot 5) sont livrés. Polymarket (lot 6)
-arrive ensuite ; d'ici là, elle est exclue avec la raison.
+Jupiter Swap (lot 3), Jupiter Prediction (lot 4), Kalshi (lot 5) et Polymarket (lot 6) sont livrés.
+`PendingVenueSpec` reste pour une plateforme annoncée mais pas encore livrée.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from brotrading.venues.fake import FakeVenueSpec
 from brotrading.venues.jupiter import JupiterVenueSpec
 from brotrading.venues.jupiter_predict import JupiterPredictVenueSpec
 from brotrading.venues.kalshi import KalshiVenueSpec
+from brotrading.venues.polymarket import PolymarketVenueSpec
 
 
 @dataclass
@@ -82,7 +83,7 @@ class PendingVenueSpec:
 VENUES: dict[str, VenueSpec] = {
     "fake": FakeVenueSpec(),
     "jupiter": JupiterVenueSpec(),
-    "polymarket": PendingVenueSpec("polymarket", "POLYMARKET", 6),
+    "polymarket": PolymarketVenueSpec(),
     "jupiter_predict": JupiterPredictVenueSpec(),
     "kalshi": KalshiVenueSpec(),
 }

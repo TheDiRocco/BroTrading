@@ -11,6 +11,11 @@ Kalshi : marchés ouverts (`GET /markets?status=open`, en production, sans clé 
 suivies par `cursor` (5 au plus), filtrés sur le ticker et les titres ; affiche ticker, prix d'achat et
 de vente du OUI, titre, puis l'extrait de config et les instruments.
 
+Polymarket : Gamma `GET /public-search` (public, sans clé), marchés ouverts seulement (`active`, non
+`closed`, `acceptingOrders`) ; pour chaque issue, son prix et son `instrument_id` copiable
+(`<condition_id>-<jeton>.POLYMARKET`, jeton tiré de `positionIds` en protocole v2 et de `clobTokenIds`
+en v1 ; les autres versions sont écartées), puis l'extrait de config (D-029).
+
 Une clé d'API que la plateforme renverrait dans un message d'erreur est masquée à l'affichage (m4).
 """
 
@@ -20,7 +25,8 @@ import asyncio
 import re
 from collections.abc import Callable
 
-SUPPORTED = ("jupiter", "jupiter-predict", "kalshi")
+SUPPORTED = ("jupiter", "jupiter-predict", "kalshi", "polymarket")
+GAMMA_URL = "https://gamma-api.polymarket.com"
 MAX_RESULTS = 10
 
 
@@ -165,6 +171,114 @@ def _run_kalshi(query: str, out: Callable[[str], None]) -> int:
     return 0
 
 
+class PolymarketSearchError(RuntimeError):
+    """Recherche Gamma impossible (message en français)."""
+
+
+def _json_list(value: object) -> list:
+    """Champ Gamma en liste : vraie liste, ou texte JSON d'une liste (`outcomes`, `clobTokenIds`…)."""
+    import json
+
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except ValueError:
+            return []
+        return parsed if isinstance(parsed, list) else []
+    return []
+
+
+def polymarket_outcomes(market: dict) -> list[tuple[str, str, str]]:
+    """(issue, prix, instrument_id) d'un marché Gamma ouvert et négociable ; liste vide sinon."""
+    from brotrading.config import POLYMARKET_INSTRUMENT
+
+    if market.get("active") is not True or market.get("closed") is not False:
+        return []
+    if market.get("acceptingOrders") is not True:
+        return []
+    version = market.get("version")
+    if version == "v2":
+        tokens = _json_list(market.get("positionIds"))
+    elif version == "v1":
+        tokens = _json_list(market.get("clobTokenIds"))
+    else:
+        return []  # protocole inconnu ou absent : Nautilus l'écarte aussi
+    names = _json_list(market.get("outcomes"))
+    prices = _json_list(market.get("outcomePrices"))
+    condition = str(market.get("conditionId", ""))
+    rows = []
+    for index, token in enumerate(tokens):
+        instrument = f"{condition}-{token}.POLYMARKET"
+        if not POLYMARKET_INSTRUMENT.fullmatch(instrument):
+            return []
+        name = str(names[index]) if index < len(names) else f"issue {index + 1}"
+        price = str(prices[index]) if index < len(prices) else "?"
+        rows.append((name, price, instrument))
+    return rows
+
+
+async def _search_polymarket(query: str) -> list[dict]:
+    from brotrading import net
+
+    client = net.async_client(GAMMA_URL)  # données publiques : aucune clé
+    try:
+        try:
+            params = {"q": query, "limit_per_type": str(MAX_RESULTS)}
+            response = await client.get("/public-search", params=params)
+        except Exception as exc:  # noqa: BLE001 - réseau : message clair, sans trace
+            raise PolymarketSearchError(f"erreur réseau ({type(exc).__name__})") from None
+        if response.status_code != 200:
+            raise PolymarketSearchError(f"HTTP {response.status_code}")
+        try:
+            body = response.json()
+        except ValueError:
+            raise PolymarketSearchError("réponse qui n'est pas du JSON") from None
+    finally:
+        await client.aclose()
+    events = body.get("events") if isinstance(body, dict) else None
+    markets: list[dict] = []
+    for event in events if isinstance(events, list) else []:
+        rows = event.get("markets") if isinstance(event, dict) else None
+        if isinstance(rows, list):
+            markets.extend(m for m in rows if isinstance(m, dict))
+    return markets
+
+
+def _run_polymarket(query: str, out: Callable[[str], None]) -> int:
+    try:
+        markets = asyncio.run(_search_polymarket(query))
+    except PolymarketSearchError as exc:
+        out(f"erreur : recherche Polymarket impossible : {exc}")
+        return 1
+    found = [(market, polymarket_outcomes(market)) for market in markets]
+    found = [(market, rows) for market, rows in found if rows][:MAX_RESULTS]
+    if not found:
+        out(f"aucun marché Polymarket ouvert pour « {query} »")
+        return 0
+    out(f"Marchés Polymarket ouverts pour « {query} » (prix indicatifs en pUSD par part) :")
+    instruments: list[str] = []
+    for market, rows in found:
+        minimum = market.get("orderMinSize", "?")
+        tick = market.get("orderPriceMinTickSize", "?")
+        out(f"  {str(market.get('question') or market.get('slug') or '')[:90]}")
+        out(f"    (pas de prix {tick}, achat d'au moins {minimum} parts, fin {market.get('endDate', '?')})")
+        for name, price, instrument in rows:
+            out(f"    {name[:20]:<20} {price:<8} {instrument}")
+            instruments.append(instrument)
+    out("")
+    out("Pour trader ces issues, ajoutez dans brotrading.yaml :")
+    out("  venues:")
+    out("    polymarket:")
+    out("      enabled: true")
+    out("      instruments:")
+    for instrument in instruments:
+        out(f'        - "{instrument}"')
+    out("Un achat immédiat engage au moins 1 pUSD. En live : `brotrading polymarket setup` d'abord.")
+    return 0
+
+
 def run(venue: str, query: str, out: Callable[[str], None]) -> int:
     from brotrading.config import JUPITER_BUILTIN_TOKENS, _nautilus_currency
     from brotrading.logs import mask, register_secret
@@ -182,6 +296,8 @@ def run(venue: str, query: str, out: Callable[[str], None]) -> int:
 
     if venue == "kalshi":
         return _run_kalshi(query, out)
+    if venue == "polymarket":
+        return _run_polymarket(query, out)
     try:
         secret = SecretStore().get(JUPITER_API_KEY)
     except SecretStoreError:

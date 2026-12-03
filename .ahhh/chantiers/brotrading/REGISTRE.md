@@ -74,6 +74,7 @@
 | D-028 | D | Précisions d'implémentation de Kalshi (contrôles avant acceptation, réconciliation par journal, prix NON tiré du OUI, `cancel_order(ordre)`) | acceptée par délégation | 2026-12-03 |
 | D-029 | D | Contrat de l'adaptateur Polymarket : client Rust de Nautilus en papier et en live, LIMIT seulement, grille et minimum de l'instrument, `setup` sans déploiement ni approbation | acceptée par délégation | 2026-12-03 |
 | D-030 | D | Tests changés par D-027 : cas IT-10 `[failed]`/`[400]` retirés (remplacés par des cas plus exigeants), oracle M1 renforcé après le correctif ; relecture isolée du seul diff des tests | acceptée par délégation, relecture isolée en cours | 2026-12-03 |
+| D-031 | D | Implémentation de Polymarket : exécution par le client de Nautilus (sans le « un à la fois » de D-024), prix exacts sur la grille, pUSD compté en USD, WARN générique d'instrument introuvable, identifiants d'instrument non masqués | acceptée par délégation | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1042,3 +1043,17 @@ Verdicts :
 - **Empreintes gelées** : FEATURES `oracles` (D-027 : `36b11358…`, doublures `681a54f7…`, `e5cb99d1…` ; IT-10 : `0e8b2fc3…`).
 - **Aussi** : `d027_rouge.txt` déplacé de `tests/acceptance/` vers `preuves/d027/rouge.txt` ; deux `I001` préexistants dans des oracles gelés (`test_it03_modes.py`, `test_it07_jupiter_data.py`), masqués par le cache de ruff, sont exemptés nommément dans `pyproject.toml` plutôt que corrigés (les corriger changerait les oracles).
 - **Coût de retour** : faible (rétablir deux cas de paramètres, retirer une assertion).
+
+### D-031 · Implémentation de Polymarket (lot 6) · acceptée par délégation · 2026-12-03T04:31Z
+- **Contexte** : le code du lot 6 met IT-11 et IT-19 au vert (34 sur 34 sur l'arbre fusionné avec D-027). Ces choix ne sont pas dictés par les oracles ; ils sont pris par délégation pour la relecture.
+- **Décisions** :
+  1. **Exécution live par le client de Nautilus** (`PolymarketExecutionClientFactory`), sans le « un ordre à la fois » ni la trace en vol de D-024, propres aux adaptateurs écrits pour Jupiter et Kalshi. Raisons : l'adaptateur Polymarket est tenu en amont, avec sa propre réconciliation par `client_order_id`. Les contrôles BroTrading (règles de la plateforme, limites de risque, mode) restent appliqués avant `submit_order`. Risque résiduel : un double envoi au redémarrage reste couvert par la réconciliation de Nautilus seule.
+  2. **Prix exacts** (`VenueRules.exact_prices`, vrai pour Polymarket seulement). Le prix est construit tel quel (`Price(valeur, précision)`) puis refusé s'il sort de la grille. Avant, `make_price` arrondissait 0,305 à 0,30 en silence. Jupiter et Kalshi gardent l'arrondi pour ne pas changer le comportement du lot 5. Ordre des refus : `reduce_only`, bornes `[pas ; 1 − pas]`, grille, vente au-delà de la position, minimum, achat immédiat (IOC/FOK) sous 1 pUSD.
+  3. **pUSD compté comme un dollar** dans les limites de notionnel : la comparaison à `USD_LIKE` se fait en majuscules.
+  4. **WARN d'instrument déclaré introuvable pour toutes les plateformes** (`BroServices.declared`, rempli par `known_instruments` de chaque plateforme prête). Les autres instruments tournent. Écrit pour O-130, utile partout.
+  5. **Variables `POLYMARKET_*` retirées en papier comme en live**, avec un WARN par nom et sans jamais leur valeur. Le même chemin dans les deux modes est plus simple à tester ; le papier n'en a de toute façon pas besoin.
+  6. **Identifiants d'instrument `0x<64 hex>-<n>.<PLATEFORME>` non masqués** : `redact` exclut ce motif de la règle « 0x + 64 hex » et la détection de secret dans la config l'ignore. Sinon, les journaux et la config devenaient illisibles et `0x…-1.KALSHI` était refusé comme secret.
+  7. **`setup` lit la confirmation sur stdin même hors terminal** : un « oui » envoyé dans un tube est un consentement explicite (c'est ainsi que les tests l'exercent). Rien d'autre que « oui » ne passe ; une fin de fichier vaut refus.
+  8. **Ordre du SDK dans `setup`** : `SecureClient.create` crée la clé L2 (`POST /auth/api-key`) avant de vérifier le déploiement du wallet. Avec un Deposit Wallet non déployé, la clé existe donc chez Polymarket sans être rangée ; le prochain `setup` la retrouve (400 puis `derive-api-key`). Ce n'est pas un secret perdu, et c'est dit dans `GESTES_PROD`.
+  9. **`ENDPOINTS`** dans `venues/polymarket` : point d'injection des hôtes pour les tests, vide en usage normal (même principe que `brotrading.net.TRANSPORT`).
+- **Coût de retour** : faible pour 2 à 9 (local au lot). Pour 1, moyen : brancher la file D-024 sur Polymarket demande un client d'exécution propre ou une enveloppe du client Nautilus.
