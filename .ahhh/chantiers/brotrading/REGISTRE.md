@@ -80,6 +80,7 @@
 | D-034 | D | `tests/conftest.py` (gelé) : les sous-processus des fixtures `run_py` et `uv_cli` tournent sans `PYTHONUNBUFFERED`, pour qu'une ligne imprimée parte d'un bloc, sans être coupée par le journal Rust de Nautilus | acceptée par délégation ; relecture isolée : accepté, aucun affaiblissement | 2026-12-03 |
 | D-035 | D | Précisions du contrat du lot 7b tranchées par l'oracle IT-16 : lectures publiques par plateforme, ordre des lignes, mode de la config, code 1 sur `deep`, petit montant, formes de sortie des sondes, garde Polymarket posée sur `secure.SyncTransport` à l'appel | acceptée par délégation | 2026-12-03 |
 | D-036 | D | Suites de la relecture du lot 6 et O-134 : modify et listes d'ordres refusés, ordres ouverts annulés à l'arrêt, kill sur toute stratégie, prix plus fin que la grille refusé, achat Polymarket marchand ≥ 1 pUSD, setup arrêté sur clé de session et avertissant des variables, gardes frais et ventes en vol, expiration JUPPRED sur deux lectures au-delà de lastValidBlockHeight + 5 | acceptée par délégation ; oracles gelés, code après la fusion de D-032 | 2026-12-03 |
+| D-037 | D | Suites de la relecture du lot 7a : webhook borné (16 connexions, délai total, 16 Kio d'en-têtes), port réutilisable sous POSIX et exclusif sous Windows, réponses JSON sans écho, alertes visant une stratégie sans name livrées, TA avec recul commun et un seul nouvel essai, recherche bornée et Firecrawl local sans proxy, secrets validés et masqués, coffre en panne sans plantage | acceptée par délégation ; oracles gelés | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1284,3 +1285,18 @@ Verdict : **aucun affaiblissement**.
 - **Non vérifiable ici** : réconciliation live réelle de Polymarket et annulation des ordres `EXTERNAL` par le client live ; Ctrl+C testé sous POSIX seulement.
 - **Point à surveiller** : le test gelé D-027 `…never_landed…` perd environ 4 s de marge sous la règle I.
 - **Coût de retour** : faible à moyen (`base.py`, `rules.py`, `polymarket/setup.py`, `jupiter_predict/execution.py`).
+
+### D-037 · Suites de la relecture du lot 7a · acceptée par délégation · 2026-12-03T08:10Z
+- **Origine** : relecture indépendante du lot 7a (`preuves/lot7/review_lot7a.md`, conforme avec réserves : M-1 à M-5, m-1 à m-22).
+- **Contrat** : les 33 points du brief `preuves/lot7/brief_oracle_d037.md` (webhook 1 à 16, stratégie 17 et 18, analyse technique 19 à 25, recherche 26 à 32, intervalles 33).
+- **Précisions tranchées par l'écrivain des oracles** et acceptées (`preuves/lot7/oracle_d037.md`, 21 points), dont :
+  - 16 connexions servies au plus, 503 en moins de 1,5 s au-delà, au plus 20 threads de plus pour 100 connexions, places rendues à la fermeture ;
+  - délai total compté depuis la connexion ; 431 aussi pour des en-têtes non terminés, et le client doit le recevoir (vidange comme `_reply_and_linger`) ;
+  - réponses d'erreur JSON sans écho de la méthode, de l'URI ni de la version ;
+  - WARN de refus regroupés par fenêtre de 10 s, avec le nombre ;
+  - au plus 32 ou 33 recherches en attente (la requête en cours peut compter) ;
+  - **extension** : coffre `keyring` en panne → `brotrading run` tourne avec les secrets de l'environnement, masqués (défaut neuf trouvé par l'écrivain : plantage avec trace à `node.py:64`) ; gardée.
+- **Retouche de l'auteur avant le gel** : `test_16_31` écoute sur 127.0.0.2 sous Windows (même WARN « exposé au réseau », sans l'invite du pare-feu pendant les tests de l'utilisateur), sur 0.0.0.0 ailleurs.
+- **Oracles** : `tests/acceptance/test_d037_renfort.py` (80 tests). Rouge : 60 échecs pour comportement absent, 19 gardes vertes, 1 sauté hors Windows (`SO_EXCLUSIVEADDRUSE`) ; mêmes statuts sur deux courses et après la retouche (`preuves/lot7/rouge_d037.txt`). Contre-épreuve : un prototype jetable, hors dépôt, fait passer les 80 tests sur 4 courses. Mutants de la relecture : 13 sur 14 tués (M23 `stop()` sans `server_close()`, probablement équivalent).
+- **Non vérifiable ici** : registre de proxy Windows (simulé par les variables), `SO_EXCLUSIVEADDRUSE`, tunnels réels.
+- **Coût de retour** : faible (`signals/`, `research/`, `pool.py`, `net.py`, `node.py`, `config.py`, `strategies/base.py` pour le point 17).

@@ -245,6 +245,12 @@
       "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_d036.py",
       "sha256": "220550a349e408e77a7676f7e2b210b28bd6b289ccbbed5d35898ffd2c76bd3c",
       "gele": "2026-12-03 (D-036, doublure neuve : hauteurs et statuts de chaîne par ordre)"
+    },
+    {
+      "item": "IT-13, IT-14, IT-15",
+      "chemin": "tests/acceptance/test_d037_renfort.py",
+      "sha256": "875cad8055c2386426f496d7893869d922528d045dcaac1cffd2fd58e4bbf5ed",
+      "gele": "2026-12-03 (D-037, avant le code ; 60 rouges, 19 gardes vertes, 1 sauté hors Windows)"
     }
   ],
   "items": [
