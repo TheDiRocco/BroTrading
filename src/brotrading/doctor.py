@@ -184,7 +184,7 @@ def _webhook(config, store) -> Check:
     if not secret:
         detail = f"aucun secret : rangez-en un d'au moins {MIN_SECRET_LENGTH} caractères avec {command}"
         return Check("webhook", TODO, detail)
-    if len(secret) < MIN_SECRET_LENGTH:
+    if len(secret.strip()) < MIN_SECRET_LENGTH:  # comme le nœud (D-037)
         detail = f"secret trop court, il faut au moins {MIN_SECRET_LENGTH} caractères : {command}"
         return Check("webhook", TODO, detail)
     host = f"[{cfg.host}]" if ":" in cfg.host else cfg.host
