@@ -438,7 +438,8 @@
       "description": "Exécution Jupiter Prediction (live) : achat `/orders` + `/execute` + `/orders/status` ; vente partielle par `POST /orders` (`contractsMicro`), tout fermer par `DELETE /positions/{pubkey}` ; minimum 5 USD et écart de prix refusés localement ; `/execute` ambigu = relecture du statut avant tout nouvel ordre, sinon kill switch ; positions et réconciliation.",
       "verification": [
         "uv run pytest tests/acceptance/test_it10_jupiter_predict_exec.py -q",
-        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k predict"
+        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k predict",
+        "uv run pytest tests/acceptance/test_d027_renfort.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -451,7 +452,8 @@
       "critere": "CA-4",
       "description": "Polymarket : la config produit les configs Nautilus data/exec (signature_type, funder, clé EVM, identifiants L2 depuis le coffre) ; en papier, cycle limite → annulation → positions sur Sandbox avec un instrument de fixture et des soldes en pUSD ; `markets polymarket <recherche>` affiche des instrument_id copiables.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it11_polymarket.py -q"
+        "uv run pytest tests/acceptance/test_it11_polymarket.py -q",
+        "uv run pytest tests/acceptance/test_d036_renfort.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -477,7 +479,8 @@
       "critere": "CA-5",
       "description": "Exécution Kalshi (live, D-026) : `POST /portfolio/events/orders` (bid/ask du carnet OUI, prix OUI à 4 décimales, NON = 1 − q, `exchange_index` du marché, `client_order_id`) ; `take` en IOC (vente `reduce_only`), `limit` en GTC ; fills par ordre dédoublonnés ; annulation confirmée par relecture ; position longue seulement ; POST unique, issue ambiguë résolue par `client_order_id`, sinon kill switch ; refus certains nets ; un ordre à la fois ; solde, positions et ordres au repos au démarrage.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it20_kalshi_exec.py -q"
+        "uv run pytest tests/acceptance/test_it20_kalshi_exec.py -q",
+        "uv run pytest tests/acceptance/test_d032_renfort.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -503,7 +506,8 @@
       "critere": "CA-7",
       "description": "Webhook TradingView : bon secret (comparaison à temps constant) → 200 et signal livré à `on_signal` sur le thread du nœud (POST réel sur un nœud papier) ; mauvais secret → 401 ; corps > 64 Kio → 413 ; file pleine → 503 ; le champ `secret` n'est jamais journalisé ; aucun ordre passé par le récepteur.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it13_tv_webhook.py -q"
+        "uv run pytest tests/acceptance/test_it13_tv_webhook.py -q",
+        "uv run pytest tests/acceptance/test_d037_renfort.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
@@ -542,7 +546,8 @@
       "critere": "CA-9",
       "description": "`brotrading doctor` vérifie en lecture seule la config, le wallet, Firecrawl et chaque plateforme (OK / indisponible / non configurée / étape manquante) ; `doctor --deep` fait la signature à blanc Jupiter sans `/execute` ; `probe kalshi` (démo) et `probe polymarket` (lecture) existent et demandent confirmation avant toute écriture.",
       "verification": [
-        "uv run pytest tests/acceptance/test_it16_doctor.py -q"
+        "uv run pytest tests/acceptance/test_it16_doctor.py -q",
+        "uv run pytest tests/acceptance/test_d038_renfort.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,

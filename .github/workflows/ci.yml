@@ -17,7 +17,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 150  # suite complète : 60 à 75 min sur 4 cœurs (audit final, M-2)
     env:
       PYTHONUTF8: "1"
     steps:

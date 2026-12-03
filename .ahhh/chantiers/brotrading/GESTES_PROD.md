@@ -146,6 +146,20 @@ uv run brotrading doctor --deep
    ```
    **Attendu** : funder, solde pUSD, approbations complètes, ordres ouverts.
 
+5. **Premier ordre Polymarket, posé puis annulé** (CA-4, D-014 ; ≈ 10 min). C'est la seule preuve réelle du cycle « ordre posé, puis annulé » sur Polymarket.
+   - Copie `examples\strategies\essai_ordre.py` dans ton dossier `strategies\` (à côté de `brotrading.yaml`).
+   - Dans `brotrading.yaml` : `mode: live`, `strategy: essai_ordre`, Polymarket activé avec ton instrument, et :
+     ```yaml
+     strategies:
+       essai_ordre:
+         instrument: "<ton instrument>.POLYMARKET"
+         quantite: 5      # la taille minimale du marché (affichée par `markets polymarket`)
+         prix: 0.01       # bien en dessous du marché : l'ordre reste au repos
+     ```
+   - Commande : `uv run brotrading run --live --duration 60`, puis tape `LIVE`.
+   - **Attendu** : « ESSAI : achat de 5 à 0.01 posé » ; l'ordre visible sur polymarket.com pendant la minute ; puis « arrêt : annulation de 1 ordre(s) ouvert(s) » et « arrêt propre » ; plus aucun ordre ouvert sur polymarket.com. Coût maximal si l'ordre était exécuté : 0,05 pUSD.
+   - **Critère d'arrêt** : un ordre encore ouvert sur polymarket.com après l'arrêt ⇒ annule-le sur le site et envoie-moi le journal.
+
 ## Partie F — TradingView (≈ 20 min)
 
 1. Secret du webhook (au moins 16 caractères, choisis-le long et aléatoire) :
@@ -172,7 +186,7 @@ uv run brotrading doctor --deep
   ```
   Tape `LIVE` à la demande.
 - **Attendu** : bannière « MODE LIVE », un achat d'environ 4 USD de SOL, puis sa revente une minute plus tard. Les transactions sont visibles sur un explorateur Solana (adresse du wallet).
-- **Critère d'arrêt** : toute ligne ERROR ou CRITICAL ⇒ `uv run brotrading kill --flatten` dans une autre console, puis envoie-moi le journal.
+- **Critère d'arrêt** : toute ligne ERROR ou CRITICAL ⇒ `uv run brotrading kill --flatten` dans une autre console, attends « liquidation terminée » (ou le CRITICAL « position à solder à la main »), puis envoie-moi le journal.
 - **Retour arrière** :
   ```
   uv run brotrading kill --flatten
@@ -180,6 +194,8 @@ uv run brotrading doctor --deep
 - **Risque** : perte de quelques centimes à quelques dollars (frais, écart de prix) · **Dépend de** : C · **Fenêtre conseillée** : quand tu peux surveiller la console.
 
 Même geste ensuite, au choix, pour Jupiter Prediction (5 USD sur un marché déclaré) et Kalshi en production (seulement après D).
+
+**Jupiter Prediction, premier achat réel** : le programme de Jupiter Prediction n'est pas documenté, donc BroTrading ne peut pas encore le restreindre à une liste fermée (risque résiduel de l'audit final, M-5). Au premier achat, le journal écrit « programme hors liste standard … » : envoie-moi cette ligne, pour qu'on épingle ce programme. D'ici là, garde le wallet dédié peu approvisionné.
 
 ## Validation après le geste (en étages)
 
@@ -189,7 +205,7 @@ Même geste ensuite, au choix, pour Jupiter Prediction (5 USD sur un marché dé
 
 ## Retour arrière global (§R)
 
-1. `uv run brotrading kill --flatten`, puis Ctrl+C.
+1. `uv run brotrading kill --flatten`, puis attends dans le journal « liquidation terminée » (ou un CRITICAL « position à solder à la main ») **avant** Ctrl+C : un arrêt plus tôt coupe la liquidation.
 2. `uv run brotrading wallet forget` ; retirer les secrets par `uv run brotrading secret forget <nom>`.
 3. Révoquer les clés d'API chez Kalshi et Jupiter ; sur polymarket.com, retirer les approbations si tu arrêtes.
 4. Supprimer le dossier `BroTrading` et `%LOCALAPPDATA%\BroTrading`.
