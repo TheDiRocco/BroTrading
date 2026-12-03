@@ -75,6 +75,7 @@
 | D-029 | D | Contrat de l'adaptateur Polymarket : client Rust de Nautilus en papier et en live, LIMIT seulement, grille et minimum de l'instrument, `setup` sans déploiement ni approbation | acceptée par délégation | 2026-12-03 |
 | D-030 | D | Tests changés par D-027 : cas IT-10 `[failed]`/`[400]` retirés (remplacés par des cas plus exigeants), oracle M1 renforcé après le correctif ; relecture isolée du seul diff des tests | acceptée par délégation, relecture isolée en cours | 2026-12-03 |
 | D-031 | D | Implémentation de Polymarket : exécution par le client de Nautilus (sans le « un à la fois » de D-024), prix exacts sur la grille, pUSD compté en USD, WARN générique d'instrument introuvable, identifiants d'instrument non masqués | acceptée par délégation | 2026-12-03 |
+| D-032 | D | Suites de la relecture du lot 5 (Kalshi) : issue ambiguë résolue sur 30 s puis statut inconnu, 409/404 résolus, liquidation tournante, positions Kalshi tenues par l'adaptateur, ordres GTC annulés à l'arrêt, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1057,3 +1058,54 @@ Verdicts :
   8. **Ordre du SDK dans `setup`** : `SecureClient.create` crée la clé L2 (`POST /auth/api-key`) avant de vérifier le déploiement du wallet. Avec un Deposit Wallet non déployé, la clé existe donc chez Polymarket sans être rangée ; le prochain `setup` la retrouve (400 puis `derive-api-key`). Ce n'est pas un secret perdu, et c'est dit dans `GESTES_PROD`.
   9. **`ENDPOINTS`** dans `venues/polymarket` : point d'injection des hôtes pour les tests, vide en usage normal (même principe que `brotrading.net.TRANSPORT`).
 - **Coût de retour** : faible pour 2 à 9 (local au lot). Pour 1, moyen : brancher la file D-024 sur Polymarket demande un client d'exécution propre ou une enveloppe du client Nautilus.
+
+### Relecture indépendante du lot 5 (rapport reçu à 2026-12-03T04:35Z)
+Verdict du relecteur : « conforme avec réserves », sans bloquant, avec 5 majeurs et 12 mineurs. Sur 36 mutants, 13 survivent. Rapport : `preuves/lot5/review_lot5.md` ; tests de relecture R1 à R7 : `preuves/lot5/test_review_lot5.py.txt` ; mutants : `preuves/lot5/mutants_relecteur.jsonl`. Commit relu : `2273dfb`.
+
+### D-032 · Suites de la relecture du lot 5 · acceptée par délégation · 2026-12-03T04:37Z
+- **Principe** : tout est corrigé avant le lot 7, oracles d'abord, comme pour D-027.
+  - Un nouvel oracle, `tests/acceptance/test_d032_renfort.py`, avec une doublure dérivée `tests/fixtures/kalshi/kalshi_d032.py` (sous-classe ; la doublure gelée ne change pas), est vu rouge sur `903ae98` pour la raison visée, puis gelé et commité seul. Viennent ensuite les correctifs.
+  - D-024 fait foi là où D-026 s'en écarte.
+- **M1, issue ambiguë** (D-026 corrigée) :
+  - **Rien n'est parti** (échec de connexion, `ConnectTimeout`, signature impossible) : rejet net immédiat.
+  - **A pu partir** (`ReadTimeout`, erreur de protocole, 5xx, 2xx illisible ou dont le `client_order_id` diffère de celui envoyé, m2) : l'adaptateur cherche l'ordre par `client_order_id`, borné dans le temps (`min_ts` ≈ heure du POST − 60 s, ou pagination jusqu'à l'ordre). Il garde le créneau occupé et la trace `inflight` pendant au moins 30 s, plus que le délai HTTP.
+    - Trouvé : l'ordre est suivi.
+    - Toujours absent à la fin : **statut inconnu** (kill switch, CRITICAL, trace gardée), conforme à D-024.
+  - Les cas IT-20 `[timeout_lost]` et `[500_lost]` attendaient un rejet net. Ils sont **retirés** d'IT-20 et remplacés dans le renfort par des cas plus exigeants : visible à +4 s = suivi, sans second ordre ; jamais visible = statut inconnu ; échec de connexion = rejet net. Relecture isolée du seul diff des tests (D-016).
+- **M2, 409 et 404** : ce ne sont plus des refus certains. Kalshi a traité la requête, donc la relecture est fiable : trouvé = suivi ; absent de deux lectures = rejet net, avec « HTTP 409 » (ou 404) gardé dans le message. Le cas IT-20 `[409]` reste vert.
+- **M3, liquidation** (`strategies/base.py`, partie liquidation) :
+  - au plus une tranche par plateforme et par tour, en tournant : l'instrument tenté le moins récemment passe d'abord ;
+  - un rejet « déjà en cours » (`risk.BUSY_MARK`) n'est pas compté (D-027) ;
+  - un IOC de liquidation annulé sans aucun fill compte comme un échec de l'instrument. Après `FLATTEN_MAX_FAILURES`, CRITICAL et créneau libéré ;
+  - deux positions Kalshi dont la première est sans contrepartie : la seconde est soldée.
+- **M4, positions Kalshi** :
+  - (a) à l'arrêt, l'adaptateur annule ses ordres au repos (DELETE confirmé par lecture) et fait un dernier `_sync` borné, environ 10 s au total. Tout ordre non confirmé est listé en WARN en français (« ordre resté chez Kalshi après l'arrêt : <client_order_id> ») ;
+  - (b) au démarrage, chaque position Kalshi d'un marché déclaré est comparée au registre de l'adaptateur (journal D-028). En cas d'écart : CRITICAL (marché, quantité Kalshi, quantité du registre), et les achats sur ce marché sont refusés jusqu'au redémarrage ; les ventes dans la limite de la position Kalshi restent permises ;
+  - (c) l'adaptateur tient la position Kalshi : lue au démarrage, puis mise à jour à chaque fill et relue avec le solde toutes les 60 s. Il refuse avant `accepted` (D-028) une vente au-delà de la position Kalshi de ce côté, nette des ventes en vol et au repos, et un achat du côté opposé à une position tenue chez Kalshi. Ces refus valent aussi sous kill switch ;
+  - m3 : si positions ou ordres au repos sont illisibles au démarrage, aucun ordre jusqu'à une lecture réussie (relue toutes les 60 s), avec un WARN (D-026) ;
+  - m7 : un ordre au repos dont le `client_order_id` porte le préfixe du bot est signalé « laissé par une session précédente de BroTrading », jamais touché.
+- **M5, oracles des survivants**, dans le renfort :
+  - M13 : résolution par `client_order_id` quand un ordre antérieur existe sur le même ticker ;
+  - M14 : `cancels: ["500"]` sur un GTC au repos ;
+  - M20 : trace au démarrage, sur le modèle du test R7 du relecteur ;
+  - M21 : vente refusée après un statut inconnu ;
+  - M24 et M25 : ordres en vol ou au repos comptés par la règle de position ;
+  - M26 : fills listés après `canceled` ;
+  - M07 : fills en double au-delà de la quantité ;
+  - M30 : aucune valeur `KALSHI-ACCESS-SIGNATURE` reçue par la doublure n'apparaît dans la sortie ni dans `brotrading.log`, y compris en `log_level: DEBUG` ;
+  - M32 : annulation pendant l'envoi, sur le modèle de R1 ;
+  - M15 : achat par le chemin direct `Strategy.submit_order` sous kill, refusé par l'adaptateur.
+  - M04 (grille vérifiée sur le prix NON, grille symétrique) et M19b (redondance voulue) restent survivants, assumés.
+- **Mineurs** :
+  - m1 : kill et arrêt relus juste après l'attente du limiteur, trace posée seulement là ;
+  - m4 : annulations dans une tâche, `_cancel_all_orders` tient compte de l'ordre en vol ;
+  - m6 : `exchange_index` illisible = refus clair ;
+  - m8 : rejets de l'adaptateur en INFO ; un IOC non exécuté est journalisé « non exécuté (IOC) » ;
+  - m9 : critère 7 de `LOT-5.md` corrigé ;
+  - m10 : un seul analyseur d'identifiant ;
+  - m11 : frais à la précision donnée par Kalshi ;
+  - m12 : le CRITICAL de statut inconnu dit « puis redémarrez ».
+- **Papier ≠ live** (R6) :
+  - en papier, un prix Kalshi hors grille est refusé par la règle de forme, comme en live (même message) ;
+  - au démarrage en papier, un WARN en français liste ce qui n'est pas simulé : frais, statut du marché, un ordre à la fois, profondeur au-delà du meilleur niveau, netting OUI/NON, règlement, données de production contre démo en live. Le README le reprendra (lot 8).
+- **Coût de retour** : moyen, local à `venues/kalshi/`, à la liquidation et à `KalshiRules`.
