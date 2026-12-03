@@ -10,6 +10,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from brotrading.redact import MASKED, is_secret_key_name, looks_like_secret, mask_secrets
+from brotrading.signals.ta import INTERVALS as _TA_INTERVAL_NAMES
 
 
 class ConfigError(ValueError):
@@ -295,8 +296,17 @@ class WebhookConfig(_Strict):
     host: str = "127.0.0.1"
     port: int = Field(8787, ge=1, le=65535)
 
+    @field_validator("host")
+    @classmethod
+    def _host(cls, value: str) -> str:
+        value = value.strip()
+        if not value or len(value) > 253 or any(ch.isspace() or not ch.isprintable() for ch in value):
+            raise ValueError("adresse d'écoute attendue, par exemple 127.0.0.1")
+        return value
 
-TA_INTERVALS = Literal["1m", "5m", "15m", "30m", "1h", "2h", "4h", "1d", "1W", "1M"]
+
+# Intervalles permis : la liste unique de `brotrading.signals.ta` (D-037).
+TA_INTERVALS = Literal[_TA_INTERVAL_NAMES]  # type: ignore[valid-type]
 
 
 class TaConfig(_Strict):
@@ -330,6 +340,12 @@ class ResearchConfig(_Strict):
         parts = urlsplit(value)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("URL http(s) attendue, par exemple http://localhost:3002")
+        if "@" in parts.netloc:
+            # Message sans l'URL : elle contient un identifiant ou un mot de passe (m-14).
+            raise ValueError(
+                "identifiants interdits dans l'URL (forme utilisateur:mot-de-passe@hôte) : "
+                "rangez la clé avec `brotrading secret set firecrawl_api_key`"
+            )
         return value.rstrip("/")
 
 

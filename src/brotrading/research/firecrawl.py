@@ -3,11 +3,19 @@
 Routes : `GET /health/liveness`, `POST /v2/scrape`, `POST /v2/search`. La clé `firecrawl_api_key`
 est facultative (un Firecrawl local n'en demande pas) ; si elle est rangée, elle part en en-tête
 `Authorization: Bearer`, et n'apparaît ni au journal ni dans `repr`.
+
+Une clé qui contient un caractère interdit dans un en-tête (contrôle, espace, hors ASCII) n'est jamais
+envoyée : chaque appel lève une `ResearchError` qui le dit, sans la recopier (`key_problem`). Toute réponse
+hors 2xx est une erreur, redirections comprises (elles ne sont pas suivies). Les messages ne montrent
+jamais d'identifiants de l'URL. Un Firecrawl sur un hôte de bouclage est joint en direct, sans le proxy
+du système (`brotrading.net`).
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
@@ -15,17 +23,40 @@ from brotrading import net
 from brotrading.research import Page, ResearchError, SearchHit
 
 SEARCH_KINDS = ("web", "news", "images")
+_HEADER_SAFE = re.compile(r"[\x21-\x7e]+")  # ASCII visible : ni contrôle, ni espace, ni accent
+
+KEY_PROBLEM = (
+    "clé Firecrawl (firecrawl_api_key) refusée : caractère interdit (contrôle, espace ou hors ASCII), "
+    "elle n'est pas envoyée. Corrigez-la : `brotrading secret set firecrawl_api_key`, ou la variable "
+    "BROTRADING_FIRECRAWL_API_KEY"
+)
+
+
+def _without_credentials(url: str) -> str:
+    """URL à montrer : sans `utilisateur:mot-de-passe@`."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "URL invalide"
+    if "@" not in parts.netloc:
+        return url
+    return urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
 
 
 class FirecrawlProvider:
     def __init__(self, base_url: str, api_key: str | None = None, timeout_secs: float = 30) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_secs = float(timeout_secs)
+        self._where = _without_credentials(self.base_url)
+        self.key_problem: str | None = None
+        if api_key and not _HEADER_SAFE.fullmatch(api_key):
+            self.key_problem = KEY_PROBLEM
+            api_key = None
         self._api_key = api_key or None
 
     def __repr__(self) -> str:
-        key = "avec clé" if self._api_key else "sans clé"
-        return f"FirecrawlProvider({self.base_url!r}, {key})"
+        key = "clé refusée" if self.key_problem else "avec clé" if self._api_key else "sans clé"
+        return f"FirecrawlProvider({self._where!r}, {key})"
 
     # --- Port ResearchProvider --------------------------------------------------------------------
 
@@ -68,26 +99,36 @@ class FirecrawlProvider:
     # --- HTTP -------------------------------------------------------------------------------------
 
     def _call(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        if self.key_problem:
+            raise ResearchError(self.key_problem)
         headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else None
         try:
             with net.client(self.base_url, headers=headers, timeout=self.timeout_secs) as client:
                 response = client.request(method, path, json=payload)
         except httpx.TimeoutException:
             raise ResearchError(
-                f"Firecrawl indisponible ({self.base_url}) : pas de réponse en {self.timeout_secs:g} s"
+                f"Firecrawl indisponible ({self._where}) : pas de réponse en {self.timeout_secs:g} s"
+            ) from None
+        except httpx.LocalProtocolError:
+            # Son texte peut recopier un en-tête de la requête, donc la clé (m-15).
+            raise ResearchError(
+                f"Firecrawl indisponible ({self._where}) : requête refusée par le client HTTP"
             ) from None
         except httpx.HTTPError as exc:
             reason = str(exc) or type(exc).__name__
-            raise ResearchError(f"Firecrawl indisponible ({self.base_url}) : {reason}") from None
+            raise ResearchError(f"Firecrawl indisponible ({self._where}) : {reason}") from None
+        status = response.status_code
         try:
             body = response.json()
         except ValueError:
             body = None
+        if 300 <= status < 400:
+            raise ResearchError(f"Firecrawl : redirection refusée (HTTP {status})")
         if not isinstance(body, dict):
-            raise ResearchError(f"Firecrawl : réponse illisible (HTTP {response.status_code})")
-        if response.status_code >= 400 or body.get("success") is False:
+            raise ResearchError(f"Firecrawl : réponse illisible (HTTP {status})")
+        if not 200 <= status < 300 or body.get("success") is False:
             error = _text(body.get("error")) or response.reason_phrase or "erreur"
-            raise ResearchError(f"Firecrawl : {error} (HTTP {response.status_code})")
+            raise ResearchError(f"Firecrawl : {error} (HTTP {status})")
         return body
 
 
