@@ -869,3 +869,14 @@ FAILED tests/acceptance/test_d027_renfort.py::test_m2_failed_or_4xx_execute_that
 FAILED tests/acceptance/test_d027_renfort.py::test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry[400_lost]
 FAILED tests/acceptance/test_d027_renfort.py::test_m2_partial_fill_then_failed_reaches_the_strategy
 39 failed, 20 passed in 280.82s (0:04:40)
+
+# --- Renfort M1 après le commit des correctifs (2026-12-03 04:17:27Z → 04:18:26Z) -------------------
+# Trois mutants du correctif M1 survivaient (saut de la plateforme occupée retiré, plateforme non
+# marquée occupée après une tranche, cache des ordres ignoré) : le rejet « déjà en cours » n'étant plus
+# compté, la liquidation finissait quand même. Assertion ajoutée à M1-a et M1-b : un rejet « déjà en
+# cours » ne peut suivre qu'un fill, au plus un par fill. Lancée sur le code d'avant correctif (49ace89) :
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute
+E   AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_two_instruments_of_one_venue_one_after_the_other
+E   AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+2 failed in 59.10s

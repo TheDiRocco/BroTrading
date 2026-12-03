@@ -780,6 +780,20 @@ def _flat_at_the_end(run: NodeRun, iids: list[str]) -> None:
 # --- M1 : une tranche à la fois par plateforme ------------------------------------------------------
 
 
+def _no_chunk_sent_to_a_busy_venue(run: NodeRun) -> None:
+    """Une tranche ne part que vers une plateforme sans ordre ouvert. Un rejet « déjà en cours » ne peut
+    venir que juste après un fill (l'adaptateur relit le wallet avant de se libérer), au plus un par
+    fill ; un rejet avant tout fill, ou plusieurs par fill, est une tranche envoyée pendant un ordre."""
+    fills = busy = 0
+    for line in run.text.splitlines():
+        low = line.lower()
+        if "ordre rempli :" in low:
+            fills += 1
+        elif "rejeté par la plateforme" in low and BUSY in low:
+            busy += 1
+            assert busy <= fills, f"tranche soumise pendant un ordre en vol ({busy} rejets, {fills} fills)"
+
+
 def test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute(node_run, bro_home):
     # `/execute` répond en 4 s : trois tours de surveillance (1 s) passent pendant chaque tranche.
     _seed_and_flatten(bro_home, {SOL_USDC: 0.02})
@@ -792,6 +806,7 @@ def test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute(node_run, bro_ho
         duration=20,
     )
     assert run.result.code == 0, run.tail()
+    _no_chunk_sent_to_a_busy_venue(run)
     assert "liquidation impossible" not in run.low, run.tail()
     sells = run.sells()
     assert len(sells) >= 2, run.tail()  # 0,02 SOL en tranches de 1,90 USD au plus
@@ -811,6 +826,7 @@ def test_m1_flatten_two_instruments_of_one_venue_one_after_the_other(node_run, b
         duration=18,
     )
     assert run.result.code == 0, run.tail()
+    _no_chunk_sent_to_a_busy_venue(run)
     assert "liquidation impossible" not in run.low, run.tail()
     sold = sorted((o["params"]["outputMint"], o["params"]["amount"]) for o in run.sells())
     assert sold == sorted([(USDC_MINT, "10000000"), (USDT_MINT, "10000000")]), sold
