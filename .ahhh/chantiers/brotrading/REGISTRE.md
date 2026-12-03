@@ -1352,3 +1352,15 @@ Verdict : **aucun affaiblissement**.
 - **Par l'auteur** : M-2 (chaque renfort ajouté à la vérification de son item, donc à `verify.py` et à la CI ; CI 150 min) ; M-3 (geste E5 de GESTES_PROD, stratégie `examples/strategies/essai_ordre.py` essayée en papier sur FAKE) ; M-5 et M-6 (limites du README, épinglage du programme JUPPRED au premier achat réel) ; m-14 (GESTES_PROD §R) ; README aligné sur D-040.
 - **Restent ouverts (risques résiduels du rapport final)** : m-4, m-8 à m-13, m-15 ; M-5 (programme JUPPRED non épinglé) ; M-6 (frais Solana hors PnL) ; O-135 ; un test de D-036 B observé instable en papier sur le code d'avant D-040 (2 rouges sur 6 sur `e35fcb3`, 6 verts sur 6 avec D-040).
 - **Coût de retour** : faible (local à `base.py`, `config.py`, `cli.py`, `node.py`, `risk.py`, `venues/`).
+
+### D-041 · Arrêt papier : délai d'après-arrêt non nul ; banc de vérification · acceptée par délégation · 2026-12-03T13:14Z
+- **Origine** : vérification complète finale (`verify.py --full` sur un worktree propre de `3dc5a38`, 12:04Z → 13:09Z) **rouge** sur 3 items :
+  - IT-11 : `test_d036_renfort::test_b` (D-036 B) laisse 3 ordres `PENDING_CANCEL` (« Residual ») à l'arrêt du nœud papier. Il est instable, à 2 rouges sur 12 sur le code actuel (`preuves/d041/rouge_d041.txt`). Le « 6 verts sur 6 avec D-040 » noté en D-040 était un échantillon trop court : m-7 n'en était pas la cause.
+  - IT-20 : `test_d032_renfort.py` (≈ 946 s sur 4 cœurs) coupé par le délai de 900 s par commande de `verify.py` : défaut du banc de vérification, non du produit.
+  - IT-18 : `uv export --frozen` refusé (« `UV_LOCKED` ne s'emploie pas avec `--frozen` ») : `UV_LOCKED=1` hérité de la commande de lancement, alors que `verify.py` ne le pose lui-même que sans `--frozen`. C'est un défaut du lancement, et le banc ne s'en protégeait pas.
+- **Cause d'IT-11** (source de Nautilus, `crates/live/src/node/mod.rs`) : `initiate_shutdown` arrête le trader (les annulations de `on_stop` partent) puis fixe l'échéance `now + delay_post_stop`. La boucle `select!` est `biased` et sa branche d'échéance précède les événements. En papier, `node.py` posait `with_delay_post_stop_secs(0)` : un accusé d'annulation qui n'arrive pas avant le premier tour de boucle n'est jamais traité. En live, ce délai vaut 10 s (défaut) ou 30 s (Polymarket).
+- **Décision** :
+  - **Produit.** En papier, le nœud garde 1 s d'après-arrêt (le minimum entier de Nautilus). Coût : 1 s de plus à chaque arrêt papier.
+  - **Banc de vérification** (`scripts/verify.py`). Délai par commande porté à 1800 s. `UV_LOCKED` retiré de l'environnement des commandes `--frozen`, même s'il est hérité.
+- **Oracle** : `tests/acceptance/test_d041_renfort.py`, sur la doublure `tests/fixtures/fake/fake_d041.py` : la plateforme FAKE accepte l'ordre tout de suite et accuse l'annulation 0,3 s plus tard, et le délai papier de BroTrading est gardé. Il est rouge 3 sur 3 sur le code actuel, pour le défaut visé (`Residual … PENDING_CANCEL`), et gelé avant le code. Il est ajouté à la vérification d'IT-06 (arrêt propre après `--duration`).
+- **Coût de retour** : nul (une ligne de `node.py`, deux de `verify.py`).

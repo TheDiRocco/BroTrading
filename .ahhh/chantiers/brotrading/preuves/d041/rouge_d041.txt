@@ -1,0 +1,36 @@
+# D-041 — oracle rouge sur le code de 3d24c36 (src identique à 3dc5a38), 2026-12-03T13:14Z
+
+## Constat : vérification complète finale (verify --full sur 3dc5a38, 12:04Z → 13:09Z)
+IT-11 : test_d036_renfort::test_b_open_orders_are_canceled_at_the_end_of_duration_on_every_platform échoue :
+3 ordres « Residual LimitOrder … status=PENDING_CANCEL » à l'arrêt du nœud papier (Sandbox).
+
+## Fréquence sur le code actuel (12 courses de ce seul test, 13:11Z → 13:13Z)
+run 1 rc=0 2 passed, 22 deselected in 9.29s
+run 2 rc=0 2 passed, 22 deselected in 9.27s
+run 3 rc=0 2 passed, 22 deselected in 9.26s
+run 4 rc=0 2 passed, 22 deselected in 9.03s
+run 5 rc=1 1 failed, 1 passed, 22 deselected in 9.17s
+run 6 rc=0 2 passed, 22 deselected in 9.00s
+run 7 rc=0 2 passed, 22 deselected in 9.12s
+run 8 rc=1 1 failed, 1 passed, 22 deselected in 9.11s
+run 9 rc=0 2 passed, 22 deselected in 9.17s
+run 10 rc=0 2 passed, 22 deselected in 9.15s
+run 11 rc=0 2 passed, 22 deselected in 9.28s
+run 12 rc=0 2 passed, 22 deselected in 9.31s
+
+## Cause (source Nautilus, crates/live/src/node/mod.rs, clone c448352)
+initiate_shutdown() : stop_trader() puis shutdown_deadline = now + delay_post_stop ;
+la boucle tokio::select! est « biased » et la branche du délai précède le traitement des événements :
+avec with_delay_post_stop_secs(0) (papier, node.py:189), l'accusé d'une annulation émise dans on_stop
+n'est traité que s'il arrive avant le premier tour de boucle. En live, le délai vaut 10 s (défaut) ou 30 s (Polymarket).
+
+## Oracle : tests/acceptance/test_d041_renfort.py (doublure tests/fixtures/fake/fake_d041.py), 3 courses
+course 1 : 1 failed in 4.54s
+course 2 : 1 failed in 4.54s
+course 3 : 1 failed in 4.58s
+E       AssertionError: annulation envoyée à l'arrêt, accusé jamais pris en compte (ordre resté PENDING_CANCEL)
+E         2026-12-03T13:13:55.943071762Z [WARN] BROTRADING-001.nautilus_common::cache: Residual LimitOrder(BUY 0.020 DEMO/USD.FAKE LIMIT @ 50.00 GTC, status=PENDING_CANCEL, client_order_id=O-20261203-131351-001-001-1, venue_order_id=V-O-20261203-131351-001-001
+E       assert ['2026-12-03T..., tags=None)'] == []
+
+sha256 test_d041_renfort.py : b5160c4e5a81df510ac658b5d6fb4bd5bcc8da19cf40eeb86bc61944e8c08a7f
+sha256 fake_d041.py         : 0c9fd84f273a895c02c8597a6ac4de527aa30c560ebf293b8c0e2bb76bce90cc

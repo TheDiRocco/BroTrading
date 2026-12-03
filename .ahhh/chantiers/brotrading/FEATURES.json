@@ -287,6 +287,18 @@
       "chemin": "tests/fixtures/kalshi/kalshi_d040.py",
       "sha256": "aa47c3858eada7b3d3c192fd1888f5af7c71db6bc2773d742024e851ae7ea325",
       "gele": "2026-12-03 (D-040, doublure neuve)"
+    },
+    {
+      "item": "IT-06",
+      "chemin": "tests/acceptance/test_d041_renfort.py",
+      "sha256": "b5160c4e5a81df510ac658b5d6fb4bd5bcc8da19cf40eeb86bc61944e8c08a7f",
+      "gele": "2026-12-03 (D-041, avant le code ; 1 test, rouge 3 sur 3 pour le défaut visé)"
+    },
+    {
+      "item": "IT-06",
+      "chemin": "tests/fixtures/fake/fake_d041.py",
+      "sha256": "0c9fd84f273a895c02c8597a6ac4de527aa30c560ebf293b8c0e2bb76bce90cc",
+      "gele": "2026-12-03 (D-041, doublure neuve)"
     }
   ],
   "items": [
@@ -402,12 +414,13 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q",
         "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
-        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q"
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d041_renfort.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
       "preuve": "verify --item IT-06 VERT 2/2 (dont D-022) le 2026-12-03T00:54Z ; .ahhh/run/verify/20261203T005418Z-item-IT-06.log",
-      "maj": "2026-12-03T02:04Z"
+      "maj": "2026-12-03T13:14Z"
     },
     {
       "id": "IT-07",
