@@ -8,7 +8,8 @@
 - Position longue seulement par instrument : pas de vente au-delà du tenu, pas d'achat du côté opposé
   d'une position tenue ; refus avant tout envoi, en papier comme en live.
 - I4 : un seul `POST` par ordre ; une issue ambiguë se résout par `GET /portfolio/orders` sur le
-  `client_order_id` (trouvé = suivi ; absent = rejet ; lecture impossible = kill switch, CRITICAL).
+  `client_order_id` (trouvé = suivi ; toujours absent après au moins 30 s, ou lecture impossible = statut
+  inconnu, kill switch, CRITICAL : D-032 ; un échec de connexion n'a rien envoyé = rejet net).
   Un refus certain (400, 401, 403, 409, 429) est un rejet net, sans kill switch.
 - Un ordre à la fois (O-109) ; arrêt pendant un envoi = statut inconnu, kill switch.
 - Sous kill switch : achats refusés, ventes permises (liquidation par IOC `reduce_only`).

@@ -82,6 +82,7 @@
 | D-036 | D | Suites de la relecture du lot 6 et O-134 : modify et listes d'ordres refusés, ordres ouverts annulés à l'arrêt, kill sur toute stratégie, prix plus fin que la grille refusé, achat Polymarket marchand ≥ 1 pUSD, setup arrêté sur clé de session et avertissant des variables, gardes frais et ventes en vol, expiration JUPPRED sur deux lectures au-delà de lastValidBlockHeight + 5 | acceptée par délégation ; oracles gelés, code après la fusion de D-032 | 2026-12-03 |
 | D-037 | D | Suites de la relecture du lot 7a : webhook borné (16 connexions, délai total, 16 Kio d'en-têtes), port réutilisable sous POSIX et exclusif sous Windows, réponses JSON sans écho, alertes visant une stratégie sans name livrées, TA avec recul commun et un seul nouvel essai, recherche bornée et Firecrawl local sans proxy, secrets validés et masqués, coffre en panne sans plantage | acceptée par délégation ; oracles gelés | 2026-12-03 |
 | D-038 | D | Suites de la relecture du lot 7b : question de probe kalshi hors de la boucle asyncio et Ctrl+C traité, --deep plafonné à 10 USD et en un essai, pairs vide sans trace, ordre post_only, création ambiguë retrouvée, marché absent de la démo, virgule décimale, has_secret par l'environnement, sorties masquées, garde httpx en plus | acceptée par délégation ; oracle gelé | 2026-12-03 |
+| D-039 | D | Tests de D-032 : retrait des cas IT-20 `timeout_lost`/`500_lost` accepté (relecture isolée) ; oracle gelé faux `test_m1_signing_failure_is_rejected_at_once` corrigé par la version stricte du relecteur ; docstring d'IT-20 alignée sur D-032 | acceptée par délégation ; relecture isolée : acceptée avec réserves | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1322,3 +1323,17 @@ Verdict : **aucun affaiblissement**.
 - **Oracle** : `tests/acceptance/test_d038_renfort.py` (15 tests, réutilise le banc gelé d'IT-16), écrit par l'auteur avant le code ; rouge : 14 échecs pour comportement absent, 1 garde verte (`preuves/lot7/rouge_d038.txt`). m7, m8, m11, m12 et le README ne sont pas couverts par l'oracle (défense en profondeur, texte) : vérifiés par relecture.
 - **Non vérifiable ici** : la console Windows réelle (Ctrl+C dans `input`).
 - **Coût de retour** : faible (`doctor.py`, `probe.py`, `venues/__init__.py`, `venues/jupiter/__init__.py`, README).
+
+### D-039 · Tests gelés de D-032 : un retrait accepté, un oracle faux corrigé · acceptée par délégation · 2026-12-03T09:47Z
+- **Relecture isolée du seul diff des tests** (agent neuf, `preuves/d032/review_tests_d032.md`) :
+  - **IT-20, cas `[timeout_lost]` et `[500_lost]` retirés** (`cafdc04`) : accepté avec réserves, **sans affaiblissement** : `never_visible` (`test_d032_renfort.py`) reprend les mêmes cas en plus strict (statut inconnu, kill switch, pas de second ordre) ; les 6 tests M1 passent.
+  - **Oracle gelé faux** `test_m1_signing_failure_is_rejected_at_once` : défaut réel (il comptait la lecture des ordres au repos faite à la connexion, exigée par m7 et IT-20). La correction de l'auteur de D-032 laissait survivre 3 mutants sur 4 ; la **version stricte** du relecteur est appliquée (`preuves/d032/d039_m1.diff`) : seule la première signature du POST échoue, et aucune `create_order`, `orders_list`, `order` ni `auth_refusee` ne doit suivre le repère. Elle passe sur le code de D-032 (3 sur 3) et échoue sur 607eb10 pour la raison visée ; elle tue les 4 mutants.
+- **Docstring d'IT-20** alignée sur D-032 (issue ambiguë : 30 s au moins, puis statut inconnu ; échec de connexion = rejet net). Aucune assertion changée.
+- **Réserves notées** (non bloquantes) : un mutant qui retire `_halted` de `_unknown` (`kalshi/execution.py`) survit, faute d'un test qui tente un ordre après un statut inconnu dans la même session ; l'état final (`final()`, `kalshi_net()`) n'est pas vérifié dans ce cas. → O-135, renfort d'oracle à faire.
+- **Gel** : nouvelles empreintes de `test_d032_renfort.py` et `test_it20_kalshi_exec.py` dans FEATURES.
+- **Coût de retour** : nul (tests seulement).
+
+### O-135 · relecture isolée des tests de D-032 · arrêt de Kalshi après un statut inconnu non fixé par un oracle · à faire (renfort de test)
+- **Constat** : un mutant qui retire `_halted` de `_unknown` (`venues/kalshi/execution.py`) survit : aucun test ne tente un nouvel ordre Kalshi après un statut inconnu, dans la même session ; l'état final (`final()`, `kalshi_net()`) n'est pas vérifié dans ce cas.
+- **Atténuation actuelle** : le kill switch est posé au statut inconnu (testé) et refuse tout achat ; seule une vente resterait permise par la règle du kill switch.
+- **À faire** : un cas du renfort Kalshi qui, après un statut inconnu, tente un achat puis une vente et vérifie qu'aucun envoi n'atteint la doublure, plus l'état final.

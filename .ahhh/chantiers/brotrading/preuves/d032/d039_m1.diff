@@ -1,0 +1,40 @@
+--- a/tests/acceptance/test_d032_renfort.py
++++ b/tests/acceptance/test_d032_renfort.py
+@@ -1144,21 +1144,35 @@
+ 
+ 
+ def test_m1_signing_failure_is_rejected_at_once(bench, monkeypatch):
++    # La signature du POST de création échoue (une fois) : rien n'est parti, rejet net immédiat. Les autres
++    # signatures marchent, donc une création, une recherche, une relecture, un nouvel essai ou un envoi non
++    # signé après l'échec atteindrait la doublure. Seul compte le journal écrit après le repère : la lecture
++    # des ordres au repos faite à la connexion (m7, IT-20) le précède.
+     from brotrading.venues.kalshi.auth import KalshiSigner
+ 
+     made = bench()
++    sign = KalshiSigner.sign
++    failed: list[bytes] = []
++    mark: list[int] = []
+ 
+     async def actions(b: Bench) -> None:
+         def broken(self, message):
+-            raise ValueError("clé inutilisable (banc D-032)")
++            if not failed and message.endswith(b"POST/trade-api/v2/portfolio/events/orders"):
++                failed.append(message)
++                raise ValueError("clé inutilisable (banc D-032)")
++            return sign(self, message)
+ 
+         monkeypatch.setattr(KalshiSigner, "sign", broken)
++        mark.append(len(read_journal(b.journal)))
+         await b.client._submit_order(SimpleNamespace(order=_limit("O-ACHAT-1", "BUY", "5", "0.4400", "IOC")))
+         await b.until(lambda: b.of("rejected") or b.kill_engaged, timeout=8)
+         await asyncio.sleep(0.5)
+ 
+     run = made.run(actions)
+-    assert run.kind("create_order", "orders_list") == [], run.summary()
++    assert failed, "la signature de l'envoi n'a pas été tentée"
++    after = read_journal(run.journal)[mark[0] :]
++    sent = [e for e in after if e.get("kind") in ("create_order", "orders_list", "order", "auth_refusee")]
++    assert sent == [], f"requête d'ordre après une signature impossible\n{run.summary()}"
+     assert run.rejections("O-ACHAT-1"), run.summary()
+     assert not run.kill_engaged, f"statut inconnu alors que rien n'est parti\n{run.summary()}"
+     assert not run.trace_path.exists()
