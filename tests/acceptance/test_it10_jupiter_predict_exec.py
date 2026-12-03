@@ -314,9 +314,9 @@ def test_unknown_outcome_at_timeout_engages_the_kill_switch(live_run, plan):
 # --- échecs définitifs : rejet, sans resoumission ni kill switch -----------------------------------
 
 
-@pytest.mark.parametrize(
-    "plan", [{"executes": ["failed"]}, {"executes": ["400"]}, {"keeper": "fail"}, {"orders": ["400"]}]
-)
+# D-027 : `Failed` et HTTP 4xx de `/execute` ne sont plus des rejets nets (la transaction signée a pu
+# atterrir) ; leurs cas, plus exigeants, sont dans `test_d027_renfort.py`.
+@pytest.mark.parametrize("plan", [{"keeper": "fail"}, {"orders": ["400"]}])
 def test_definitive_failure_is_rejected_without_resubmission(live_run, plan):
     run = live_run([("usd", 6)], plan, duration=8)
     assert run.result.code == 0, run.text[-4000:]
