@@ -58,7 +58,7 @@ from nautilus_trader.trading import Strategy
 from pydantic import BaseModel, ConfigDict
 
 from brotrading.config import RiskConfig
-from brotrading.risk import USD_LIKE, DailyPnl, KillSwitch, OrderIntent, RiskGuard
+from brotrading.risk import BUSY_MARK, USD_LIKE, DailyPnl, KillSwitch, OrderIntent, RiskGuard
 from brotrading.rules import OrderShape, rules_for
 from brotrading.signals import SignalHub
 from brotrading.verdict import ACCEPTED, Verdict, refused
@@ -646,6 +646,11 @@ class BroStrategy(Strategy):
 
     def _bro_before_rejected(self, event: Any) -> None:
         log.warning("ordre %s rejeté par la plateforme : %s", event.client_order_id, event.reason)
+        if BUSY_MARK in str(event.reason):
+            # Plateforme occupée par un autre ordre, rien n'a été envoyé : la liquidation réessaie au
+            # tour suivant, sans compter ce rejet comme un échec (D-027, M1).
+            self._bro_flatten_orders.pop(str(event.client_order_id), None)
+            return
         self._bro_flatten_refused(str(event.client_order_id), str(event.reason))
 
     def _bro_before_canceled(self, event: Any) -> None:
@@ -708,9 +713,12 @@ class BroStrategy(Strategy):
 
         Repris à chaque tour de surveillance tant qu'il reste une position : un ordre trop gros pour
         le plafond est découpé, un instrument sans cotation est surveillé puis soldé au tour suivant.
-        Après `FLATTEN_MAX_FAILURES` refus de suite, l'instrument est abandonné (CRITICAL, O-097).
+        Une plateforme qui a déjà un ordre ouvert ou en vol n'en reçoit pas d'autre : les adaptateurs
+        live n'en traitent qu'un à la fois (D-027, M1). Après `FLATTEN_MAX_FAILURES` refus de suite,
+        l'instrument est abandonné (CRITICAL, O-097).
         """
         remaining = False
+        busy = self._bro_flatten_busy_venues()
         for iid, held in sorted(self._bro_pnl.positions().items()):
             if abs(held) <= EPSILON or iid in self._bro_flatten_abandoned:
                 continue
@@ -718,6 +726,9 @@ class BroStrategy(Strategy):
             if found is not None and _floor(abs(held), found.size_precision) <= 0:
                 continue  # poussière sous le pas de l'instrument : rien à vendre
             remaining = True
+            venue = iid.rsplit(".", 1)[-1]
+            if venue in busy:
+                continue  # un ordre à la fois par plateforme : la tranche part au tour suivant
             side = "SELL" if held > 0 else "BUY"
             left = abs(held) - self.pending(iid, side)
             if left <= EPSILON:
@@ -735,7 +746,9 @@ class BroStrategy(Strategy):
                 verdict = self.take(iid, side, chunk)
             finally:
                 self._bro_flatten_current = None
-            if not verdict.ok:
+            if verdict.ok:
+                busy.add(venue)
+            else:
                 log.debug("liquidation de %s reportée : %s", iid, verdict.reason)
                 self._bro_flatten_failed(iid, f"{verdict.code} : {verdict.reason}")
         if not remaining and self._bro_flatten_wanted:
@@ -747,6 +760,14 @@ class BroStrategy(Strategy):
                 )
             else:
                 log.warning("liquidation terminée : aucune position tenue")
+
+    def _bro_flatten_busy_venues(self) -> set[str]:
+        """Plateformes qui ont un ordre ni rempli, ni rejeté, ni annulé (toutes stratégies confondues)."""
+        try:
+            return {str(order.instrument_id.venue) for order in self.cache.orders() if not order.is_closed}
+        except Exception:  # noqa: BLE001 - cache illisible : aucune plateforme réputée occupée
+            log.exception("lecture des ordres en cours impossible")
+            return set()
 
     def _bro_flatten_refused(self, client_order_id: str, reason: str) -> None:
         """Un ordre refusé ou rejeté : compté s'il venait de la liquidation."""

@@ -87,6 +87,7 @@ class JupiterPredictVenueSpec:
             ctx.config.risk.max_slippage_bps,
             cfg.fill_timeout_secs,
             ctx.base,
+            poll_secs=cfg.poll_secs,  # âge maximal d'une cotation de référence (D-027, m9)
         )
         return builder.add_exec_client(VENUE, factory, ExecutionClientConfig())
 

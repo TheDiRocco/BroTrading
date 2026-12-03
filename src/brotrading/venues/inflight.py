@@ -6,8 +6,9 @@ la trace reste : au démarrage suivant, l'adaptateur pose le kill switch et aler
 swap a pu atterrir sans que BroTrading le sache. L'humain vérifie le wallet, supprime la trace, puis
 lance `brotrading unkill`.
 
-Fichier : `<données>/inflight/<plateforme>.json`, écrit de façon atomique (fichier temporaire puis
-remplacement), sans aucun secret (identifiants publics seulement).
+Fichier : `<données>/inflight/<plateforme>.json`, écrit de façon atomique et durable (fichier
+temporaire synchronisé, remplacement, puis synchronisation du dossier), sans aucun secret
+(identifiants publics seulement, dont la signature de la transaction quand elle est connue).
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from brotrading.risk import write_durably
+
 
 class InflightTrace:
     def __init__(self, data_dir: str | os.PathLike[str], venue: str) -> None:
@@ -25,13 +28,7 @@ class InflightTrace:
 
     def write(self, **fields: Any) -> None:
         payload = {**fields, "at": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        with tmp.open("w", encoding="utf-8") as fh:
-            fh.write(json.dumps(payload, ensure_ascii=False))
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, self.path)
+        write_durably(self.path, json.dumps(payload, ensure_ascii=False))
 
     def clear(self) -> None:
         self.path.unlink(missing_ok=True)

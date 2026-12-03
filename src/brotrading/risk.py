@@ -17,6 +17,28 @@ from brotrading.config import RiskConfig
 from brotrading.paths import kill_path
 from brotrading.verdict import ACCEPTED, Verdict, refused
 
+# Raison d'un rejet d'adaptateur « un seul ordre à la fois » : la plateforme est occupée, rien n'a été
+# envoyé. La liquidation réessaie au tour suivant sans compter ce rejet comme un échec (D-027, M1).
+BUSY_MARK = "déjà en cours"
+
+
+def write_durably(path: Path, text: str) -> None:
+    """Écrit `path` de façon atomique et durable : fichier temporaire synchronisé, remplacement, puis
+    synchronisation du dossier (sans elle, une coupure peut perdre le remplacement)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
+        fh.write(text)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+    if hasattr(os, "O_DIRECTORY"):  # POSIX ; Windows ne synchronise pas un dossier
+        fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
 
 class KillSwitch:
     """Fichier `<données>/KILL` (JSON : raison, liquidation, heure). Lu à chaque ordre et par le nœud."""
@@ -33,10 +55,7 @@ class KillSwitch:
 
         now = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
         payload = {"reason": mask(str(reason)), "flatten": flatten, "at": now}
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self.path)
+        write_durably(self.path, json.dumps(payload, ensure_ascii=False))
 
     def release(self) -> None:
         self.path.unlink(missing_ok=True)
@@ -91,6 +110,9 @@ class RiskGuard:
 
     Un ordre qui réduit l'exposition passe le kill switch, la liste blanche et la perte du jour,
     mais garde le plafond par ordre et l'exigence d'une valeur en USD.
+
+    Un registre du PnL papier douteux (`DailyPnl.halted`) arrête les ordres papier qui ne réduisent
+    pas l'exposition, sans poser le kill switch commun au live (D-027, m11).
     """
 
     def __init__(self, config: RiskConfig, kill: KillSwitch, pnl_today: Callable[[], float]) -> None:
@@ -109,6 +131,9 @@ class RiskGuard:
         reduces = intent.reduces_exposure
         if not reduces and self.kill.engaged:
             return refused("KILL_SWITCH", f"kill switch posé ({self.kill.reason or 'sans raison'})")
+        halted = getattr(getattr(self.pnl_today, "__self__", None), "halted", None)
+        if not reduces and halted:
+            return refused("PNL_UNTRUSTED", f"registre du PnL douteux ({halted}) : redémarrage requis")
         if not reduces and not self._whitelisted(intent.instrument_id):
             return refused("NOT_WHITELISTED", f"{intent.instrument_id} absent de risk.whitelist")
         if intent.notional_usd is None:
@@ -174,8 +199,9 @@ class DailyPnl:
 
     Un fichier de positions illisible, ou qui contient une valeur non finie, est mis de côté
     (`positions.json.corrompu-<heure>`) et le kill switch est posé : le registre ne sait plus ce qui est
-    détenu (O-108). Un disque qui refuse l'écriture n'arrête rien : un avertissement, et le registre
-    reste en mémoire.
+    détenu (O-108). En papier, le kill switch commun au live n'est pas posé : le registre est marqué
+    `halted` et le RiskGuard refuse les ordres papier qui ne réduisent pas l'exposition (D-027, m11).
+    Un disque qui refuse l'écriture n'arrête rien : un avertissement, et le registre reste en mémoire.
     """
 
     def __init__(self, data_dir: str | os.PathLike[str] | None = None, keep_positions: bool = False) -> None:
@@ -190,6 +216,7 @@ class DailyPnl:
         self._positions: dict[str, tuple[float, float, float | None]] = {}
         self._marks: dict[str, float] = {}
         self._last_warning = float("-inf")
+        self.halted: str | None = None  # papier : registre douteux, ordres non réducteurs refusés
         self._realized = self._load()
         if self._keep:
             self._load_positions()
@@ -258,7 +285,16 @@ class DailyPnl:
         self._untrusted(f"positions gardées illisibles ({exc}) ; fichier {where}")
 
     def _untrusted(self, why: str) -> None:
-        """Registre douteux : registre vide, kill switch posé, message CRITICAL."""
+        """Registre douteux : registre vide, message CRITICAL ; kill switch posé en live, arrêt du
+        papier seulement en papier (le fichier `KILL` est commun au papier et au live)."""
+        if not self._keep:
+            self.halted = why
+            log.critical(
+                "%s : registre du PnL papier vide, ordres papier non réducteurs refusés jusqu'au "
+                "redémarrage (le live n'est pas arrêté)",
+                why,
+            )
+            return
         log.critical(
             "%s : registre du PnL vide, kill switch posé ; vérifiez le wallet avant brotrading unkill", why
         )

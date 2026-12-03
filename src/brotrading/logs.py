@@ -46,13 +46,23 @@ def mask(text: str) -> str:
     return text
 
 
+def _masked_args(args: Any) -> Any:
+    """Arguments d'un message mal formé, chacun masqué (le handler les affiche avec l'erreur)."""
+    if isinstance(args, dict):
+        return {key: mask(str(value)) for key, value in args.items()}
+    if isinstance(args, tuple):
+        return tuple(mask(str(value)) for value in args)
+    return None if args is None else mask(str(args))
+
+
 def _mask_record(record: logging.LogRecord) -> None:
     """Masque les secrets du message (arguments compris), de la trace et de la pile d'un enregistrement."""
     try:
         message = record.getMessage()
-    except Exception:  # noqa: BLE001 - message mal formé : le handler le signalera tel quel
-        return
-    record.msg, record.args = mask(message), None
+    except Exception:  # noqa: BLE001 - message mal formé : le handler le signalera, masqué
+        record.msg, record.args = mask(str(record.msg)), _masked_args(record.args)
+    else:
+        record.msg, record.args = mask(message), None
     if record.exc_info and not record.exc_text:
         record.exc_text = logging.Formatter().formatException(record.exc_info)
     if record.exc_text:
