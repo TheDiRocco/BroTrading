@@ -687,6 +687,12 @@ Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FOND
   n'a été contactée pendant le développement : tout a été testé contre des doublures. Avant le live,
   faites les vérifications pas à pas : papier, `doctor --deep`, démo Kalshi, sondes, puis un premier
   ordre de quelques dollars.
+- **Frais réseau de Solana** : les frais de signature et de priorité payés par le wallet (au plus 0,01 SOL
+  par transaction, contrôlés à l'inspection) ne sont comptés ni dans le PnL ni dans la perte du jour. Une
+  stratégie qui échange souvent de petites sommes peut les payer cher : espacez les ordres, et surveillez le
+  solde de SOL du wallet.
+- **Jupiter Prediction** : son programme on-chain n'est pas documenté ; l'inspection ne le restreint donc
+  pas à une liste fermée (elle le fait pour Jupiter Swap). Gardez le wallet dédié peu approvisionné.
 - **Ordres passés hors de BroTrading** : un ordre passé à la main sur la plateforme, ou exécuté pendant
   que le bot était arrêté, n'entre pas dans son registre. Le kill switch annule un tel ordre s'il est au
   repos sur un instrument de la config, mais la position qu'il crée n'est ni comptée dans la perte du
