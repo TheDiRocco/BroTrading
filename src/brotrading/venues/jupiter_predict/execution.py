@@ -75,6 +75,11 @@ STATUS_POLL_SECS = 1.0
 CHAIN_POLL_SECS = 1.0
 CHAIN_WAIT_MAX_SECS = 150.0  # au-delà, une transaction ni atterrie ni expirée a une issue inconnue
 CHAIN_MAX_ERRORS = 3  # lectures RPC ratées de suite avant de conclure au statut inconnu
+# D-036 (I) : une transaction n'est déclarée expirée que si deux lectures successives ne la voient pas,
+# chacune après une hauteur au-delà de `lastValidBlockHeight` + cette marge (RPC réparti : un nœud en
+# avance donne la hauteur, un nœud en retard le statut).
+EXPIRY_MARGIN_BLOCKS = 5
+EXPIRY_ABSENT_READS = 2
 QUOTE_AGE_POLLS = 5  # une cotation plus vieille que 5 relevés n'est plus une référence
 QUOTE_MIN_AGE_SECS = 5.0
 ID_CHARS = 36
@@ -617,7 +622,7 @@ class PredictExecutionClient(ExecutionClient):
         if not txid or self._rpc is None:
             return "unknown", "identifiant de la transaction inconnu : statut on-chain illisible"
         deadline = time.monotonic() + CHAIN_WAIT_MAX_SECS
-        errors, last = 0, "aucune lecture"
+        errors, last, absent_past = 0, "aucune lecture", 0
         while True:
             try:
                 # La hauteur d'abord : un statut lu ensuite, encore absent alors que la hauteur dépasse
@@ -635,11 +640,17 @@ class PredictExecutionClient(ExecutionClient):
                     if status.get("err") is None:
                         return "landed", ""
                     return "failed", f"transaction {txid} atterrie en échec ({status.get('err')})"
-                if status is None and last_valid is not None and height > last_valid:
-                    return "expired", (
-                        f"transaction {txid} expirée sans avoir atterri "
-                        f"(hauteur {height} > lastValidBlockHeight {last_valid})"
-                    )
+                # « processed » ou tout statut présent n'est ni atterri ni absent : on relit.
+                if status is None and last_valid is not None and height > last_valid + EXPIRY_MARGIN_BLOCKS:
+                    absent_past += 1
+                    if absent_past >= EXPIRY_ABSENT_READS:
+                        return "expired", (
+                            f"transaction {txid} expirée sans avoir atterri (absente de {absent_past} "
+                            f"lectures, hauteur {height} > lastValidBlockHeight {last_valid} + "
+                            f"{EXPIRY_MARGIN_BLOCKS})"
+                        )
+                else:
+                    absent_past = 0
                 state = (status or {}).get("confirmationStatus") or "absente"
                 last = f"transaction {state}, hauteur {height}"
             if time.monotonic() >= deadline:

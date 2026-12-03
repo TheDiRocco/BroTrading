@@ -8,6 +8,11 @@ Avec la clé EVM du wallet (`brotrading wallet import --evm`) :
 3. identifiants rangés dans le coffre, jamais affichés ; funder et type affichés avec l'extrait de
    config ; état des approbations de trading lu et affiché.
 
+D-036 : si le SDK classe le signataire en **clé de session** (un `--funder` qui ne dérive pas de ce
+signataire), la commande s'arrête sans rien ranger ni afficher d'extrait : BroTrading signe toujours en
+propriétaire (`Owner`), et ses ordres seraient refusés. Une variable `BROTRADING_POLYMARKET_*` posée
+masque le coffre : elle est nommée dans un avertissement (jamais sa valeur).
+
 Ni déploiement du Deposit Wallet ni envoi d'approbations : le SDK les ferait par le relais sans gaz,
 qui exige une clé Builder ; polymarket.com les fait à la première connexion du wallet et à l'activation
 du trading. Un wallet non déployé arrête donc la commande avant que rien ne soit rangé.
@@ -145,12 +150,32 @@ def run_setup(
         err(f"erreur : Polymarket : {type(exc).__name__} : {clean(exc)}")
         return 1
     try:
-        return _store_and_report(client, store, signer, signature_type, out, err, clean)
+        if _signer_type(client) == "SESSION_KEY":
+            err(
+                "erreur : le SDK classe ce signataire en clé de session du portefeuille "
+                f"{client.wallet} : ce funder ne dérive pas de la clé importée. BroTrading signe en "
+                "propriétaire, et ses ordres seraient refusés."
+            )
+            err(
+                "Vérifiez --funder (adresse du profil polymarket.com de ce wallet) ou importez la clé du "
+                "propriétaire (`brotrading wallet import --evm`). Rien n'a été rangé."
+            )
+            return 1
+        return _store_and_report(client, store, signature_type, out, err, clean)
     finally:
         client.close()
 
 
-def _store_and_report(client, store, signer, requested, out, err, clean) -> int:  # noqa: ANN001
+def _signer_type(client) -> str | None:  # noqa: ANN001
+    """Type de signataire vu par le SDK (« OWNER » ou « SESSION_KEY ») ; le SDK 0.20.0 ne l'expose que
+    dans son contexte."""
+    value = getattr(client, "signer_type", None)
+    if value is None:
+        value = getattr(getattr(client, "_ctx", None), "signer_type", None)
+    return str(value) if value is not None else None
+
+
+def _store_and_report(client, store, requested, out, err, clean) -> int:  # noqa: ANN001
     credentials = client.credentials
     values = {
         POLYMARKET_API_KEY: credentials.key,
@@ -175,6 +200,7 @@ def _store_and_report(client, store, signer, requested, out, err, clean) -> int:
     funder = str(client.wallet)
     kind = WALLET_TYPES.get(str(client.wallet_type), requested)
     out(f"Identifiants L2 rangés dans le coffre ({', '.join(values)}), jamais affichés.")
+    _warn_masking_variables(values, err)
     out(f"Portefeuille Polymarket (funder) : {funder} ({WALLET_LABELS.get(kind, kind)}).")
     if kind != requested:
         out(f"Attention : type demandé {requested}, type reconnu par le SDK {kind} ; l'extrait suit le SDK.")
@@ -189,6 +215,22 @@ def _store_and_report(client, store, signer, requested, out, err, clean) -> int:
     out("")
     _report_approvals(client, out, clean)
     return 0
+
+
+def _warn_masking_variables(names, err) -> None:  # noqa: ANN001
+    """Une variable d'environnement posée l'emporte sur le coffre : la nommer, jamais sa valeur."""
+    import os
+
+    from brotrading.secrets import env_name
+
+    for name in names:
+        variable = env_name(name)
+        if os.environ.get(variable):
+            err(
+                f"attention : la variable {variable} est définie ; elle l'emporte sur le coffre tant "
+                "qu'elle existe, et les identifiants qui viennent d'être rangés ne serviront pas. "
+                "Retirez-la."
+            )
 
 
 def _report_approvals(client, out, clean) -> None:  # noqa: ANN001
