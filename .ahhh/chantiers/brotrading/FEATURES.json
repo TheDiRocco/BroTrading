@@ -176,7 +176,8 @@
     {
       "item": "IT-17",
       "chemin": "tests/acceptance/test_it17_docs.py",
-      "sha256": null
+      "sha256": "46a469e4ebb310db331ba7cfd6179651f4a37c5f0121150ddf54c4354f41253f",
+      "gele": "2026-12-03T05:07Z"
     },
     {
       "item": "IT-01, IT-02, IT-03, IT-18",
