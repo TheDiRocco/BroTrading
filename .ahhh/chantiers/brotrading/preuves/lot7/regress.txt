@@ -1,0 +1,33 @@
+# Non-régression complète sur 29429af (copie propre git archive : /tmp/claude-0/-home-user-BroTrading/165c273c-b234-5fbe-a4cc-375086c3cfe3/scratchpad/regress-29429af), lancée 2026-12-03T05:00Z
+# brotrading importé depuis : /tmp/claude-0/-home-user-BroTrading/165c273c-b234-5fbe-a4cc-375086c3cfe3/scratchpad/regress-29429af/src/brotrading/__init__.py
+# PYTHONPATH=<copie>/src BROTRADING_KEYRING=memory .venv/bin/python -m pytest <fichier> -q -p no:cacheprovider
+test_d020_renfort_lot1 rc=0 1s | 22 passed in 0.47s
+test_d022_renfort_lot2 rc=0 93s | 31 passed in 92.62s (0:01:32)
+test_d024_renfort_lot2 rc=0 75s | 27 passed in 75.19s (0:01:15)
+test_d024_renfort_lot3 rc=0 553s | 41 passed in 551.96s (0:09:11)
+test_d027_renfort rc=0 278s | 59 passed in 277.87s (0:04:37)
+test_it00_socle rc=1 1s | 2 failed, 4 passed in 0.75s
+test_it01_config rc=0 0s | 10 passed in 0.30s
+test_it02_wallet rc=0 1s | 8 passed in 0.29s
+test_it03_modes rc=0 1s | 11 passed in 0.29s
+test_it04_strategies rc=0 7s | 7 passed in 7.39s
+test_it05_risk rc=0 22s | 28 passed in 20.98s
+test_it06_paper_e2e rc=0 14s | 3 passed in 14.33s
+test_it07_jupiter_data rc=0 14s | 11 passed in 13.10s
+test_it08_jupiter_exec rc=0 182s | 10 passed in 182.36s (0:03:02)
+test_it09_jupiter_predict_data rc=0 34s | 12 passed in 33.49s
+test_it10_jupiter_predict_exec rc=0 357s | 18 passed in 356.83s (0:05:56)
+test_it11_polymarket rc=1 34s | 1 failed, 21 passed in 33.96s
+test_it12_kalshi_data rc=0 94s | 22 passed in 93.05s (0:01:33)
+test_it13_tv_webhook rc=0 32s | 28 passed in 32.54s
+test_it14_tv_ta rc=0 13s | 8 passed in 11.88s
+test_it15_research rc=0 12s | 12 passed in 12.70s
+test_it18_windows rc=0 1s | 3 passed in 0.02s
+test_it19_polymarket_setup rc=0 1s | 12 passed in 0.75s
+test_it20_kalshi_exec rc=0 505s | 24 passed in 504.52s (0:08:24)
+# fin 2026-12-03T05:38Z (IT-20 lancé à 05:30Z, 505 s ; ligne de fin et empreintes écrites à la main : script modifié pendant sa course)
+# Note : copie en `git archive`, qui n'est pas un dépôt git : les 2 échecs d'IT-00 (git ls-files, git check-ignore) viennent de là.
+#   Repassé dans un worktree détaché de 29429af à 05:42Z : test_it00_socle 6 passed in 0.90s.
+# Note : IT-11, 1 échec (test_live_node_builds_from_the_values_passed_by_brotrading) : sortie entrelacée, voir D-034.
+#   PYTHONUNBUFFERED=1 dans cet environnement : print("CONSTRUIT", ..., flush=True) part en 4 écritures, coupées par le journal Rust.
+# Empreintes : 33 oracles gelés égaux à FEATURES (raw/lot7/sha256.txt) ; IT-17 absent de ce commit (gelé après).
