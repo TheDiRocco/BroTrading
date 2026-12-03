@@ -2,7 +2,9 @@
 
 - Jupiter (swap) : ordre au marché ; achat exprimé en monnaie de cotation, vente en quantité de base.
 - Jupiter Prediction : ordre au marché ; un achat engage au moins 5 USD.
-- Kalshi : ordre à cours limité seulement, prix strictement entre 0 et 1 (USD par contrat).
+- Kalshi : ordre à cours limité seulement, prix strictement entre 0 et 1 (USD par contrat) ; position
+  longue seulement par instrument (D-026) : pas de vente au-delà de la quantité tenue, pas d'achat du
+  côté opposé d'une position tenue (Kalshi nette OUI et NON : l'achat fermerait l'autre côté).
 - Polymarket : prix strictement entre 0 et 1.
 - FAKE (simulation) : une quantité strictement positive.
 """
@@ -16,6 +18,7 @@ from brotrading.verdict import ACCEPTED, Verdict, refused
 
 CODE = "ORDER_SHAPE"
 JUPPRED_MIN_BUY_USD = 5.0
+EPSILON = 1e-9
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,8 @@ class OrderShape:
     price: float | None = None
     notional_usd: float | None = None
     reduce_only: bool = False
+    held: float | None = None  # quantité tenue, moins les ventes en vol (plateformes « longues »)
+    held_opposite: float | None = None  # tenu ou en achat du côté opposé du même marché
 
 
 def _positive(value: float | None) -> bool:
@@ -52,6 +57,13 @@ class VenueRules:
     order_types: tuple[str, ...] = ("MARKET", "LIMIT")
     quote_buys = False  # achat au marché exprimé en monnaie de cotation (`buy_quote`) permis
     base_buys = True  # achat au marché exprimé en quantité de base (`buy`) permis
+    long_only = False  # position longue seulement par instrument (`held`, `held_opposite` exigés)
+    complementary = False  # NON = 1 − OUI, cotés sur le même carnet (prix de l'un tiré de l'autre)
+
+    @staticmethod
+    def opposite(instrument: str) -> str | None:
+        """L'instrument du côté opposé du même marché (options binaires), ou None."""
+        return None
 
     def check(self, shape: OrderShape) -> Verdict:
         order_type, side = shape.order_type.upper(), shape.side.upper()
@@ -119,6 +131,36 @@ class JupiterPredictRules(VenueRules):
 class KalshiRules(_BinaryPriceRules):
     venue = "KALSHI"
     order_types = ("LIMIT",)
+    long_only = True
+    complementary = True
+
+    @staticmethod
+    def opposite(instrument: str) -> str | None:
+        """`<ticker>-NO.KALSHI` pour `<ticker>-YES.KALSHI`, et inversement ; None sinon."""
+        symbol, _, venue = str(instrument).rpartition(".")
+        ticker, _, side = symbol.rpartition("-")
+        if venue != "KALSHI" or side not in ("YES", "NO") or not ticker:
+            return None
+        return f"{ticker}-{'NO' if side == 'YES' else 'YES'}.KALSHI"
+
+    def venue_check(self, shape: OrderShape, order_type: str, side: str) -> Verdict:
+        verdict = super().venue_check(shape, order_type, side)
+        if not verdict.ok:
+            return verdict
+        quantity = shape.quantity or 0.0
+        if side == "SELL" and shape.held is not None and quantity > shape.held + EPSILON:
+            return refused(
+                CODE,
+                f"KALSHI : vente de {quantity:g} contrats, {max(shape.held, 0.0):g} tenus "
+                "(position longue seulement : pas de vente à découvert)",
+            )
+        if side == "BUY" and shape.held_opposite is not None and shape.held_opposite > EPSILON:
+            return refused(
+                CODE,
+                f"KALSHI : achat refusé, le côté opposé de ce marché est tenu ({shape.held_opposite:g} "
+                "contrats) ; vendez-le d'abord",
+            )
+        return ACCEPTED
 
 
 class PolymarketRules(_BinaryPriceRules):

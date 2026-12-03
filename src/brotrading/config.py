@@ -201,9 +201,34 @@ class JupiterPredictVenue(_Strict):
         return _check_rpc_url(value)
 
 
+# Ticker Kalshi : lettres, chiffres, `-`, et `.` entre deux chiffres (D-026).
+KALSHI_TICKER = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]|(?<=[0-9])\.(?=[0-9])){0,99}")
+
+
 class KalshiVenue(_Strict):
+    """Kalshi (D-026). Chaque ticker donne `<ticker>-YES.KALSHI` et `<ticker>-NO.KALSHI`."""
+
     enabled: bool = False
     environment: Literal["demo", "production"] = "demo"
+    markets: list[str] = Field(default_factory=list)
+    poll_secs: float = Field(2, ge=0.2, le=3600)
+    max_requests_per_sec: float = Field(10, gt=0, le=100)
+    private_key_path: str | None = None
+
+    @field_validator("markets")
+    @classmethod
+    def _markets(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        for ticker in value:
+            if not KALSHI_TICKER.fullmatch(ticker):
+                raise ValueError(
+                    f"marché « {ticker} » : ticker Kalshi attendu (lettres, chiffres, - et . entre deux "
+                    "chiffres ; `brotrading markets kalshi <recherche>` les donne)"
+                )
+            if ticker in seen:
+                raise ValueError(f"marché « {ticker} » en doublon")
+            seen.add(ticker)
+        return value
 
 
 class PolymarketVenue(_Strict):

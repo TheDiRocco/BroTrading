@@ -71,6 +71,7 @@
 | O-110 à O-121 | O | Pré-mortem du lot 5 (Kalshi) | parades dans D-026, oracles IT-12 et IT-20 | 2026-12-03 |
 | O-122 | O | Écart de débit mesuré à la doublure sous charge (IT-09), non reproduit au repos | surveillé | 2026-12-03 |
 | D-027 | D | Suites de la relecture du lot 4 : M1 liquidation, M2 `Failed` relu (IT-10 rouvert), M3 inspection, mineurs, oracles des mutants survivants | acceptée par délégation | 2026-12-03 |
+| D-028 | D | Précisions d'implémentation de Kalshi (contrôles avant acceptation, réconciliation par journal, prix NON tiré du OUI, `cancel_order(ordre)`) | acceptée par délégation | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -947,6 +948,19 @@ Verdicts :
   - **Oracles** : parité JUPPRED (un ordre à la fois, kill achat refusé et vente permise, trace au démarrage, trace illisible), pièges à la limite exacte des bornes avec assertion de la raison, ML2 (« de suite »), ML5 (poussière à la liquidation), ML7.
 - **Exécution** : un agent en worktree pour Jupiter, JUPPRED, `solana_tx`, `logs`, `risk`, `inflight` et la liquidation de `strategies/base.py` ; la session principale garde `markets.py` (m4) et le reste de `base.py` (lot 5). Fusion, puis relecture isolée du diff des tests d'IT-10.
 - **Coût de retour** : faible (correctifs locaux, oracles additionnels).
+
+### D-028 · Précisions d'implémentation de l'adaptateur Kalshi · acceptée par délégation · 2026-12-03T03:20Z
+- **Source** : mise au vert d'IT-12 et IT-20 (oracles gelés, inchangés), écarts constatés pendant le code.
+- **Décision** :
+  - **Contrôles avant l'acceptation** : statut du marché et grille `price_ranges` sont lus à la connexion puis toutes les 60 s, et vérifiés sans attente dans `_submit_order`, avant `accepted`. Un refus arrive donc avant que la stratégie n'enchaîne (IT-20 « hors grille » : sinon le second ordre part pendant le premier et tombe sur « déjà en cours »). Kalshi refuse de toute façon un ordre sur un marché fermé entre deux relectures (400, rejet net).
+  - **Réconciliation** : rapports Nautilus vides, comme JUPPRED ; au démarrage, solde (`balance_dollars`, le plus petit des shards des marchés déclarés), positions et ordres au repos sont **journalisés** (WARN pour un ordre au repos), jamais injectés. Un rapport d'ordre externe ferait apparaître dans le cache un ordre que la stratégie pourrait annuler, et un rapport de position contredirait le registre du PnL. Écart à D-026 (« rapports … pour la réconciliation »), assumé.
+  - **Ordres au repos au démarrage** : une seule lecture (pas de reculs) : un simple signalement ne retarde pas la connexion.
+  - **Suivi** : fills relus quand `fill_count_fp` augmente, et toutes les 3 s tant qu'un ordre partiellement rempli reste ouvert (filet contre un fill listé en retard ; IT-20 doublons).
+  - **Issue ambiguë** : première lecture à +1 s, puis toutes les 1,5 s ; absent de deux lectures réussies = rejet ; aucune conclusion à +6 s = statut inconnu.
+  - **Prix de référence NON** : si la cotation NON manque encore, il est tiré de la cotation OUI (NON = 1 − OUI : même carnet), règle `complementary` de Kalshi. Sans cela, une stratégie qui enchaîne sur le fill du OUI en papier trouve « aucune cotation » pour le NON publié une milliseconde plus tard.
+  - **`cancel_order`** : `BroStrategy.cancel_order` accepte l'ordre, son `client_order_id` ou ce texte (Nautilus 2 n'accepte que l'identifiant).
+  - **Messages** : l'adaptateur dit « exécuté en entier » ; « ordre rempli » reste le message du bot, une fois par fill.
+- **Coût de retour** : faible (local à l'adaptateur et à deux méthodes de la stratégie de base).
 
 ### Pré-mortem du lot 5 (2026-12-03T02:26Z)
 « Le lot 5 a échoué, voici pourquoi » :

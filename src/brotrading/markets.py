@@ -6,6 +6,12 @@ puis l'extrait de config à coller pour trader le jeton contre USDC.
 Jupiter Prediction : `/events/search`, puis les marchés de chaque événement ; affiche `marketId`,
 statut, prix d'achat et de vente des deux côtés, puis l'extrait de config et les instruments. La clé
 d'API est exigée : sans elle, rien n'est appelé.
+
+Kalshi : marchés ouverts (`GET /markets?status=open`, en production, sans clé ni signature), pages
+suivies par `cursor` (5 au plus), filtrés sur le ticker et les titres ; affiche ticker, prix d'achat et
+de vente du OUI, titre, puis l'extrait de config et les instruments.
+
+Une clé d'API que la plateforme renverrait dans un message d'erreur est masquée à l'affichage (m4).
 """
 
 from __future__ import annotations
@@ -14,7 +20,7 @@ import asyncio
 import re
 from collections.abc import Callable
 
-SUPPORTED = ("jupiter", "jupiter-predict")
+SUPPORTED = ("jupiter", "jupiter-predict", "kalshi")
 MAX_RESULTS = 10
 
 
@@ -99,8 +105,69 @@ def _run_predict(query: str, api_key: str, out: Callable[[str], None]) -> int:
     return 0
 
 
+async def _search_kalshi(query: str) -> tuple[list[dict], int]:
+    from brotrading.venues.kalshi.http import PROD_URL, SEARCH_PAGES, KalshiHttp
+
+    http = KalshiHttp(PROD_URL)  # données publiques : ni clé ni signature
+    wanted = query.lower()
+    found: list[dict] = []
+    pages = 0
+    cursor: str | None = None
+    try:
+        while pages < SEARCH_PAGES:
+            rows, cursor = await http.markets_page(cursor)
+            pages += 1
+            for market in rows:
+                text = " ".join(
+                    str(market.get(key) or "")
+                    for key in ("ticker", "event_ticker", "title", "yes_sub_title", "no_sub_title")
+                )
+                if wanted in text.lower():
+                    found.append(market)
+            if not cursor or len(found) >= MAX_RESULTS:
+                break
+        return found[:MAX_RESULTS], pages
+    finally:
+        await http.aclose()
+
+
+def _run_kalshi(query: str, out: Callable[[str], None]) -> int:
+    from brotrading.venues.kalshi.http import SEARCH_PAGES, KalshiError
+    from brotrading.venues.kalshi.instruments import instrument_id
+
+    try:
+        found, pages = asyncio.run(_search_kalshi(query))
+    except KalshiError as exc:
+        out(f"erreur : recherche Kalshi impossible : {exc}")
+        return 1
+    if not found:
+        more = f" (au plus {SEARCH_PAGES} pages lues)" if pages >= SEARCH_PAGES else ""
+        out(f"aucun marché Kalshi ouvert pour « {query} »{more}")
+        return 0
+    out(f"Marchés Kalshi ouverts pour « {query} » (USD par contrat OUI, achat / vente) :")
+    tickers: list[str] = []
+    for market in found:
+        ticker = str(market.get("ticker", ""))
+        ask, bid = market.get("yes_ask_dollars") or "?", market.get("yes_bid_dollars") or "?"
+        title = str(market.get("title") or market.get("yes_sub_title") or "")[:70]
+        out(f"  {ticker:<28} OUI {ask} / {bid}  {title}")
+        if ticker and ticker not in tickers:
+            tickers.append(ticker)
+    out("")
+    out("Pour trader ces marchés, ajoutez dans brotrading.yaml :")
+    out("  venues:")
+    out("    kalshi:")
+    out("      enabled: true")
+    out(f"      markets: [{', '.join(tickers)}]")
+    out(f"Instruments : {', '.join(instrument_id(t, side) for t in tickers for side in (True, False))}")
+    out("Prix de l'instantané de Kalshi. En live, les ordres vont à la démo tant que")
+    out("venues.kalshi.environment ne vaut pas production.")
+    return 0
+
+
 def run(venue: str, query: str, out: Callable[[str], None]) -> int:
     from brotrading.config import JUPITER_BUILTIN_TOKENS, _nautilus_currency
+    from brotrading.logs import mask, register_secret
     from brotrading.secrets import JUPITER_API_KEY, SecretStore, SecretStoreError, env_name
     from brotrading.venues.jupiter.http import JupiterError
 
@@ -108,10 +175,19 @@ def run(venue: str, query: str, out: Callable[[str], None]) -> int:
     if venue not in SUPPORTED:
         out(f"erreur : `markets {venue}` n'est pas encore disponible (plateformes : {', '.join(SUPPORTED)})")
         return 2
+    raw_out = out
+
+    def out(text: str) -> None:  # une clé renvoyée par l'API n'est jamais affichée (m4)
+        raw_out(mask(text))
+
+    if venue == "kalshi":
+        return _run_kalshi(query, out)
     try:
         secret = SecretStore().get(JUPITER_API_KEY)
     except SecretStoreError:
         secret = None
+    if secret is not None:
+        register_secret(secret.get_secret_value())
     if venue == "jupiter-predict":
         if secret is None:
             out(

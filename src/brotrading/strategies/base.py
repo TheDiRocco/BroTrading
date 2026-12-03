@@ -53,7 +53,7 @@ from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, ClassVar
 
-from nautilus_trader.model import InstrumentId, OrderSide, Quantity, Venue
+from nautilus_trader.model import ClientOrderId, InstrumentId, OrderSide, Quantity, TimeInForce, Venue
 from nautilus_trader.trading import Strategy
 from pydantic import BaseModel, ConfigDict
 
@@ -68,6 +68,7 @@ log = logging.getLogger("brotrading.strategy")
 KILL_POLL_SECS = 1.0
 DRAIN_SECS = 0.25
 EPSILON = 1e-9
+_TIFS = {"GTC": TimeInForce.GTC, "IOC": TimeInForce.IOC, "FOK": TimeInForce.FOK}
 REFUSAL_LOG_EVERY_SECS = 5.0
 FLATTEN_CHUNK = 0.95  # part du plafond par ordre utilisée par chaque ordre de liquidation
 FLATTEN_MAX_FAILURES = 3  # ordres de liquidation refusés de suite avant d'abandonner un instrument
@@ -437,8 +438,15 @@ class BroStrategy(Strategy):
         """Achat au marché pour un montant en monnaie de cotation (USD, USDC…)."""
         return self._bro_market(instrument, "BUY", usd, quote=True)
 
-    def limit(self, instrument: str, side: str, qty: float, price: float) -> Verdict:
-        """Ordre à cours limité (`side` : « BUY » ou « SELL »)."""
+    def limit(self, instrument: str, side: str, qty: float, price: float, tif: str = "GTC") -> Verdict:
+        """Ordre à cours limité (`side` : « BUY » ou « SELL »).
+
+        `tif` : « GTC » (défaut : l'ordre reste au repos jusqu'à son exécution ou son annulation),
+        « IOC » (exécuté tout de suite, le reste annulé) ou « FOK » (tout ou rien).
+        """
+        time_in_force = _TIFS.get(str(tif).upper())
+        if time_in_force is None:
+            return self._bro_shape(instrument, f"durée {tif!r} inconnue (GTC, IOC ou FOK)")
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
@@ -449,12 +457,22 @@ class BroStrategy(Strategy):
         if isinstance(made, Verdict):
             return made
         order_side = OrderSide.SELL if _side(side) == "SELL" else OrderSide.BUY
-        order = self.order_factory.limit(iid, order_side, quantity, made)
+        # Vente immédiate sur une plateforme « longue » : `reduce_only`, la plateforme ne peut pas
+        # retourner la position (Kalshi le permet en IOC seulement, D-026).
+        reduce_only = (
+            order_side == OrderSide.SELL
+            and time_in_force == TimeInForce.IOC
+            and rules_for(str(iid.venue)).long_only
+        )
+        order = self.order_factory.limit(
+            iid, order_side, quantity, made, time_in_force=time_in_force, reduce_only=reduce_only
+        )
         return self.submit_order(order)
 
     def take(self, instrument: str, side: str, qty: float) -> Verdict:
         """Ordre exécutable tout de suite, dans la forme que la plateforme accepte : au marché si
-        elle le permet, sinon à cours limité au prix opposé de la dernière cotation."""
+        elle le permet, sinon à cours limité IOC au prix opposé de la dernière cotation (le reste
+        non exécuté est annulé, jamais laissé au repos)."""
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
@@ -471,7 +489,8 @@ class BroStrategy(Strategy):
             return self._bro_market(instrument, side, qty)
         if reference is None:
             return self._bro_no_price(instrument)
-        return self.limit(instrument, side, qty, reference)
+        # Jamais au repos : non exécuté tout de suite, il est annulé (N12, D-026).
+        return self.limit(instrument, side, qty, reference, tif="IOC")
 
     def take_usd(self, instrument: str, usd: float) -> Verdict:
         """Achat exécutable tout de suite pour environ `usd` dollars."""
@@ -487,6 +506,13 @@ class BroStrategy(Strategy):
         if reference is None:
             return self._bro_no_price(instrument)
         return self.take(instrument, "BUY", usd / reference)
+
+    def cancel_order(self, order: Any, client_id: Any = None, params: Any = None) -> None:  # type: ignore[override]
+        """Annule un ordre ouvert : l'ordre lui-même, son `client_order_id` ou ce texte. Toujours permis."""
+        coid = getattr(order, "client_order_id", order)
+        if isinstance(coid, str):
+            coid = ClientOrderId(coid)
+        super().cancel_order(coid, client_id=client_id, params=params)
 
     def _bro_no_price(self, instrument: str) -> Verdict:
         return self._bro_refuse(
@@ -516,6 +542,7 @@ class BroStrategy(Strategy):
             price=price,
             notional_usd=notional,
             reduce_only=bool(order.is_reduce_only),
+            **self._bro_holdings(iid, venue),
         )
         verdict = rules_for(venue).check(shape)
         if not verdict.ok:
@@ -537,16 +564,39 @@ class BroStrategy(Strategy):
         super().submit_order(order, position_id=position_id, client_id=client_id)
         return ACCEPTED
 
-    def _bro_reference_price(self, iid: str, side: str) -> float | None:
+    def _bro_holdings(self, iid: str, venue: str) -> dict[str, float]:
+        """Positions tenues pour les règles d'une plateforme « longue » (D-026) : tenu moins les ventes
+        en vol, et tenu ou en achat du côté opposé du même marché."""
+        rules = rules_for(venue)
+        if not rules.long_only:
+            return {}
+        held = self._bro_pnl.position(iid) - self.pending(iid, "SELL")
+        other = rules.opposite(iid)
+        opposite = self._bro_pnl.position(other) + self.pending(other, "BUY") if other else 0.0
+        return {"held": held, "held_opposite": opposite}
+
+    def _bro_quote(self, iid: str) -> tuple[float, float] | None:
         quote = self._bro_quotes.get(iid)
+        if quote is not None:
+            return quote
+        try:
+            cached = self.cache.quote(InstrumentId.from_str(iid))
+        except Exception:  # noqa: BLE001 - instrument mal formé : pas de prix
+            return None
+        if cached is None:
+            return None
+        return (_float(cached.bid_price) or 0.0, _float(cached.ask_price) or 0.0)
+
+    def _bro_reference_price(self, iid: str, side: str) -> float | None:
+        quote = self._bro_quote(iid)
         if quote is None:
-            try:
-                cached = self.cache.quote(InstrumentId.from_str(iid))
-            except Exception:  # noqa: BLE001 - instrument mal formé : pas de prix
+            # Option binaire cotée sur le carnet de l'autre côté (Kalshi) : NON = 1 − OUI.
+            rules = rules_for(iid.rpartition(".")[2])
+            other = rules.opposite(iid) if rules.complementary else None
+            mirror = self._bro_quote(other) if other else None
+            if mirror is None or not all(0 < value < 1 for value in mirror):
                 return None
-            if cached is None:
-                return None
-            quote = (_float(cached.bid_price) or 0.0, _float(cached.ask_price) or 0.0)
+            quote = (1.0 - mirror[1], 1.0 - mirror[0])
         bid, ask = quote
         reference = ask if side == "BUY" else bid
         return reference if reference and reference > 0 else None
