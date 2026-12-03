@@ -31,7 +31,7 @@ BroTrading est un bot de trading Windows bâti sur **NautilusTrader 2.0.0rc10**,
   - `probe polymarket` en lecture seule.
 - **Installation Windows** : `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` (uv, Python 3.13, dépendances exactes du `uv.lock`).
 
-Preuve d'ensemble : **21 items sur 21 `passing`** (`FEATURES.json`). La vérification complète est rejouée sur un worktree propre du commit livré (`preuves/p7/verify_full.txt`) : __VERIFY__.
+Preuve d'ensemble : **21 items sur 21 `passing`** (`FEATURES.json`). La vérification complète est rejouée sur un worktree propre du code livré, `2ce3e69` (les commits suivants ne touchent que le dossier du chantier) (`preuves/p7/verify_full.txt`) : __VERIFY__.
 
 ## 2. Décisions prises par délégation, à relire
 
@@ -53,7 +53,7 @@ Les autres : `REGISTRE.md` (D-001 à D-041, O-001 à O-135, R-001 à R-007).
 
 ## 3. Ce qui attend l'humain
 
-- **Accès GitHub (D-006, toujours ouvert)** : le push de la branche est refusé (403) parce que l'application GitHub « Claude » n'a pas accès à `TheDiRocco/BroTrading`. Le correctif : GitHub → Settings → Applications → Installed GitHub Apps → Claude → Configure, ajouter BroTrading. En attendant, le code te parvient en **bundle git** (`brotrading.bundle`, sha256 `__BUNDLE_SHA__`).
+- **Accès GitHub (D-006, toujours ouvert)** : le push de la branche est refusé (403) parce que l'application GitHub « Claude » n'a pas accès à `TheDiRocco/BroTrading`. Le correctif : GitHub → Settings → Applications → Installed GitHub Apps → Claude → Configure, ajouter BroTrading. En attendant, le code te parvient en **bundle git** (`brotrading.bundle` ; son empreinte SHA-256 est dans le message de livraison, puisqu'un fichier du bundle ne peut pas contenir l'empreinte du bundle).
 - **Gestes de prod** : `GESTES_PROD.md`, dans l'ordre A → G, ≈ 2 h 30 au total. Première action : A0, puis A1 (récupérer le code).
 - **Git** : 99+ commits sur `909eec5` (le commit initial de `main`). Pour fusionner, après le push :
   ```
