@@ -1,0 +1,31 @@
+# D-037 : code contre les oracles gelés (tests/acceptance/test_d037_renfort.py, 80 tests), et non-régression
+# Worktree de la session de code, branche worktree-agent-a72a7ce2547f66b17, partie de ff299bd.
+# Code vérifié : celui du commit 47fe842 (aucun fichier de src modifié après 08:40:35Z ; courses à partir de 08:42:12Z).
+# Tests : `git diff ff299bd -- tests` vide (oracles et doublures intacts).
+# Toutes les courses par scratchpad/run_serial.sh (O-122), sous un seul verrou, l'une après l'autre :
+#   env BROTRADING_KEYRING=memory PYTHONPATH=<worktree>/src /home/user/BroTrading/.venv/bin/python \
+#     -m pytest tests/acceptance/<fichier>.py -q -p no:cacheprovider -rfE --tb=short
+
+## Oracle D-037, trois courses de suite (2026-12-03)
+course 1, 08:42:12Z : 79 passed, 1 skipped in 76.87s
+course 2, 08:43:29Z : 79 passed, 1 skipped in 76.03s
+course 3, 08:44:46Z : 79 passed, 1 skipped in 76.29s
+sauté (les trois fois) : test_06_windows_listening_socket_cannot_be_hijacked_with_so_reuseaddr (Windows seulement)
+(une course exploratoire, 08:40:07Z, donnait déjà 79 passed, 1 skipped in 77.21s ; node.py retouché pendant
+cette course, elle n'est pas comptée)
+
+## Non-régression des oracles gelés voisins, une course chacun
+test_it13_tv_webhook.py   08:46:02Z : 28 passed in 32.60s
+test_it14_tv_ta.py        08:46:35Z : 8 passed in 12.21s
+test_it15_research.py     08:46:48Z : 12 passed in 13.07s
+test_it16_doctor.py       08:47:01Z : 55 passed in 7.40s
+test_it17_docs.py         08:47:09Z : 25 passed in 5.46s
+test_it04_strategies.py   08:47:15Z : 7 passed in 7.82s
+test_it06_paper_e2e.py    08:47:23Z : 3 passed in 14.66s
+test_it01_config.py       08:47:38Z : 10 passed in 0.45s
+test_it00_socle.py        08:47:39Z : 6 passed in 1.11s
+# fin 08:47:40Z, code de retour 0 partout, aucun FAILED ni ERROR.
+
+## Contrôles statiques
+ruff check --no-cache src tests scripts : All checks passed!
+secret_scan.py --staged (10 fichiers de src indexés) : 0 constat
