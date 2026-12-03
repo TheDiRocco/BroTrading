@@ -1,26 +1,39 @@
-"""Exécution Kalshi en live (D-026) : ordres à cours limité V2, un envoi à la fois.
+"""Exécution Kalshi en live (D-026, corrigée par D-032) : ordres à cours limité V2, un envoi à la fois.
 
-1. Contrôles avant l'acceptation, sans attente : kill switch (achats refusés, ventes permises), état
-   du compte connu, instrument déclaré, ordre LIMIT en contrats, durée IOC, GTC ou FOK, marché
-   `active` et prix OUI sur la grille `price_ranges` du marché (relus à la connexion puis toutes les
-   60 s). Sinon l'ordre est rejeté et rien ne part.
+1. Contrôles avant l'acceptation, sans attente : statut inconnu (exécution arrêtée), arrêt, kill switch
+   (achats refusés, ventes permises), état du compte et positions Kalshi connus, instrument déclaré,
+   `exchange_index` lisible, ordre LIMIT en contrats, durée IOC, GTC ou FOK, marché `active` et prix OUI
+   sur la grille `price_ranges` du marché (relus à la connexion puis toutes les 60 s), puis la position
+   tenue chez Kalshi (D-032, M4) : pas de vente au-delà de la position de ce côté, nette des ventes en
+   vol et au repos ; pas d'achat du côté opposé à une position tenue ; pas d'achat sur un marché dont la
+   position Kalshi différait du registre au démarrage. Ces refus valent aussi sous kill switch. Sinon
+   l'ordre est rejeté et rien ne part.
 2. Corps V2 `POST /portfolio/events/orders` : `side` bid/ask du carnet OUI, `price` OUI à 4 décimales
    (acheter NON à q = `ask` 1 − q), `count` à 2 décimales, `exchange_index` du marché, `subaccount` 0,
    `client_order_id` = identifiant Nautilus ; `reduce_only` pour une vente IOC.
-3. Trace `<données>/inflight/kalshi.json`, puis **un seul** `POST` :
-   - refus certain (HTTP 400, 401, 403, 404, 409, 422, 429) : rejet net, rien n'a été créé ;
-   - réponse lisible avec `order_id` : l'ordre est suivi ;
-   - issue ambiguë (réseau, délai, 5xx, réponse illisible, autre code) : **aucun nouvel envoi** ;
-     `GET /portfolio/orders?ticker=…` cherche le `client_order_id`. Trouvé : suivi. Absent de deux
-     lectures réussies : rejet. Lecture impossible au délai : statut inconnu, kill switch, CRITICAL,
-     plus aucun ordre Kalshi (I4).
+3. Après l'attente du limiteur, kill switch et arrêt sont relus ; la trace `<données>/inflight/kalshi.json`
+   n'est posée qu'à ce moment, juste avant **un seul** `POST` :
+   - rien n'est parti (signature impossible, échec de connexion, `ConnectTimeout`) : rejet net ;
+   - refus certain (HTTP 400, 401, 403, 422, 429) : rejet net, rien n'a été créé ;
+   - 409 ou 404 : Kalshi a traité la requête, sa liste d'ordres est relue : trouvé = suivi, absent de
+     deux lectures réussies = rejet net (« HTTP 409 » gardé dans le message) ;
+   - réponse lisible avec `order_id` (et le `client_order_id` envoyé, s'il est répété) : suivi ;
+   - issue ambiguë (délai, erreur de protocole, 5xx, réponse illisible ou qui parle d'un autre ordre) :
+     **aucun nouvel envoi**. `GET /portfolio/orders?ticker=…&min_ts=…` (POST − 60 s, pages suivies)
+     cherche le `client_order_id` pendant 30 s, créneau et trace gardés. Trouvé : suivi. Toujours
+     absent : statut inconnu, kill switch, CRITICAL, plus aucun ordre Kalshi (D-024, I4).
 4. Suivi à chaque intervalle : `GET /portfolio/orders/{id}`, nouveaux fills par
    `GET /portfolio/fills?order_id=…`, dédoublonnés sur `fill_id`, au prix de l'instrument
-   (`no_price_dollars` pour NON), frais `fee_cost` en USD. `canceled` après les fills = annulation.
-5. Annulation : `DELETE /portfolio/events/orders/{id}` ; l'identité de la réponse n'est pas crue,
-   l'état est relu par `GET /portfolio/orders/{id}`.
-Un ordre arrivé pendant un envoi est rejeté net (O-109) ; l'arrêt pendant un envoi laisse un statut
-inconnu (kill switch). Ni l'identifiant de clé ni la clé n'apparaissent dans un message.
+   (`no_price_dollars` pour NON), frais `fee_cost` cumulés par ordre et arrondis au centime supérieur
+   sur le cumul. `canceled` après les fills = annulation (« non exécuté (IOC) » sans aucun fill).
+5. Annulation, dans une tâche : `DELETE /portfolio/events/orders/{id}` ; l'identité de la réponse n'est
+   pas crue, l'état est relu par `GET /portfolio/orders/{id}`. Un ordre en cours d'envoi est annulé dès
+   que l'envoi est résolu.
+6. Arrêt : l'envoi en cours a quelques secondes pour aboutir ; les ordres au repos sont annulés (DELETE
+   confirmé par lecture), puis un dernier suivi ; tout ordre non confirmé est signalé en WARN. Le tout
+   est borné (`STOP_BUDGET_SECS`, sous le délai de déconnexion de Nautilus). Un envoi encore sans issue
+   laisse un statut inconnu (kill switch).
+Ni l'identifiant de clé, ni la clé, ni une signature n'apparaissent dans un message.
 """
 
 from __future__ import annotations
@@ -28,6 +41,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from decimal import ROUND_DOWN, ROUND_UP, Decimal
@@ -48,7 +62,7 @@ from nautilus_trader.model import (
 
 from brotrading.logs import mask
 from brotrading.redact import mask_secrets
-from brotrading.risk import KillSwitch
+from brotrading.risk import KillSwitch, kept_positions
 from brotrading.venues.inflight import InflightTrace
 from brotrading.venues.kalshi.data import SharedKalshiHttp, describe_status
 from brotrading.venues.kalshi.http import KalshiError, KalshiHttp, Reply
@@ -71,11 +85,18 @@ ID_CHARS = 36
 BALANCE_REFRESH_SECS = 60.0
 RESOLVE_FIRST_SECS = 1.0
 RESOLVE_EVERY_SECS = 1.5
-RESOLVE_SECS = 6.0
+RESOLVE_WINDOW_SECS = 30.0  # recherche d'un ordre ambigu, créneau et trace gardés (D-032, M1)
+RESOLVE_LOOKBACK_SECS = 60  # `min_ts` = heure du POST − 60 s
+ORDER_PAGES = 20  # pages de `GET /portfolio/orders` lues au plus par recherche
 ABSENT_READS = 2
 FILLS_RECHECK_SECS = 3.0
-CERTAIN_REFUSALS = frozenset({400, 401, 403, 404, 409, 422, 429})
+STOP_BUDGET_SECS = 8.0  # arrêt : envoi en cours, annulations et dernier suivi (Nautilus coupe à 10 s)
+STOP_SEND_SECS = 4.0  # part du budget laissée à l'envoi en cours
+STOP_RETRY_SECS = 0.5
+CERTAIN_REFUSALS = frozenset({400, 401, 403, 422, 429})
+REREAD_REFUSALS = frozenset({404, 409})  # Kalshi a traité la requête : sa liste d'ordres fait foi
 TIF = {"IOC": "immediate_or_cancel", "GTC": "good_till_canceled", "FOK": "fill_or_kill"}
+IMMEDIATE = frozenset({TIF["IOC"], TIF["FOK"]})
 CENT = Decimal("0.01")
 
 
@@ -95,8 +116,12 @@ class Tracked:
     is_yes: bool
     shard: int
     quantity: Decimal
+    buying: bool = True
+    tif: str = TIF["GTC"]
     fill_ids: set[str] = field(default_factory=set)
     filled: Decimal = Decimal(0)
+    fees: Decimal = Decimal(0)  # frais cumulés, à la précision donnée par Kalshi
+    fees_charged: Decimal = Decimal(0)  # frais déjà émis, au centime supérieur du cumul (m11)
     closed: bool = False
     fills_read_at: float = 0.0
     lag_warned: bool = False
@@ -108,6 +133,26 @@ def _name(value: Any) -> str:
 
 def _usd(amount: Decimal, rounding: str) -> Money:
     return Money.from_str(f"{amount.quantize(CENT, rounding=rounding):f} USD")
+
+
+def _count(value: Decimal) -> str:
+    return f"{value.quantize(CENT).normalize():f}"
+
+
+def _net_text(net: Decimal) -> str:
+    """Position nette d'un marché (> 0 OUI, < 0 NON) : « 5 contrats OUI », « aucun contrat »."""
+    if net == 0:
+        return "aucun contrat"
+    return f"{_count(abs(net))} contrats {'OUI' if net > 0 else 'NON'}"
+
+
+def _bot_prefix(trader_id: Any) -> re.Pattern[str] | None:
+    """Préfixe des `client_order_id` Nautilus de ce bot : `O-AAAAMMJJ-HHMMSS-<trader>-` (m7)."""
+    value = str(getattr(trader_id, "value", trader_id) or "")
+    tag = value.rsplit("-", 1)[-1] if "-" in value else ""
+    if not tag:
+        return None
+    return re.compile(rf"^O-\d{{8}}-\d{{6}}-{re.escape(tag)}-")
 
 
 class KalshiExecutionClient(ExecutionClient):
@@ -122,13 +167,16 @@ class KalshiExecutionClient(ExecutionClient):
     ) -> None:
         super().__init__(**kwargs)
         self._orders_cache = kwargs.get("cache")
+        self._bot = _bot_prefix(kwargs.get("trader_id"))
         self._markets = list(markets)
         self._shared = shared
         self._http: KalshiHttp | None = None
         self._poll_secs = poll_secs
+        self._data_dir = Path(data_dir)
         self._kill = KillSwitch(data_dir)
         self._trace = InflightTrace(data_dir, VENUE_KEY)
-        self._shards: dict[str, int] = {}
+        self._shards: dict[str, int | None] = {}
+        self._bad_shards: dict[str, Any] = {}
         self._market_info: dict[str, dict[str, Any]] = {}
         self._halted: str | None = None
         self._stopping = False
@@ -139,9 +187,14 @@ class KalshiExecutionClient(ExecutionClient):
         self._unknowns: set[str] = set()
         self._tracked: dict[str, Tracked] = {}
         self._cancel_wanted: set[str] = set()
+        self._cancelling: set[str] = set()
         self._account_ready = False
+        self._positions: dict[str, Decimal] | None = None  # position nette Kalshi par ticker (> 0 OUI)
+        self._gaps: dict[str, str] = {}  # écart avec le registre au démarrage : achats refusés
+        self._compared = False
         self._sync_lock = asyncio.Lock()
         self._tasks: list[Any] = []
+        self._cancel_tasks: list[Any] = []
         self._order_task: Any = None
 
     def __repr__(self) -> str:
@@ -150,7 +203,7 @@ class KalshiExecutionClient(ExecutionClient):
     # --- connexion et état du compte ---------------------------------------------------------------
 
     def _shard_list(self) -> list[int]:
-        return sorted(set(self._shards.values())) or [0]
+        return sorted({shard for shard in self._shards.values() if shard is not None}) or [0]
 
     async def _load_markets(self) -> None:
         """Statut, grille de prix et shard de chaque marché, relus à chaque rafraîchissement du solde."""
@@ -195,26 +248,94 @@ class KalshiExecutionClient(ExecutionClient):
         self._account_ready = True
         return True
 
-    async def _log_positions(self) -> None:
+    async def _read_positions(self) -> dict[str, Decimal] | None:
+        """Position nette par ticker, lue shard par shard ; un marché ne compte qu'une fois."""
         rows: list[dict] = []
         try:
             for shard in self._shard_list():
-                rows += await self._http.positions(shard)  # type: ignore[union-attr]
+                for row in await self._http.positions(shard):  # type: ignore[union-attr]
+                    where = row.get("exchange_index")
+                    if where is None or str(where) == str(shard):
+                        rows.append(row)
         except KalshiError as exc:
-            log.warning("positions Kalshi illisibles : %s", exc)
-            return
-        shown = 0
+            if self._positions is None:
+                log.warning(
+                    "positions Kalshi illisibles : %s ; aucun ordre tant qu'elles ne sont pas relues "
+                    "(nouvel essai avec le solde)",
+                    exc,
+                )
+            else:
+                log.debug("positions Kalshi illisibles : %s", exc)
+            return None
+        found: dict[str, Decimal] = {}
         for row in rows:
             net = dec(row.get("position_fp"))
-            ticker = str(row.get("ticker") or "?")
-            if net is None or net == 0:
+            ticker = str(row.get("ticker") or "")
+            if net is None or net == 0 or not ticker:
                 continue
-            shown += 1
+            found[ticker] = net
+        return found
+
+    async def _load_positions(self) -> None:
+        """Position Kalshi : lue au démarrage, relue avec le solde quand aucun ordre n'est en cours."""
+        if self._http is None:
+            return
+        first = self._positions is None
+        if not first and (self._busy or self._tracked):
+            return  # un fill pas encore suivi fausserait la relecture : la position suivie fait foi
+        found = await self._read_positions()
+        if found is None:
+            return
+        if not first:
+            for ticker in sorted(set(found) | set(self._positions or {})):
+                before = (self._positions or {}).get(ticker, Decimal(0))
+                if found.get(ticker, Decimal(0)) != before:
+                    log.warning(
+                        "position Kalshi %s relue : %s (suivie : %s)",
+                        ticker,
+                        _net_text(found.get(ticker, Decimal(0))),
+                        _net_text(before),
+                    )
+        self._positions = found
+        if first:
+            self._log_positions(found)
+            self._compare_with_registry()
+
+    def _log_positions(self, found: dict[str, Decimal]) -> None:
+        for ticker, net in sorted(found.items()):
             iid = instrument_id(ticker, net > 0)
             where = "" if ticker in self._markets else " (marché hors de venues.kalshi.markets)"
-            log.info("position Kalshi : %s, %s contrats%s", iid, f"{abs(net).normalize():f}", where)
-        if not shown:
+            log.info("position Kalshi : %s, %s contrats%s", iid, _count(abs(net)), where)
+        if not found:
             log.info("aucune position Kalshi")
+
+    def _compare_with_registry(self) -> None:
+        """Chaque marché déclaré : position Kalshi contre registre de BroTrading (D-032, M4b)."""
+        if self._compared or self._positions is None:
+            return
+        self._compared = True
+        kept: dict[str, Decimal] = {}
+        for iid, qty in kept_positions(self._data_dir).items():
+            found = parse(iid)
+            if found is None:
+                continue
+            ticker, is_yes = found
+            amount = Decimal(str(qty)).quantize(CENT)
+            kept[ticker] = kept.get(ticker, Decimal(0)) + (amount if is_yes else -amount)
+        for ticker in self._markets:
+            kalshi = self._positions.get(ticker, Decimal(0)).quantize(CENT)
+            mine = kept.get(ticker, Decimal(0))
+            if kalshi == mine:
+                continue
+            self._gaps[ticker] = f"Kalshi {_net_text(kalshi)}, registre {_net_text(mine)}"
+            log.critical(
+                "écart de position sur le marché Kalshi %s : Kalshi %s, registre de BroTrading %s ; achats "
+                "refusés sur ce marché jusqu'au redémarrage, ventes permises dans la limite de la position "
+                "Kalshi. Vérifiez la position sur kalshi.com.",
+                ticker,
+                _net_text(kalshi),
+                _net_text(mine),
+            )
 
     async def _log_resting(self) -> None:
         rows: list[dict] = []
@@ -224,15 +345,26 @@ class KalshiExecutionClient(ExecutionClient):
         except KalshiError as exc:
             log.warning("ordres au repos Kalshi illisibles : %s", exc)
             return
+        seen: set[str] = set()
         for row in rows:
+            key = str(row.get("order_id") or "")
+            if key in seen:
+                continue  # même ordre listé par deux shards
+            seen.add(key)
+            coid = str(row.get("client_order_id") or "")
+            if self._bot is not None and self._bot.match(coid):
+                origin = f"laissé par une session précédente de BroTrading (client_order_id {coid})"
+            else:
+                origin = "passé hors de BroTrading"
             log.warning(
-                "ordre au repos sur Kalshi %s (%s, %s, %s contrats restants à %s USD le OUI) : passé hors de "
-                "cette session, BroTrading n'y touche pas ; annulez-le sur kalshi.com s'il n'est plus voulu",
+                "ordre au repos sur Kalshi %s (%s, %s, %s contrats restants à %s USD le OUI) : %s, "
+                "BroTrading n'y touche pas ; annulez-le sur kalshi.com s'il n'est plus voulu",
                 row.get("order_id"),
                 row.get("ticker"),
                 row.get("book_side") or row.get("side"),
                 row.get("remaining_count_fp"),
                 row.get("yes_price_dollars"),
+                origin,
             )
 
     async def _refresh_loop(self) -> None:
@@ -240,6 +372,7 @@ class KalshiExecutionClient(ExecutionClient):
             await asyncio.sleep(BALANCE_REFRESH_SECS if self._account_ready else 5.0)
             await self._load_markets()
             await self._refresh_balances()
+            await self._load_positions()
 
     async def _track_loop(self) -> None:
         while True:
@@ -259,7 +392,7 @@ class KalshiExecutionClient(ExecutionClient):
         self._check_trace()
         await self._load_markets()
         await self._refresh_balances()
-        await self._log_positions()
+        await self._load_positions()
         await self._log_resting()
         self._tasks = [
             self.create_task(self._refresh_loop(), name="kalshi-solde"),
@@ -276,25 +409,84 @@ class KalshiExecutionClient(ExecutionClient):
         self._engage(f"ordre Kalshi non résolu avant le dernier arrêt ({coid})")
         log.critical(
             "un ordre Kalshi envoyé avant le dernier arrêt n'a pas d'issue connue (client_order_id %s) : "
-            "kill switch posé, aucun ordre. Vérifiez vos ordres sur kalshi.com, supprimez %s, puis "
-            "`brotrading unkill`.",
+            "kill switch posé, aucun ordre. Vérifiez vos ordres sur kalshi.com, supprimez %s, "
+            "`brotrading unkill`, puis redémarrez.",
             coid,
             self._trace.path,
         )
 
     async def _disconnect(self) -> None:
         self._stopping = True
-        if self._inflight is not None and self._current is not None:
-            self._unknown(self._current, "arrêt du nœud pendant l'envoi de l'ordre")
-        for task in [self._order_task, *self._tasks]:
-            if task is not None and not task.done():
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError, Exception):
-                    await task
-        self._order_task, self._tasks = None, []
+        deadline = time.monotonic() + STOP_BUDGET_SECS
+        for task in self._tasks:  # plus de suivi périodique : l'arrêt fait le sien
+            await self._end(task)
+        self._tasks = []
+        task = self._order_task
+        if task is not None and not task.done():
+            # L'envoi en cours a quelques secondes pour aboutir : un ordre suivi peut être annulé.
+            with contextlib.suppress(asyncio.TimeoutError, asyncio.CancelledError, Exception):
+                await asyncio.wait_for(asyncio.shield(task), STOP_SEND_SECS)
+        await self._end(task)  # toujours sans issue : statut inconnu (kill switch)
+        self._order_task = None
+        for task in self._cancel_tasks:
+            await self._end(task)
+        self._cancel_tasks = []
+        try:
+            await self._stop_orders(deadline)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - l'arrêt continue ; les ordres restants sont signalés
+            log.warning("annulation des ordres Kalshi à l'arrêt : %s: %s", type(exc).__name__, exc)
+        for track in list(self._tracked.values()):
+            if not track.closed:
+                log.warning(
+                    "ordre resté chez Kalshi après l'arrêt : %s (order_id %s, %s, %s contrats sur %s "
+                    "remplis) ; annulez-le sur kalshi.com s'il n'est plus voulu",
+                    track.order.client_order_id,
+                    track.kalshi_id,
+                    instrument_id(track.ticker, track.is_yes),
+                    _count(track.filled),
+                    _count(track.quantity),
+                )
         if self._http is not None:
             self._http = None
             await self._shared.release()
+
+    @staticmethod
+    async def _end(task: Any) -> None:
+        if task is not None and not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+
+    async def _stop_orders(self, deadline: float) -> None:
+        """Annule les ordres au repos (DELETE confirmé par lecture), puis un dernier suivi, avant
+        `deadline`."""
+        for track in list(self._tracked.values()):
+            while not track.closed and self._http is not None:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return
+                reply = await asyncio.wait_for(
+                    self._http.cancel_order(track.kalshi_id, track.ticker, track.shard), left
+                )
+                if reply.status != 200:
+                    log.debug(
+                        "annulation à l'arrêt de l'ordre Kalshi %s : %s",
+                        track.kalshi_id,
+                        reply.error or f"HTTP {reply.status}",
+                    )
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return
+                await asyncio.wait_for(self._sync(track, fills=True), left)
+                if not track.closed:
+                    await asyncio.sleep(min(STOP_RETRY_SECS, max(deadline - time.monotonic(), 0)))
+        for track in list(self._tracked.values()):  # dernier suivi (fills arrivés entre-temps)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return
+            await asyncio.wait_for(self._sync(track, fills=True), left)
 
     # --- rapports de réconciliation : chaque ordre est suivi depuis son envoi ------------------------
 
@@ -332,7 +524,7 @@ class KalshiExecutionClient(ExecutionClient):
 
     def _reject(self, order: Any, reason: str) -> None:
         reason = mask(mask_secrets(reason))
-        log.warning("ordre Kalshi rejeté : %s", reason)
+        log.info("ordre Kalshi rejeté : %s", reason)  # la stratégie le signale en WARN (m8)
         self.generate_order_rejected(order, reason, self.clock.timestamp_ns(), False)
 
     @staticmethod
@@ -409,7 +601,31 @@ class KalshiExecutionClient(ExecutionClient):
 
     def _remember(self, ticker: str, market: dict[str, Any]) -> None:
         self._market_info[ticker] = market
-        self._shards[ticker] = int(market.get("exchange_index") or 0)
+        raw = market.get("exchange_index")
+        shard: int | None
+        if raw is None or raw == "":
+            shard = 0  # absent : shard 0
+        elif isinstance(raw, int) and not isinstance(raw, bool):
+            shard = raw
+        elif isinstance(raw, str) and raw.strip().isdigit():
+            shard = int(raw)
+        else:
+            shard = None  # illisible : aucun ordre sur ce marché (m6)
+        if shard is None or shard < 0:
+            self._bad_shards[ticker] = raw
+            self._shards[ticker] = None
+        else:
+            self._bad_shards.pop(ticker, None)
+            self._shards[ticker] = shard
+
+    def _shard_of(self, ticker: str) -> int:
+        shard = self._shards.get(ticker, 0)
+        if shard is None:
+            raise Refused(
+                f"marché {ticker} : exchange_index illisible ({self._bad_shards.get(ticker)!r}), "
+                "shard inconnu : aucun ordre"
+            )
+        return shard
 
     def _prepare(self, order: Any) -> dict[str, Any]:
         """Contrôles sans attente, avant l'acceptation : un refus arrive avant tout autre ordre."""
@@ -422,10 +638,13 @@ class KalshiExecutionClient(ExecutionClient):
             raise Refused("kill switch posé : aucun achat")
         if not self._account_ready or self._http is None:
             raise Refused("état du compte Kalshi inconnu : aucun ordre")
+        if self._positions is None:
+            raise Refused("positions Kalshi illisibles : aucun ordre tant qu'elles ne sont pas relues")
         found = parse(str(order.instrument_id))
         if found is None or found[0] not in self._markets:
             raise Refused(f"instrument non déclaré dans venues.kalshi.markets : {order.instrument_id}")
         ticker, is_yes = found
+        self._shard_of(ticker)
         if _name(order.order_type) != "LIMIT":
             raise Refused("Kalshi n'accepte que des ordres à cours limité (take ou limit)")
         if order.is_quote_quantity:
@@ -451,6 +670,7 @@ class KalshiExecutionClient(ExecutionClient):
         market = self._market_info.get(ticker)
         if market is not None:
             self._check_market(market, prepared)
+        self._check_position(prepared)
         return prepared
 
     def _check_market(self, market: dict[str, Any], prepared: dict[str, Any]) -> None:
@@ -463,6 +683,43 @@ class KalshiExecutionClient(ExecutionClient):
             shown = price_str(price) + ("" if prepared["is_yes"] else f" (OUI {price_str(yes_px)})")
             raise Refused(f"prix {shown} hors de la grille de prix du marché {ticker} (pas {step})")
 
+    def _pending_sells(self, ticker: str, is_yes: bool) -> Decimal:
+        """Ventes de ce côté en vol ou au repos chez Kalshi (reste non rempli)."""
+        return sum(
+            (
+                track.quantity - track.filled
+                for track in self._tracked.values()
+                if not track.closed and not track.buying and track.ticker == ticker and track.is_yes == is_yes
+            ),
+            Decimal(0),
+        )
+
+    def _check_position(self, prepared: dict[str, Any]) -> None:
+        """Position tenue chez Kalshi (D-032, M4b et M4c), vérifiée même sous kill switch."""
+        ticker, is_yes, quantity = prepared["ticker"], prepared["is_yes"], prepared["quantity"]
+        net = (self._positions or {}).get(ticker, Decimal(0))
+        held = net if is_yes else -net  # > 0 : tenu de ce côté ; < 0 : tenu du côté opposé
+        iid = instrument_id(ticker, is_yes)
+        if prepared["buying"]:
+            if ticker in self._gaps:
+                raise Refused(
+                    f"achat refusé sur {ticker} : position Kalshi différente du registre au démarrage "
+                    f"({self._gaps[ticker]}) ; redémarrez une fois l'écart réglé"
+                )
+            if held < 0:
+                raise Refused(
+                    f"achat de {iid} refusé : le côté opposé est tenu chez Kalshi ({_count(-held)} "
+                    "contrats) ; vendez-le d'abord"
+                )
+            return
+        pending = self._pending_sells(ticker, is_yes)
+        free = max(held, Decimal(0)) - pending
+        if quantity > free:
+            raise Refused(
+                f"vente de {_count(quantity)} contrats de {iid} refusée : Kalshi en tient "
+                f"{_count(max(held, Decimal(0)))}, dont {_count(pending)} déjà en vente"
+            )
+
     async def _send(self, order: Any, prepared: dict[str, Any]) -> Tracked | None:
         if self._http is None:
             raise Refused("client Kalshi fermé : aucun ordre")
@@ -471,7 +728,7 @@ class KalshiExecutionClient(ExecutionClient):
         yes_px = prepared["yes_px"]
         if ticker not in self._market_info:  # lecture ratée à la connexion : relue maintenant
             self._check_market(await self._market(ticker), prepared)
-        shard = self._shards.get(ticker, 0)
+        shard = self._shard_of(ticker)
         coid = str(order.client_order_id)
         payload: dict[str, Any] = {
             "ticker": ticker,
@@ -488,22 +745,33 @@ class KalshiExecutionClient(ExecutionClient):
             payload["reduce_only"] = True
         if order.is_post_only and tif == TIF["GTC"]:
             payload["post_only"] = True
-        # Derniers contrôles juste avant la trace et l'envoi (m1).
-        if self._stopping:
-            raise Refused("arrêt en cours : ordre non envoyé")
-        if self._kill.engaged and buying:
-            raise Refused("kill switch posé : aucun achat")
-        self._trace.write(
-            client_order_id=coid,
-            ticker=ticker,
-            side=payload["side"],
-            count=payload["count"],
-            price=payload["price"],
-            host=self._http.host,
-        )
-        self._inflight = coid  # à partir d'ici, un échec n'est plus un simple rejet
-        reply = await self._http.create_order(payload)
-        outcome = self._classify(reply)
+        host = self._http.host
+
+        def last_checks() -> None:
+            """Juste après l'attente du limiteur, avant la signature et l'envoi (m1)."""
+            if self._stopping:
+                raise Refused("arrêt en cours : ordre non envoyé")
+            if self._halted is not None:
+                raise Refused(f"exécution Kalshi arrêtée : {self._halted}")
+            if self._kill.engaged and buying:
+                raise Refused("kill switch posé : aucun achat")
+            self._trace.write(
+                client_order_id=coid,
+                ticker=ticker,
+                side=payload["side"],
+                count=payload["count"],
+                price=payload["price"],
+                host=host,
+            )
+            self._inflight = coid  # à partir d'ici, un échec n'est plus un simple rejet
+
+        sent_wall, started = time.time(), time.monotonic()
+        reply = await self._http.create_order(payload, last_checks)
+        if not reply.sent:
+            self._inflight = None
+            self._trace.clear()
+            raise Refused(f"ordre non envoyé à Kalshi ({reply.error or '?'}) : rien n'est parti")
+        outcome = self._classify(reply, coid)
         if outcome == "definitive":
             self._inflight = None  # Kalshi n'a rien créé
             self._trace.clear()
@@ -511,23 +779,27 @@ class KalshiExecutionClient(ExecutionClient):
         if outcome == "ok":
             kalshi_id = str(reply.body["order_id"])
         else:
-            why = reply.error or (f"HTTP {reply.status}" if reply.status else "pas de réponse")
-            if reply.status is not None and reply.status < 300:
-                why = f"HTTP {reply.status}, réponse illisible"
-            log.warning(
-                "issue ambiguë de l'envoi Kalshi (%s) : pas de nouvel envoi, recherche de l'ordre par son "
+            refusal = outcome == "reread"
+            why = self._why(reply, coid)
+            log.log(
+                logging.INFO if refusal else logging.WARNING,
+                "%s de l'envoi Kalshi (%s) : pas de nouvel envoi, recherche de l'ordre par son "
                 "client_order_id %s",
+                "refus à vérifier" if refusal else "issue ambiguë",
                 why,
                 coid,
             )
-            kalshi_id = await self._resolve(coid, ticker, shard)
+            kalshi_id = await self._resolve(coid, ticker, shard, sent_wall, started, absent_ends=refusal)
             if kalshi_id is None:
                 self._inflight = None
                 self._trace.clear()
-                raise Refused(f"ordre absent de Kalshi après une issue ambiguë ({why}) : rien n'a été créé")
+                raise Refused(
+                    f"ordre refusé par Kalshi ({why}) ; absent de {ABSENT_READS} lectures de ses ordres : "
+                    "rien n'a été créé"
+                )
         self._inflight = None
         self._trace.clear()
-        track = Tracked(order, kalshi_id, ticker, is_yes, shard, quantity)
+        track = Tracked(order, kalshi_id, ticker, is_yes, shard, quantity, buying=buying, tif=tif)
         self._tracked[coid] = track
         log.info(
             "ordre Kalshi %s pris en compte : %s %s contrats de %s à %s",
@@ -540,42 +812,84 @@ class KalshiExecutionClient(ExecutionClient):
         return track
 
     @staticmethod
-    def _classify(reply: Reply) -> str:
-        """« ok », « definitive » (rien n'a été créé) ou « ambiguous »."""
+    def _why(reply: Reply, coid: str) -> str:
+        status = reply.status
+        if status is None:
+            return reply.error or "pas de réponse"
+        if 200 <= status < 300:
+            echoed = reply.body.get("client_order_id") if reply.readable else None
+            if reply.readable and echoed not in (None, coid):
+                return f"HTTP {status}, accusé d'un autre ordre (client_order_id {echoed})"
+            return f"HTTP {status}, réponse illisible"
+        return f"HTTP {status} : {reply.error or '?'}"
+
+    @staticmethod
+    def _classify(reply: Reply, coid: str) -> str:
+        """« ok », « definitive » (rien n'a été créé), « reread » (409, 404) ou « ambiguous »."""
         status = reply.status
         if status is None or status >= 500:
             return "ambiguous"
         if 200 <= status < 300:
-            order_id = reply.body.get("order_id") if reply.readable else None
-            return "ok" if isinstance(order_id, str) and order_id else "ambiguous"
+            if not reply.readable:
+                return "ambiguous"
+            order_id = reply.body.get("order_id")
+            echoed = reply.body.get("client_order_id")
+            if not (isinstance(order_id, str) and order_id) or echoed not in (None, coid):
+                return "ambiguous"  # accusé illisible ou d'un autre ordre (m2)
+            return "ok"
+        if status in REREAD_REFUSALS:
+            return "reread"
         if status in CERTAIN_REFUSALS:
             return "definitive"
         return "ambiguous"
 
-    async def _resolve(self, coid: str, ticker: str, shard: int) -> str | None:
-        """`order_id` de l'ordre trouvé par son `client_order_id`, None s'il est absent de deux lectures
-        réussies ; `Unresolved` si aucune conclusion avant `RESOLVE_SECS`."""
-        deadline = time.monotonic() + RESOLVE_SECS
+    async def _search(self, coid: str, ticker: str, shard: int, min_ts: int) -> tuple[str | None, str | None]:
+        """(order_id trouvé, None), (None, None) si absent de toutes les pages, (None, raison) si la
+        liste n'a pas pu être lue en entier."""
+        cursor: str | None = None
+        for _ in range(ORDER_PAGES):
+            reply = await self._http.orders_for(ticker, shard, min_ts, cursor)  # type: ignore[union-attr]
+            rows = reply.body.get("orders") if reply.status == 200 and reply.readable else None
+            if not isinstance(rows, list):
+                return None, reply.error or f"HTTP {reply.status}"
+            for row in rows:
+                if isinstance(row, dict) and row.get("client_order_id") == coid and row.get("order_id"):
+                    return str(row["order_id"]), None
+            following = reply.body.get("cursor")
+            if not following:
+                return None, None
+            cursor = str(following)
+        return None, f"plus de {ORDER_PAGES} pages d'ordres"
+
+    async def _resolve(
+        self, coid: str, ticker: str, shard: int, sent_wall: float, started: float, absent_ends: bool
+    ) -> str | None:
+        """`order_id` de l'ordre trouvé par son `client_order_id`. Après un refus à vérifier
+        (`absent_ends`), None s'il est absent de deux lectures réussies. `Unresolved` s'il reste
+        introuvable `RESOLVE_WINDOW_SECS` après l'envoi."""
+        deadline = started + RESOLVE_WINDOW_SECS
+        min_ts = max(int(sent_wall) - RESOLVE_LOOKBACK_SECS, 0)
         absent = 0
         last = "aucune lecture"
         await asyncio.sleep(RESOLVE_FIRST_SECS)
         while True:
-            reply = await self._http.orders_for(ticker, shard)  # type: ignore[union-attr]
-            rows = reply.body.get("orders") if reply.status == 200 and reply.readable else None
-            if isinstance(rows, list):
-                for row in rows:
-                    if isinstance(row, dict) and row.get("client_order_id") == coid and row.get("order_id"):
-                        log.info("ordre Kalshi retrouvé par son client_order_id : %s", row["order_id"])
-                        return str(row["order_id"])
+            found, problem = await self._search(coid, ticker, shard, min_ts)
+            if found is not None:
+                log.info("ordre Kalshi retrouvé par son client_order_id : %s", found)
+                return found
+            if problem is None:
                 absent += 1
-                if absent >= ABSENT_READS:
+                if absent_ends and absent >= ABSENT_READS:
                     return None
-                last = "ordre absent d'une lecture"
+                last = f"absent de {absent} lectures"
             else:
-                last = reply.error or f"HTTP {reply.status}"
-            if time.monotonic() >= deadline:
-                raise Unresolved(f"liste des ordres illisible ({last})")
-            await asyncio.sleep(RESOLVE_EVERY_SECS)
+                last = f"liste des ordres illisible : {problem}"
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise Unresolved(
+                    f"ordre introuvable chez Kalshi {RESOLVE_WINDOW_SECS:g} s après l'envoi ({last})"
+                )
+            await asyncio.sleep(min(RESOLVE_EVERY_SECS, left + 0.05))
 
     # --- suivi des ordres --------------------------------------------------------------------------
 
@@ -612,17 +926,35 @@ class KalshiExecutionClient(ExecutionClient):
                 self._close(track)
                 now = self.clock.timestamp_ns()
                 self.generate_order_canceled(track.order, self._venue_id(track.order), now)
-                log.info(
-                    "ordre Kalshi %s annulé (%s contrats remplis sur %s)",
-                    track.kalshi_id,
-                    f"{track.filled.normalize():f}",
-                    f"{track.quantity.normalize():f}",
-                )
+                if track.filled == 0 and track.tif in IMMEDIATE:
+                    log.info(
+                        "ordre Kalshi %s non exécuté (IOC) : aucun contrat de %s à ce prix",
+                        track.kalshi_id,
+                        instrument_id(track.ticker, track.is_yes),
+                    )
+                else:
+                    log.info(
+                        "ordre Kalshi %s annulé (%s contrats remplis sur %s)",
+                        track.kalshi_id,
+                        f"{track.filled.normalize():f}",
+                        f"{track.quantity.normalize():f}",
+                    )
 
     def _close(self, track: Tracked) -> None:
         track.closed = True
         self._tracked.pop(str(track.order.client_order_id), None)
         self._cancel_wanted.discard(str(track.order.client_order_id))
+
+    def _apply_fill(self, track: Tracked, qty: Decimal) -> None:
+        """Position Kalshi suivie : acheter OUI ou vendre NON l'augmente, le contraire la réduit."""
+        if self._positions is None:
+            return
+        delta = qty if track.buying == track.is_yes else -qty
+        net = self._positions.get(track.ticker, Decimal(0)) + delta
+        if net == 0:
+            self._positions.pop(track.ticker, None)
+        else:
+            self._positions[track.ticker] = net
 
     async def _read_fills(self, track: Tracked) -> None:
         reply = await self._http.fills_for(track.kalshi_id, track.shard)  # type: ignore[union-attr]
@@ -654,7 +986,11 @@ class KalshiExecutionClient(ExecutionClient):
             if qty <= 0:
                 continue
             track.filled += qty
-            fee = dec(row.get("fee_cost")) or Decimal(0)
+            self._apply_fill(track, qty)
+            # Frais cumulés à la précision de Kalshi ; seul le cumul est arrondi au centime (m11).
+            track.fees += max(dec(row.get("fee_cost")) or Decimal(0), Decimal(0))
+            charged = track.fees.quantize(CENT, rounding=ROUND_UP)
+            fee, track.fees_charged = charged - track.fees_charged, charged
             self.generate_order_filled(
                 track.order,
                 self._venue_id(track.order),
@@ -676,23 +1012,46 @@ class KalshiExecutionClient(ExecutionClient):
         except Exception:  # noqa: BLE001 - ordre absent du cache
             return None
 
+    def _spawn_cancel(self, track: Tracked) -> None:
+        """Annulation dans une tâche : le gestionnaire de la commande rend la main tout de suite (m4)."""
+        key = str(track.order.client_order_id)
+        if key in self._cancelling or track.closed:
+            return
+        self._cancelling.add(key)
+
+        async def run() -> None:
+            try:
+                await self._cancel(track)
+            finally:
+                self._cancelling.discard(key)
+
+        self._cancel_tasks = [task for task in self._cancel_tasks if not task.done()]
+        self._cancel_tasks.append(self.create_task(run(), name="kalshi-annulation"))
+
+    def _cancel_in_flight(self, coid: str) -> bool:
+        if self._current is not None and str(self._current.client_order_id) == coid:
+            self._cancel_wanted.add(coid)  # annulé dès que l'envoi est résolu
+            log.info("annulation demandée pendant l'envoi de %s : elle suivra la prise en compte", coid)
+            return True
+        return False
+
     async def _cancel_order(self, command: Any) -> None:
         coid = str(command.client_order_id)
         track = self._tracked.get(coid)
         if track is not None:
-            await self._cancel(track)
+            self._spawn_cancel(track)
             return
-        if self._current is not None and str(self._current.client_order_id) == coid:
-            self._cancel_wanted.add(coid)  # annulé dès que l'envoi est résolu
-            log.info("annulation demandée pendant l'envoi de %s : elle suivra la prise en compte", coid)
-            return
-        log.debug("annulation Kalshi : ordre %s inconnu ou déjà clos", coid)
+        if not self._cancel_in_flight(coid):
+            log.debug("annulation Kalshi : ordre %s inconnu ou déjà clos", coid)
 
     async def _cancel_all_orders(self, command: Any) -> None:
         wanted = str(getattr(command, "instrument_id", "") or "")
         for track in list(self._tracked.values()):
             if not wanted or str(track.order.instrument_id) == wanted:
-                await self._cancel(track)
+                self._spawn_cancel(track)
+        current = self._current
+        if current is not None and (not wanted or str(current.instrument_id) == wanted):
+            self._cancel_in_flight(str(current.client_order_id))
 
     async def _cancel(self, track: Tracked) -> None:
         if track.closed or self._http is None:
@@ -730,10 +1089,12 @@ class KalshiExecutionClient(ExecutionClient):
         self._unknowns.add(key)
         # L'ordre reste ouvert (accepté, sans fill) : la stratégie ne le croit ni rempli ni rejeté.
         self._accept(order)
-        self._engage(f"statut inconnu d'un ordre Kalshi ({key}) : {why}")
+        # La raison est reprise telle quelle par le CRITICAL du kill switch : elle dit aussi de redémarrer
+        # (l'adaptateur reste arrêté jusqu'au redémarrage, D-032 m12).
+        self._engage(f"statut inconnu d'un ordre Kalshi ({key}) : {why} ; après vérification, redémarrez")
         log.critical(
             "statut inconnu de l'ordre Kalshi %s (%s) : kill switch posé, aucun nouvel ordre Kalshi. "
-            "Vérifiez vos ordres sur kalshi.com, supprimez %s, puis `brotrading unkill`.",
+            "Vérifiez vos ordres sur kalshi.com, supprimez %s, `brotrading unkill`, puis redémarrez.",
             key,
             why,
             self._trace.path,

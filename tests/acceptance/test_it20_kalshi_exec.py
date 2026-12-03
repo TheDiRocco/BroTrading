@@ -466,22 +466,6 @@ def test_ambiguous_post_that_reached_kalshi_is_found_by_client_order_id(kalshi_l
     _sane(run)
 
 
-@pytest.mark.parametrize("outcome", ["timeout_lost", "500_lost"])
-def test_ambiguous_post_that_never_arrived_is_rejected_then_trading_goes_on(kalshi_live, outcome):
-    run = kalshi_live(
-        [("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)], {"posts": [outcome]}, duration=12
-    )
-    assert run.result.code == 0, run.text[-4000:]
-    posts = run.posts()
-    assert len(posts) == 2, run.text[-4000:]
-    between = [e for e in run.kind("orders_list") if posts[0]["t"] < e["t"] < posts[1]["t"]]
-    assert len(between) >= 2  # absent de deux lectures réussies avant de conclure
-    assert [line.split()[1] for line in run.lines("REJETE")] == ["0"], run.text[-4000:]
-    assert [(f[0], f[1], f[2]) for f in run.fills()] == [(YES, "BUY", 5.0)]
-    assert not run.kill_engaged
-    _sane(run)
-
-
 @pytest.mark.parametrize(
     "plan",
     [

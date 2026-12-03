@@ -1,0 +1,21 @@
+# D-032 : oracle « signature impossible » (2026-12-03 07:05Z), chaînes d'allure secrète abrégées.
+# D-032 : oracle gelé jugé faux, laissé tel quel (cafdc04) : test_m1_signing_failure_is_rejected_at_once.
+# Défaut : `assert run.kind("create_order", "orders_list") == []` lit tout le journal de la doublure, y compris la
+# lecture des ordres au repos faite par `_connect` (exigée par m7 et par IT-20). Aucun code qui liste les ordres au
+# repos à la connexion ne peut le passer ; sur 607eb10 il échouait déjà sur cette ligne, pas pour la raison visée
+# (l'erreur « 35 échecs pour la raison visée » de rouge.txt est donc à lire « 34 + celui-ci »).
+# Correction proposée (non appliquée, à décider) : ne compter que les entrées écrites après l'envoi, par exemple
+# `b.mark = len(read_journal(b.journal))` juste avant `_submit_order`, puis
+# `[e for e in read_journal(run.journal)[run.mark:] if e.get("kind") in ("create_order", "orders_list")] == []`.
+# Copie corrigée hors dépôt (scratchpad), lancée sur le code corrigé puis sur 607eb10 :
+## code corrigé (worktree)
+.                                                                        [100%]
+1 passed, 44 deselected in 1.01s
+## code d'avant correctif (607eb10)
+E       AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {})]
+E         journal=[('market', 'ok'), ('balance', None), ('positions', None), ('orders_list', 'ok')]
+E         logs=['INFO solde Kalshi (external-api.demo.kalshi.co) : USD 250', 'INFO aucune position Kalshi', "CRITICAL statut inconnu de l'ordre Kalshi O-ACHAT-1 (erreur interne après l'envoi (ValueError)) : kill switch posé, aucun nouvel ordre Kalshi. Vérifiez vos ordres sur kalshi.com, supprimez /tmp/pytest-of-root/pytest-493/test_m1_signing_failure_is_rej0/donnees/inflight/kalshi.json, puis `brotrading unkill`."]
+E       assert []
+E        +  where [] = rejections('O-ACHAT-1')
+E        +    where rejections = <test_d032_signature_copie.Bench object at 0x7fa63cb178c0>.rejections
+1 failed, 44 deselected in 0.99s

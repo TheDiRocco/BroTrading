@@ -1,8 +1,10 @@
 """Instruments Kalshi : chaque ticker donne deux options binaires en USD (D-012, D-026).
 
-`<ticker>-YES.KALSHI` et `<ticker>-NO.KALSHI`, prix au pas de 0,0001 (dollars par contrat), quantités
-au pas de 0,01 (contrats fractionnaires). Activation à `open_time`, échéance à `close_time` (fin du
-trading, pas l'expiration du règlement).
+`<ticker>-YES.KALSHI` et `<ticker>-NO.KALSHI`, prix à 4 décimales (dollars par contrat) au pas du
+marché : le plus petit pas de sa grille `price_ranges` (le centime sans grille), pour que la règle de
+forme refuse en papier comme en live un prix hors grille (D-032, R6). Quantités au pas de 0,01
+(contrats fractionnaires). Activation à `open_time`, échéance à `close_time` (fin du trading, pas
+l'expiration du règlement).
 
 Correspondance avec le carnet OUI de Kalshi : acheter OUI à p = `bid` p ; vendre OUI à p = `ask` p ;
 acheter NON à q = `ask` 1 − q ; vendre NON à q = `bid` 1 − q.
@@ -81,6 +83,18 @@ def book_side(is_yes: bool, buying: bool) -> str:
     return "bid" if is_yes == buying else "ask"
 
 
+def grid_step(market: dict[str, Any]) -> Decimal:
+    """Plus petit pas de la grille `price_ranges` du marché ; le centime sans grille lisible."""
+    ranges = market.get("price_ranges")
+    steps = []
+    if isinstance(ranges, list):
+        for item in ranges:
+            step = dec(item.get("step")) if isinstance(item, dict) else None
+            if step is not None and ONE > step > 0:
+                steps.append(step)
+    return min(steps) if steps else CENT
+
+
 def on_grid(market: dict[str, Any], price: Decimal) -> tuple[bool, str]:
     """(prix OUI permis par `price_ranges` du marché, pas affiché). Sans grille : le centime."""
     if not ONE > price > 0:
@@ -107,6 +121,7 @@ def build_instruments(market: dict[str, Any]) -> list[BinaryOption]:
     activation = _seconds(market.get("open_time")) * NANOS
     expiration = _seconds(market.get("close_time")) * NANOS
     usd = Currency.from_str("USD")
+    increment = Price.from_str(price_str(grid_step(market)))
     found = []
     for is_yes in (True, False):
         iid = instrument_id(ticker, is_yes)
@@ -120,7 +135,7 @@ def build_instruments(market: dict[str, Any]) -> list[BinaryOption]:
                 expiration_ns=expiration,
                 price_precision=PRICE_PRECISION,
                 size_precision=SIZE_PRECISION,
-                price_increment=Price.from_str("0.0001"),
+                price_increment=increment,
                 size_increment=Quantity.from_str("0.01"),
                 ts_event=0,
                 ts_init=0,

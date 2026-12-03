@@ -2,9 +2,11 @@
 
 - Jupiter (swap) : ordre au marché ; achat exprimé en monnaie de cotation, vente en quantité de base.
 - Jupiter Prediction : ordre au marché ; un achat engage au moins 5 USD.
-- Kalshi : ordre à cours limité seulement, prix strictement entre 0 et 1 (USD par contrat) ; position
-  longue seulement par instrument (D-026) : pas de vente au-delà de la quantité tenue, pas d'achat du
-  côté opposé d'une position tenue (Kalshi nette OUI et NON : l'achat fermerait l'autre côté).
+- Kalshi : ordre à cours limité seulement, prix strictement entre 0 et 1 (USD par contrat), sur la
+  grille du marché (`tick` : le plus petit pas de `price_ranges`, jamais arrondi en silence ; même
+  refus en papier et en live, D-032 R6) ; position longue seulement par instrument (D-026) : pas de
+  vente au-delà de la quantité tenue, pas d'achat du côté opposé d'une position tenue (Kalshi nette
+  OUI et NON : l'achat fermerait l'autre côté).
 - Polymarket (D-029) : ordre à cours limité seulement ; prix sur la grille de l'instrument
   (`price_increment`) dans [pas ; 1 − pas] ; achat d'au moins `min_order_size` parts ; achat immédiat
   (IOC ou FOK) d'au moins 1 pUSD ; position longue seulement par issue ; jamais `reduce_only` (refusé
@@ -153,21 +155,26 @@ class KalshiRules(_BinaryPriceRules):
     order_types = ("LIMIT",)
     long_only = True
     reduce_only_sells = True
+    exact_prices = True
     complementary = True
 
     @staticmethod
     def opposite(instrument: str) -> str | None:
-        """`<ticker>-NO.KALSHI` pour `<ticker>-YES.KALSHI`, et inversement ; None sinon."""
-        symbol, _, venue = str(instrument).rpartition(".")
-        ticker, _, side = symbol.rpartition("-")
-        if venue != "KALSHI" or side not in ("YES", "NO") or not ticker:
-            return None
-        return f"{ticker}-{'NO' if side == 'YES' else 'YES'}.KALSHI"
+        """`<ticker>-NO.KALSHI` pour `<ticker>-YES.KALSHI`, et inversement ; None sinon (m10 : le même
+        analyseur que l'adaptateur)."""
+        from brotrading.venues.kalshi.instruments import opposite
+
+        return opposite(instrument)
 
     def venue_check(self, shape: OrderShape, order_type: str, side: str) -> Verdict:
         verdict = super().venue_check(shape, order_type, side)
         if not verdict.ok:
             return verdict
+        price, tick = shape.price, shape.tick if _positive(shape.tick) else None
+        if price is not None and tick is not None and abs(price / tick - round(price / tick)) > 1e-6:
+            return refused(
+                CODE, f"KALSHI : prix {price:g} hors de la grille de prix du marché (pas {tick:g})"
+            )
         if side == "SELL":
             return _sell_beyond_position(self.venue, shape, "contrats", "tenus")
         if side == "BUY" and shape.held_opposite is not None and shape.held_opposite > EPSILON:

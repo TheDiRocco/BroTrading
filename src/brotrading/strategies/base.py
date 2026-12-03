@@ -246,6 +246,8 @@ class BroStrategy(Strategy):
         self._bro_flatten_orders: dict[str, str] = {}  # ordre de liquidation -> instrument
         self._bro_flatten_failures: dict[str, int] = {}
         self._bro_flatten_abandoned: set[str] = set()
+        self._bro_flatten_tried: dict[str, int] = {}  # instrument -> rang de sa dernière tentative
+        self._bro_flatten_rank = 0
 
     # --- Accès simples ----------------------------------------------------------------------------
 
@@ -783,6 +785,18 @@ class BroStrategy(Strategy):
 
     def _bro_before_canceled(self, event: Any) -> None:
         log.info("ordre annulé : %s (%s)", event.client_order_id, event.instrument_id)
+        iid = self._bro_flatten_orders.pop(str(event.client_order_id), None)
+        if iid is not None and self._bro_filled(event.client_order_id) <= EPSILON:
+            # Un IOC de liquidation annulé sans aucun fill : pas de contrepartie, compté comme un échec
+            # de l'instrument (D-032, M3) ; un fill partiel a déjà remis le compte à zéro.
+            self._bro_flatten_failed(iid, "ordre de liquidation annulé sans aucun fill (pas de contrepartie)")
+
+    def _bro_filled(self, client_order_id: Any) -> float:
+        try:
+            order = self.cache.order(client_order_id)
+        except Exception:  # noqa: BLE001 - ordre absent du cache : rien de rempli connu
+            return 0.0
+        return (_float(getattr(order, "filled_qty", None)) or 0.0) if order is not None else 0.0
 
     def _bro_drain(self) -> None:
         hub = self.services.hub
@@ -833,6 +847,7 @@ class BroStrategy(Strategy):
         self._bro_flatten_orders.clear()
         self._bro_flatten_failures.clear()
         self._bro_flatten_abandoned.clear()
+        self._bro_flatten_tried.clear()
         self._bro_cancel_all()
         self._bro_flatten_wanted = True
         self._bro_flatten_step()
@@ -843,12 +858,16 @@ class BroStrategy(Strategy):
         Repris à chaque tour de surveillance tant qu'il reste une position : un ordre trop gros pour
         le plafond est découpé, un instrument sans cotation est surveillé puis soldé au tour suivant.
         Une plateforme qui a déjà un ordre ouvert ou en vol n'en reçoit pas d'autre : les adaptateurs
-        live n'en traitent qu'un à la fois (D-027, M1). Après `FLATTEN_MAX_FAILURES` refus de suite,
-        l'instrument est abandonné (CRITICAL, O-097).
+        live n'en traitent qu'un à la fois (D-027, M1). Les instruments tournent : celui tenté le moins
+        récemment passe d'abord, pour qu'une position sans contrepartie ne bloque pas les autres de sa
+        plateforme (D-032, M3). Après `FLATTEN_MAX_FAILURES` échecs de suite (refus, rejet, ou IOC annulé
+        sans fill), l'instrument est abandonné (CRITICAL, O-097) et sa plateforme libérée.
         """
         remaining = False
         busy = self._bro_flatten_busy_venues()
-        for iid, held in sorted(self._bro_pnl.positions().items()):
+        tried = self._bro_flatten_tried
+        rotation = sorted(self._bro_pnl.positions().items(), key=lambda kv: (tried.get(kv[0], -1), kv[0]))
+        for iid, held in rotation:
             if abs(held) <= EPSILON or iid in self._bro_flatten_abandoned:
                 continue
             _, found = self._bro_resolve(iid)
@@ -870,6 +889,8 @@ class BroStrategy(Strategy):
                 continue
             cap = self.services.risk.max_order_usd * FLATTEN_CHUNK
             chunk = min(left, cap / reference)
+            self._bro_flatten_rank += 1
+            self._bro_flatten_tried[iid] = self._bro_flatten_rank
             self._bro_flatten_current = iid
             try:
                 verdict = self.take(iid, side, chunk)
@@ -912,7 +933,7 @@ class BroStrategy(Strategy):
         if failures >= FLATTEN_MAX_FAILURES:
             self._bro_flatten_abandoned.add(iid)
             log.critical(
-                "liquidation impossible sur %s : %d ordres refusés de suite (dernier : %s) ; "
+                "liquidation impossible sur %s : %d échecs de suite (dernier : %s) ; "
                 "position %s à solder à la main",
                 iid, failures, reason, self._bro_pnl.position(iid),
             )
