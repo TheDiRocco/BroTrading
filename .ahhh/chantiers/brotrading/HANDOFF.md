@@ -1,4 +1,4 @@
-# HANDOFF — brotrading — 2026-12-03T06:21Z — phase P6 : lot 7b codé (`a36ae9c`), lot 8 repris (`54b9c9e`), 21 items passing ; D-032 à fusionner, D-036 en oracles, relecteurs 7a et 7b attendus
+# HANDOFF — brotrading — 2026-12-03T09:02Z — phase P6 : D-037 fusionné (`83c1e4e`), D-038 codé (`476b3a4`), D-036 F G I faits ; reste D-032 (agent) puis D-036 A à E, puis P7
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
@@ -19,9 +19,11 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
      - repasser IT-16 (`probe kalshi` s'appuie sur `KalshiHttp` : `create_order`, `cancel_order`, `order`, `balance`, `market`, `_read`) et IT-20 ;
      - README : la grille Kalshi est refusée aussi en papier après D-032 (déjà écrit ainsi dans « Papier et live diffèrent ») ;
      - envisager un relecteur du code de D-032.
-   - **D-037** (suites du lot 7a) : oracles gelés (`ff299bd`, 80 tests). **Agent codeur D-037** dans un worktree isolé parti de `ff299bd` (brief `preuves/lot7/brief_code_d037.md`, rapport `scratchpad/code_d037.md`, preuves `preuves/d037/`). À son retour : relire le diff, fusionner sa branche (conflits possibles avec D-032 dans `strategies/base.py`, points 17 et 18), repasser D-037 et les voisins, lancer un relecteur.
-   - **Relecteur du lot 7b** (et relecture courte du delta du README) : brief `preuves/lot7/brief_relecteur_7b.md`, rapport `scratchpad/review_lot7b.md`.
-   - **D-036** (suites du lot 6 + O-134) : oracles gelés (`f417f4c`) ; F, G, I codés et verts (`7fe571a`). **A à E restent à coder après la fusion de D-032** (`base.py`, `rules.py`) : test `tests/acceptance/test_d036_renfort.py`.
+   - **D-037** (suites du lot 7a) : oracles gelés (`ff299bd`), code par un agent en worktree, **fusionné** (`83c1e4e`) ; 79 verts, 1 sauté hors Windows.
+   - **D-038** (suites du lot 7b) : oracle gelé (`94034de`, 15 tests, écrit par l'auteur), **codé** (`476b3a4`) ; verts : D-038 15, IT-16 55, IT-17 25, D-037 79, IT-07, IT-08, IT-13, IT-15 (`preuves/lot7/vert_d037_d038.txt`).
+   - **D-036** (suites du lot 6 + O-134) : oracles gelés (`f417f4c`) ; F, G, I codés (`7fe571a`). **A à E restent à coder après la fusion de D-032** (`base.py`, `rules.py`) : `tests/acceptance/test_d036_renfort.py`. B rend vraie la promesse du README « Ctrl+C annule les ordres au repos » (relecture du lot 7b).
+   - **Agent D-032** : toujours en cours (oracles gelés dans son worktree, `cafdc04` ; code non commité ; mutants et non-régression en course).
+   - Relecteurs des lots 6, 7a, 7b et 8 : **tous rendus** et suivis (D-036, D-037, D-038, README).
    Au retour d'un relecteur : recopier le rapport sous `preuves/`, journaliser le verdict, inscrire les suites (D ou O), corriger (oracle d'abord ; tout changement d'un test gelé = D + relecture isolée du seul diff).
 4. **Courses de tests** (O-122) : toujours `scratchpad/run_serial.sh <commande>` ; une course longue sur une copie propre (`scratchpad/regress_clean.sh <commit> <lot>`, worktree détaché) ; ne jamais modifier `src/` pendant une course dans l'arbre.
 5. Prochaines actions, dans l'ordre :
