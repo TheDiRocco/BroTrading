@@ -1,6 +1,6 @@
 # Gestes de prod : brotrading — 2026-12-03
 
-> **Claude n'exécute rien ici** : il prépare, documente et propose. Tu lis, tu comprends, tu exécutes sur ton poste Windows. Aucun de ces gestes n'a été fait par Claude : l'environnement de développement ne joint aucune plateforme de trading, et ne peut pas pousser sur GitHub (D-006).
+> **Claude n'exécute rien ici** : il prépare, documente et propose. Tu lis, tu comprends, tu exécutes sur ton poste Windows. Aucun de ces gestes n'a été fait par Claude : l'environnement de développement ne joint aucune plateforme de trading, et n'écrit sur GitHub que la branche de travail (D-006, poussée le 2026-12-03).
 
 > **Pour** : toi, l'humain du chantier. **Relevé** le 2026-12-03 en P7 : le code vérifié est le commit `2ce3e69` (vérification complète rejouée sur une copie propre, `preuves/p7/verify_full.txt`) ; les commits suivants de la branche ne touchent que le dossier du chantier.
 > **Ordre** : A (récupérer le code) → B (installer et essayer en papier) → C (wallet et clés) → D (Kalshi en démo) → E (Polymarket) → F (TradingView) → G (premier ordre réel), parce que chaque partie s'appuie sur la précédente, et que l'argent réel vient en dernier.
@@ -46,7 +46,7 @@
    Attendu : `git version 2.x`. Sinon : `winget install --id Git.Git -e`, puis rouvrir PowerShell.
 
 ### A1. Cloner
-- **Pourquoi** : le code n'a pas pu être poussé sur GitHub depuis l'environnement de développement (403, D-006).
+- **Pourquoi** : récupérer la branche livrée ; elle est sur GitHub depuis le 2026-12-03 (D-006 close), le bundle reste un repli.
 - **Deux chemins** :
   - si l'accès GitHub est réparé et la branche poussée :
     ```

@@ -24,7 +24,7 @@
 | D-005 | D | Gel du périmètre (G1) | acceptée par délégation | 2026-12-02 |
 | H-007 | H | Une soumission Jupiter échouée de façon ambiguë se relit par signature, sans resoumission | remplacée par H-007bis | 2026-12-02 |
 | R-005 | R | API Python de Nautilus v2 mouvante (release candidate) | ouvert | 2026-12-02 |
-| D-006 | D | Accès GitHub en écriture pour pousser la branche | en attente humain | 2026-12-02 |
+| D-006 | D | Accès GitHub en écriture pour pousser la branche | close (push fait le 2026-12-03) | 2026-12-02 |
 | D-007 | D | Wallet Phantom : clé exportée d'un compte dédié ; mode approbation remis à plus tard | acceptée par délégation | 2026-12-02 |
 | D-008 | D | Mode papier = SandboxExecutionClient de Nautilus pour toutes les plateformes | acceptée par délégation | 2026-12-02 |
 | D-009 | D | Jupiter : Swap V2 (/swap/v2/order + /execute) en httpx + solders, sans jup-python-sdk | acceptée par délégation | 2026-12-02 |
@@ -147,13 +147,14 @@
 - **Hors** : client Firecrawl complet, interface web, stratégie LLM, serveur MCP.
 - **Coût de retour** : nul.
 
-### D-006 · Accès GitHub pour le push · en attente humain · 2026-12-02T22:29Z
+### D-006 · Accès GitHub pour le push · close · 2026-12-02T22:29Z
 - **Classe** : T1 frontière externe (cas c : accès que seul l'humain détient).
 - **Contexte** : `git push -u origin claude/loving-einstein-ag5cc1` → 403, « Claude doesn't have GitHub access to TheDiRocco/BroTrading ». La machine est éphémère : sans push, le travail est perdu quand le conteneur est récupéré.
 - **Options** : (1) l'humain connecte GitHub et installe l'app Claude sur le dépôt, puis je pousse ; (2) repli : un `git bundle` de la branche, envoyé comme fichier à l'humain.
 - **Recommandation** : (1), et (2) en filet à chaque gate tant que (1) n'est pas fait.
 - **Bloqué** : seulement la livraison par push (G7). Tout le reste avance.
 - **Ping** : message groupé + notification du 2026-12-02T22:30Z.
+- **Clôture** (2026-12-03T14:39Z) : l'humain a donné l'accès au dépôt ; `git push -u origin claude/loving-einstein-ag5cc1` accepté (`c86b854`, nouvelle branche distante). Le bundle reste un repli.
 
 ### D-007 · Wallet Phantom par clé exportée · acceptée par délégation · 2026-12-02T22:50Z
 - **Classe** : T1 interne → contrat à relire (format de stockage des clés).

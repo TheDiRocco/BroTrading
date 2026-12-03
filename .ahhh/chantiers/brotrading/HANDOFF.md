@@ -1,4 +1,4 @@
-# HANDOFF — brotrading — 2026-12-03T14:37Z — phase P7 : G7 atteinte (vérification complète VERTE sur 2ce3e69) ; livré ; reste le push (D-006)
+# HANDOFF — brotrading — 2026-12-03T14:37Z — phase P7 : G7 atteinte (vérification complète VERTE sur 2ce3e69) ; livré et poussé ; chantier terminé
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
@@ -6,7 +6,7 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 1. Lis ce fichier, puis les 10 dernières lignes de `JOURNAL.md` (GATE G7 atteinte à 14:36Z).
 2. Arbre : `git -C /home/user/BroTrading status --short` (propre attendu). **Code vérifié : `2ce3e69`** ; les commits suivants ne touchent que le dossier du chantier (preuves, GESTES_PROD, RAPPORT_FINAL, handoff).
 3. Livraison faite (si le journal montre la ligne LIVRAISON) : bundle `brotrading.bundle` à la racine (ignoré par git, refait après le dernier commit), message final, notification. Sinon : bundle (`git bundle create brotrading.bundle claude/loving-einstein-ag5cc1`, `git bundle verify`, sha256 dans le message final seulement), SendUserFile, message final au format du skill, PushNotification.
-4. **Seule chose ouverte : le push (D-006)**. Quand l'humain dit avoir ajouté BroTrading à l'application GitHub « Claude » : `git -C /home/user/BroTrading push -u origin claude/loving-einstein-ag5cc1` (4 essais avec attente si erreur réseau) ; si accepté, pointeur `autonomie: terminee`, ligne au journal, D-006 close au registre, commit et push de cette ligne.
+4. **Rien d'ouvert** : D-006 close, branche poussée le 2026-12-03T14:39Z (`c86b854`, puis le commit de clôture). Pointeur `autonomie: terminee`. Toute suite est un nouveau mandat de l'humain.
 5. **Courses de tests** (O-122) : toujours `scratchpad/run_serial.sh <commande>` ; ne jamais modifier `src/` pendant une course dans l'arbre.
 
 ## 1. Mandat et règles (non négociables)
@@ -44,9 +44,9 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
   - Course précédente sur `3dc5a38` : ROUGE, 3 échecs (IT-18, IT-11, IT-20), corrigés par D-041 (`preuves/d041/`).
 - Audit final (D-040) traité ; restent en risques résiduels : M-5, M-6, m-4, m-8 à m-13, m-15, O-135.
 - ruff propre ; scan de secrets : 0 constat.
-- Push : bloqué (D-006, 403). L'humain ajoutera BroTrading à l'application GitHub « Claude » plus tard (il est sur mobile). Retenter à la livraison ; sinon bundle.
+- Push : fait le 2026-12-03T14:39Z (D-006 close).
 - **Auto-compaction** : rétablie (`autoCompactEnabled: true`, `autoCompactWindow` 1 000 000). Ne plus y toucher.
-- Pointeur : `autonomie: attente-humain` (D-006 seulement).
+- Pointeur : `autonomie: terminee`.
 
 ## 5. Ce qui est livré
 - Dossier `.ahhh/chantiers/brotrading/` : JOURNAL, REGISTRE (D-001 à D-041, O-001 à O-135), PROFIL_PROJET, AUDIT_FONDATION, RECHERCHE (avec revalidation P7), FEATURES.json, `lots/`, `GESTES_PROD.md` (final, à ré-aligner sur le commit vérifié), `RAPPORT_FINAL.md` (brouillon), `preuves/`.
@@ -55,7 +55,7 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
 
 ## 6. Décisions
 - **Par délégation, les plus lourdes** : D-004 base Nautilus ; D-012 Kalshi maison ; D-007 clé Phantom exportée ; D-024 lignes de conduite d'exécution ; D-031 Polymarket live par le client Nautilus ; D-036 annulation des ordres au repos à l'arrêt ; D-040 suites de l'audit final ; D-041 délai d'après-arrêt papier.
-- **En attente de l'humain** : D-006, accès GitHub en écriture.
+- **En attente de l'humain** : rien.
 
 ## 7. Points ouverts, dans l'ordre
 1. G7 : vérification complète rejouée (en cours), bundle, rapport, message final (§0.4).
