@@ -26,10 +26,11 @@ POLYMARKET_API_KEY = "polymarket_api_key"  # secret-scan: allow nom
 POLYMARKET_API_SECRET = "polymarket_api_secret"  # noqa: S105  secret-scan: allow nom
 POLYMARKET_PASSPHRASE = "polymarket_passphrase"  # noqa: S105  secret-scan: allow nom
 WEBHOOK_SECRET = "tradingview_webhook_secret"  # noqa: S105  secret-scan: allow nom
+SOLANA_RPC_URL = "solana_rpc_url"  # URL d'un RPC privé (souvent avec une clé dans l'URL)
 
 KNOWN_SECRETS = (
     SOLANA_KEY, EVM_KEY, JUPITER_API_KEY, KALSHI_API_KEY_ID,
-    POLYMARKET_API_KEY, POLYMARKET_API_SECRET, POLYMARKET_PASSPHRASE, WEBHOOK_SECRET,
+    POLYMARKET_API_KEY, POLYMARKET_API_SECRET, POLYMARKET_PASSPHRASE, WEBHOOK_SECRET, SOLANA_RPC_URL,
 )
 
 

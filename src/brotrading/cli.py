@@ -204,6 +204,72 @@ def cmd_wallet_forget(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_markets(args: argparse.Namespace) -> int:
+    from brotrading import markets
+
+    return markets.run(args.venue, args.query, _out)
+
+
+def cmd_secret_set(args: argparse.Namespace) -> int:
+    from brotrading.secrets import (
+        EVM_KEY,
+        KNOWN_SECRETS,
+        SOLANA_KEY,
+        SecretStore,
+        SecretStoreError,
+        SecretTooLong,
+    )
+
+    if args.name not in KNOWN_SECRETS or args.name in (SOLANA_KEY, EVM_KEY):
+        names = ", ".join(n for n in KNOWN_SECRETS if n not in (SOLANA_KEY, EVM_KEY))
+        _err(f"erreur : secret inconnu « {args.name} » (noms possibles : {names} ; clés du wallet : "
+             "`brotrading wallet import`)")
+        return EXIT_USAGE
+    try:
+        value = _read_key(f"Valeur de {args.name} (rien ne s'affiche) : ").strip()
+        if not value:
+            _err("erreur : valeur vide, rien n'est rangé")
+            return EXIT_USAGE
+        SecretStore().set(args.name, value)
+    except (SecretStoreError, SecretTooLong) as exc:
+        _err(f"erreur : {exc}")
+        return EXIT_USAGE
+    _out(f"{args.name} rangé dans le coffre")
+    _env_override_note(args.name, args.name)
+    return EXIT_OK
+
+
+def cmd_secret_list(args: argparse.Namespace) -> int:
+    from brotrading.secrets import KNOWN_SECRETS, SecretStore, SecretStoreError
+
+    try:
+        store = SecretStore()
+        for name in KNOWN_SECRETS:
+            source = store.source(name)
+            _out(f"{name} : {source or 'absent'}")
+    except SecretStoreError as exc:
+        _err(f"erreur : {exc}")
+        return EXIT_ERROR
+    return EXIT_OK
+
+
+def cmd_secret_forget(args: argparse.Namespace) -> int:
+    from brotrading.secrets import KNOWN_SECRETS, SecretStore, SecretStoreError, env_name
+
+    if args.name not in KNOWN_SECRETS:
+        _err(f"erreur : secret inconnu « {args.name} »")
+        return EXIT_USAGE
+    try:
+        SecretStore().delete(args.name)
+    except SecretStoreError as exc:
+        _err(f"erreur : {exc}")
+        return EXIT_ERROR
+    _out(f"{args.name} retiré du coffre")
+    if os.environ.get(env_name(args.name)):
+        _out(f"attention : la variable {env_name(args.name)} reste définie et fournit encore la valeur")
+    return EXIT_OK
+
+
 def cmd_kill(args: argparse.Namespace) -> int:
     from brotrading.risk import KillSwitch
 
@@ -322,6 +388,22 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--solana", action="store_true")
     q.add_argument("--evm", action="store_true")
     q.set_defaults(func=cmd_wallet_forget)
+
+    p = sub.add_parser("markets", help="cherche ce qu'on peut trader sur une plateforme")
+    p.add_argument("venue", help="plateforme (jupiter)")
+    p.add_argument("query", help="symbole, nom ou adresse")
+    p.set_defaults(func=cmd_markets)
+
+    p = sub.add_parser("secret", help="clés d'API (coffre du système)")
+    secret_sub = p.add_subparsers(dest="secret_command")
+    q = secret_sub.add_parser("set", help="range une clé d'API (lue sur l'entrée, jamais affichée)")
+    q.add_argument("name", help="nom du secret, par exemple jupiter_api_key")
+    q.set_defaults(func=cmd_secret_set)
+    q = secret_sub.add_parser("list", help="dit quels secrets sont présents (jamais leur valeur)")
+    q.set_defaults(func=cmd_secret_list)
+    q = secret_sub.add_parser("forget", help="retire un secret du coffre")
+    q.add_argument("name")
+    q.set_defaults(func=cmd_secret_forget)
 
     p = sub.add_parser("kill", help="pose le kill switch : plus aucun nouvel ordre")
     p.add_argument("--reason", help="raison, gardée dans le fichier KILL")

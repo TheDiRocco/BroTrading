@@ -1,8 +1,8 @@
 """Plateformes : prérequis (`missing`), installation dans le nœud (`install`), instruments connus.
 
 Une plateforme activée dont un prérequis manque est exclue avec un WARN, et les autres tournent.
-Les adaptateurs réels arrivent aux lots 3 (Jupiter), 4 (Polymarket), 5 (Jupiter Prediction)
-et 6 (Kalshi) ; d'ici là, une plateforme réelle activée est exclue avec la raison.
+Jupiter Swap est livré (lot 3). Les autres adaptateurs arrivent aux lots 4 (Jupiter Prediction),
+5 (Kalshi) et 6 (Polymarket) ; d'ici là, une plateforme réelle activée est exclue avec la raison.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from brotrading.secrets import (
     env_name,
 )
 from brotrading.venues.fake import FakeVenueSpec
+from brotrading.venues.jupiter import JupiterVenueSpec
 
 
 @dataclass
@@ -80,13 +81,13 @@ class PendingVenueSpec:
 
 VENUES: dict[str, VenueSpec] = {
     "fake": FakeVenueSpec(),
-    "jupiter": PendingVenueSpec("jupiter", "JUPITER", 3, ((JUPITER_API_KEY, "clé d'API Jupiter"),)),
-    "polymarket": PendingVenueSpec("polymarket", "POLYMARKET", 4),
+    "jupiter": JupiterVenueSpec(),
+    "polymarket": PendingVenueSpec("polymarket", "POLYMARKET", 6),
     "jupiter_predict": PendingVenueSpec(
-        "jupiter_predict", "JUPPRED", 5, ((JUPITER_API_KEY, "clé d'API Jupiter"),)
+        "jupiter_predict", "JUPPRED", 4, ((JUPITER_API_KEY, "clé d'API Jupiter"),)
     ),
     "kalshi": PendingVenueSpec(
-        "kalshi", "KALSHI", 6, ((KALSHI_API_KEY_ID, "identifiant de clé d'API Kalshi"),)
+        "kalshi", "KALSHI", 5, ((KALSHI_API_KEY_ID, "identifiant de clé d'API Kalshi"),)
     ),
 }
 

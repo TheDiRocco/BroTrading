@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from brotrading.redact import MASKED, is_secret_key_name, looks_like_secret, mask_secrets
 
@@ -33,8 +33,99 @@ class FakeVenue(_Strict):
     interval_ms: int = Field(500, ge=50, le=60_000)
 
 
+_TOKEN_SYMBOL = re.compile(r"[A-Za-z0-9]{1,16}")
+_BASE58 = re.compile(r"[1-9A-HJ-NP-Za-km-z]{32,44}")
+_PAIR = re.compile(r"([A-Za-z0-9]{1,16})/([A-Za-z0-9]{1,16})")
+# Jetons connus sans déclaration (mints publics, décimales on-chain).
+JUPITER_BUILTIN_TOKENS = {
+    "SOL": ("So11111111111111111111111111111111111111112", 9),
+    "USDC": ("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", 6),
+    "USDT": ("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", 6),
+}
+
+
+class JupiterToken(_Strict):
+    mint: str
+    decimals: int = Field(ge=0, le=16)
+
+    @field_validator("mint")
+    @classmethod
+    def _mint(cls, value: str) -> str:
+        if not _BASE58.fullmatch(value):
+            raise ValueError("mint Solana invalide (adresse base58 de 32 à 44 caractères attendue)")
+        try:
+            from solders.pubkey import Pubkey
+
+            Pubkey.from_string(value)
+        except Exception:  # noqa: BLE001 - toute erreur de décodage = mint invalide
+            raise ValueError("mint Solana invalide (adresse base58 de 32 octets attendue)") from None
+        return value
+
+
 class JupiterVenue(_Strict):
     enabled: bool = False
+    pairs: list[str] = Field(default_factory=lambda: ["SOL/USDC"])
+    tokens: dict[str, JupiterToken] = Field(default_factory=dict)
+    poll_secs: float = Field(5, ge=0.2, le=3600)
+    probe_amount: float = Field(10, gt=0)
+    max_requests_per_sec: float | None = Field(None, gt=0, le=50)
+    rpc_url: str = "https://api.mainnet-beta.solana.com"
+
+    @field_validator("tokens")
+    @classmethod
+    def _tokens(cls, value: dict[str, JupiterToken]) -> dict[str, JupiterToken]:
+        upper: dict[str, JupiterToken] = {}
+        for symbol, token in value.items():
+            if not _TOKEN_SYMBOL.fullmatch(symbol):
+                raise ValueError(f"symbole de jeton « {symbol} » : lettres et chiffres seulement, 16 au plus")
+            upper[symbol.upper()] = token
+        return upper
+
+    @field_validator("rpc_url")
+    @classmethod
+    def _rpc_url(cls, value: str) -> str:
+        lowered = value.lower()
+        if not lowered.startswith(("https://", "http://")):
+            raise ValueError("URL http(s) attendue")
+        if any(marker in lowered for marker in ("api-key=", "api_key=", "apikey=", "token=", "key=")):
+            raise ValueError(
+                "cette URL contient une clé : ne la mettez pas dans la config, rangez-la avec "
+                "la variable BROTRADING_SOLANA_RPC_URL ou `brotrading secret set solana_rpc_url`"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _pairs(self) -> JupiterVenue:
+        known = set(JUPITER_BUILTIN_TOKENS) | set(self.tokens)
+        seen: set[str] = set()
+        normalized: list[str] = []
+        for pair in self.pairs:
+            match = _PAIR.fullmatch(pair.strip())
+            if match is None:
+                raise ValueError(f"paire « {pair} » : format BASE/QUOTE attendu, par exemple SOL/USDC")
+            base, quote = match.group(1).upper(), match.group(2).upper()
+            for symbol in (base, quote):
+                if symbol not in known:
+                    raise ValueError(
+                        f"jeton inconnu « {symbol} » dans la paire « {pair} » : déclarez-le sous "
+                        f"venues.jupiter.tokens (`brotrading markets jupiter {symbol}` donne son mint)"
+                    )
+            if base == quote:
+                raise ValueError(f"paire « {pair} » : base et cotation identiques")
+            name = f"{base}/{quote}"
+            if name in seen:
+                raise ValueError(f"paire « {pair} » en double")
+            seen.add(name)
+            normalized.append(name)
+        self.pairs = normalized
+        return self
+
+    def token(self, symbol: str) -> tuple[str, int]:
+        """(mint, décimales) d'un jeton déclaré ou intégré."""
+        declared = self.tokens.get(symbol)
+        if declared is not None:
+            return declared.mint, declared.decimals
+        return JUPITER_BUILTIN_TOKENS[symbol]
 
 
 class JupiterPredictVenue(_Strict):
