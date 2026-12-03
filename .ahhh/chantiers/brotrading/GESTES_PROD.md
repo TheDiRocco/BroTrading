@@ -1,10 +1,10 @@
-# Gestes de prod : brotrading — 2026-12-03 (BROUILLON, à finaliser en P7)
+# Gestes de prod : brotrading — 2026-12-03
 
 > **Claude n'exécute rien ici** : il prépare, documente et propose. Tu lis, tu comprends, tu exécutes sur ton poste Windows. Aucun de ces gestes n'a été fait par Claude : l'environnement de développement ne joint aucune plateforme de trading, et ne peut pas pousser sur GitHub (D-006).
 
-> **Pour** : toi, l'humain du chantier. **Rédigé** le 2026-12-03 à partir de l'état relevé à 05:11Z (06:11, heure de Zurich), commit `eee4b4d`. Relevé définitif en P7.
+> **Pour** : toi, l'humain du chantier. **Relevé** le 2026-12-03 en P7 : le code vérifié est le commit `3dc5a38` (vérification complète rejouée sur une copie propre, `preuves/p7/verify_full.txt`) ; les commits suivants de la branche ne touchent que le dossier du chantier.
 > **Ordre** : A (récupérer le code) → B (installer et essayer en papier) → C (wallet et clés) → D (Kalshi en démo) → E (Polymarket) → F (TradingView) → G (premier ordre réel), parce que chaque partie s'appuie sur la précédente, et que l'argent réel vient en dernier.
-> **Durée** : A ≈ 5 min ; B ≈ 15 min ; C ≈ 10 min ; D ≈ 15 min ; E ≈ 20 min ; F ≈ 20 min ; G ≈ 15 min.
+> **Durée** : A ≈ 5 min ; B ≈ 15 min (plus ≈ 60 à 75 min pour B4, les tests) ; C ≈ 10 min ; D ≈ 15 min ; E ≈ 30 min ; F ≈ 20 min ; G ≈ 15 min.
 > **Première action** : A0, étape 1.
 
 **Règles** :
@@ -17,7 +17,7 @@
 
 | Composant | Version ou révision | Empreinte (retour arrière) | Ce qui part en plus de ce chantier |
 |---|---|---|---|
-| BroTrading | 0.1.0, branche `claude/loving-einstein-ag5cc1` | commit à relever en P7 | rien : le dépôt est neuf |
+| BroTrading | 0.1.0, branche `claude/loving-einstein-ag5cc1` | code vérifié : `3dc5a38` ; `main` est au commit initial `909eec5` | rien : le dépôt est neuf |
 | NautilusTrader | 2.0.0rc10 (préversion, épinglée dans `uv.lock`) | `uv.lock` | — |
 | Python | 3.13 (installé par uv) | — | — |
 | Plateformes | aucune connexion réelle faite pendant le développement | — | — |
@@ -26,13 +26,13 @@
 
 | # | Critère | Statut | Preuve locale |
 |---|---|---|---|
-| R1 | Dépendances et frontières connues | à relever en P7 | `uv.lock` ; matrice du README ; `AUDIT_FONDATION.md` |
+| R1 | Dépendances et frontières connues | fait : dépendances exactes dans `uv.lock` (roues `win_amd64`), une seule frontière réseau par plateforme | `uv.lock` ; matrice du README ; `AUDIT_FONDATION.md` ; IT-18 |
 | R2 | Instrumentation | journal `logs\brotrading.log`, masque des secrets, bannière live | IT-05, IT-13, renforts D-020 à D-027 |
-| R3 | Modes de défaillance | registre R-001 à R-007, O-001 à O-134 | non-régression complète (P7) |
+| R3 | Modes de défaillance | registre R-001 à R-007, O-001 à O-135 ; risques résiduels de l'audit final | `preuves/p7/regress.txt`, `preuves/p7/audit_final.md` |
 | R4 | Capacité | un bot, un wallet, débits bornés par plateforme | config `max_requests_per_sec` |
 | R5 | Déploiement progressif | papier par défaut ; démo Kalshi ; plafonds `risk` à 5 USD pour le premier live | IT-03, IT-05 |
 | R6 | Retour arrière | `brotrading kill --flatten`, puis arrêt ; `wallet forget` | IT-05, renfort D-024 |
-| R7 | Répétition locale | sondes en doublure (IT-16) | à faire (lot 7b) |
+| R7 | Répétition locale | fait : `doctor`, `doctor --deep`, `probe kalshi`, `probe polymarket` en doublure | IT-16, renfort D-038 |
 | R8 | Faits volatils | API Jupiter Prediction bêta, NautilusTrader rc, `tradingview-ta` non officielle | `RECHERCHE.md` |
 | R9 | Menaces et risques acceptés | R-001 à R-007 | `REGISTRE.md` |
 
@@ -56,7 +56,8 @@
     ```
     git clone --branch claude/loving-einstein-ag5cc1 $env:USERPROFILE\Downloads\brotrading.bundle BroTrading
     ```
-- **Attendu** : un dossier `BroTrading`. `git -C BroTrading log --oneline -1` montre le commit relevé en P7.
+- **Vérifier le bundle d'abord** (chemin 2) : `git bundle verify $env:USERPROFILE\Downloads\brotrading.bundle` doit finir par « is okay » ; son empreinte SHA-256 est dans mon message final (`Get-FileHash $env:USERPROFILE\Downloads\brotrading.bundle`).
+- **Attendu** : un dossier `BroTrading`. `git -C BroTrading log --oneline -1` montre le dernier commit de la branche, et `git -C BroTrading log --oneline | Select-String 3dc5a38` trouve le commit du code vérifié.
 - **Retour arrière** : supprimer le dossier.
 
 ## Partie B — Installer et essayer en papier (≈ 15 min)
