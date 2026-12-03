@@ -87,7 +87,7 @@ Puis Ctrl+Pause dans la console. **Attendu** : « arrêt propre » en moins de 3
 ```
 uv run pytest tests/acceptance -q -p no:cacheprovider
 ```
-- **Attendu** : tout passe, sauf ce qui exige le réseau des plateformes (aucun test ne le fait : tout passe en doublure). Durée ≈ 40 min.
+- **Attendu** : tout passe (aucun test ne joint une vraie plateforme : tout passe en doublure). Quelques tests propres à Linux ou à Windows sont sautés (marqués « s » dans la sortie). Durée ≈ 60 à 75 min.
 - **Critère d'arrêt** : un échec ⇒ envoie-moi la sortie.
 
 ## Partie C — Wallet et clés (≈ 10 min)
@@ -114,7 +114,7 @@ uv run brotrading secret set jupiter_api_key
 uv run brotrading doctor
 uv run brotrading doctor --deep
 ```
-- **Attendu** : `[OK]` sur la config, le wallet et Jupiter ; `--deep` signe un ordre à blanc chez Jupiter, sans l'envoyer. C'est la première fois qu'une vraie réponse de `/order` passe l'inspection de BroTrading (O-088).
+- **Attendu** : `[OK]` sur la config, le wallet et Jupiter ; `--deep` signe à blanc un achat d'au plus 10 USDC de SOL chez Jupiter, sans l'envoyer. C'est la première fois qu'une vraie réponse de `/order` passe l'inspection de BroTrading (O-088). Le code de sortie vaut 0 si tout est prêt, 1 s'il reste une ligne `[À FAIRE]` ou `[INDISPONIBLE]` sur une plateforme activée.
 - **Critère d'arrêt** : `[INDISPONIBLE]` ou un refus d'inspection sur `--deep` ⇒ envoie-moi la sortie.
 
 ## Partie D — Kalshi en démo (≈ 15 min)
@@ -124,12 +124,12 @@ uv run brotrading doctor --deep
    ```
    uv run brotrading secret set kalshi_api_key_id
    ```
-3. Dans `brotrading.yaml` : `venues.kalshi.enabled: true`, `environment: demo`, `private_key_path` vers ton PEM, et un marché ouvert trouvé par `uv run brotrading markets kalshi <mot>`.
+3. Dans `brotrading.yaml` : `venues.kalshi.enabled: true`, `environment: demo`, `private_key_path: 'C:\Users\<toi>\cles\kalshi-demo.pem'` (guillemets **simples**), et un marché ouvert **pris sur demo.kalshi.co** en tête de `venues.kalshi.markets` (`markets kalshi` cherche en production, ses tickers n'existent pas forcément en démo).
 4. Sonde :
    ```
    uv run brotrading probe kalshi
    ```
-   **Attendu** : solde de démo lu ; après ton « oui », un ordre d'un contrat au prix le plus bas, relu, annulé, relu « annulé ». C'est la première preuve réelle de l'API Kalshi (R-007).
+   **Attendu** : solde de démo lu ; après ton « oui », un ordre d'1 contrat à 0,01 $ (« post only » : il ne peut pas être exécuté), relu, annulé, puis relu « annulé ». C'est la première preuve réelle de l'API Kalshi (R-007). Un marché absent de la démo donne un message qui le dit : prends-en un autre avec `--ticker <ticker>`.
 
 ## Partie E — Polymarket (≈ 20 min)
 
