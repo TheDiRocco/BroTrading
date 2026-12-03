@@ -81,12 +81,20 @@
     {
       "item": "IT-09",
       "chemin": "tests/acceptance/test_it09_jupiter_predict_data.py",
-      "sha256": null
+      "sha256": "a5dd5d6bdd2422fcd94d161806c9373519af10cf1091efa4985537533e40912d",
+      "gele": "2026-12-03 (lot 4, avant le code ; 31 rouges sur 32)"
     },
     {
       "item": "IT-10",
       "chemin": "tests/acceptance/test_it10_jupiter_predict_exec.py",
-      "sha256": null
+      "sha256": "78571c8e9eed2741d829d820b85045255697d53d853704a47971cb5dee73633e",
+      "gele": "2026-12-03 (lot 4, avant le code ; 31 rouges sur 32)"
+    },
+    {
+      "item": "IT-09, IT-10",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_double.py",
+      "sha256": "16707a2d0bc6062e9c71e496649f95348b104a9d617af69998e4ee59c96a624b",
+      "gele": "2026-12-03 (lot 4, avant le code)"
     },
     {
       "item": "IT-11",

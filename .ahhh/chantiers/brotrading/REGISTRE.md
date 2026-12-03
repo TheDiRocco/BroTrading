@@ -61,6 +61,8 @@
 | O-050 à O-060 | O | Pré-mortem du lot 3 (Jupiter Swap) : 11 causes d'échec, toutes outillées sauf O-058 | accommodées (O-058 en part) | 2026-12-02 |
 | O-061 à O-076 | O | Relecture indépendante du lot 2 : 2 bloquants, 5 majeurs, 10 mineurs, 5 survivants de D-020 | accommodées (O-061 en part pour les marchés binaires, lots 5-6 ; O-072 Windows non vérifié) | 2026-12-03 |
 | D-022 | D | Renfort des oracles du lot 2 et des survivants de D-020 (`test_d022_renfort_lot2.py`), gelé avant le code | acceptée par délégation | 2026-12-03 |
+| D-023 | D | Lot 4 : schéma `venues.jupiter_predict`, instruments BinaryOption `<marketId>-YES/NO.JUPPRED`, achat en USD, vente en contrats, suivi par statut et historique, aucune resoumission | acceptée par délégation | 2026-12-03 |
+| O-077 à O-090 | O | Pré-mortem du lot 4 (Jupiter Prediction) : 14 causes d'échec | accommodées (O-088 et O-090 non accommodées localement) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -786,3 +788,56 @@ Chacune est tuée par un cas de D-022 :
   - `STOPPING` : la stratégie s'arrête.
 - **Correctif** : les refus avant le RiskGuard (`ORDER_SHAPE`, `UNKNOWN_INSTRUMENT`, `NO_USD_PRICE`) sont espacés comme ceux du RiskGuard (5 s par code et instrument).
 - **Preuve** : D-022 (un ou deux refus `ORDER_SHAPE` à l'écran pour 26 tentatives).
+
+## Lot 4 · Jupiter Prediction
+
+### D-023 · Contrat de l'adaptateur Jupiter Prediction · acceptée par délégation · 2026-12-03T01:00Z
+- **Sources** : spec `prediction.yaml` de `jup-ag/docs` (copie locale `.ahhh/run/tmp/oss/jupdocs/openapi-spec/prediction/`), pages `prediction/*.mdx` ; fiches F-010 à F-015.
+- **Configuration** `venues.jupiter_predict` :
+  - `markets` : liste de `marketId` (lettres, chiffres, `_` et `-`, 64 caractères au plus, sans doublon) ; liste vide = plateforme exclue avec sa raison, pas une erreur de config (IT-06 reste vrai) ;
+  - `poll_secs` (défaut 5), `max_requests_per_sec` (défaut 1 avec la clé), `rpc_url` (solde USDC du wallet), `fill_timeout_secs` (défaut 60).
+- **Prérequis** : la clé `jupiter_api_key` en papier comme en live (l'API l'exige partout, F-010) ; en live, la clé Solana du wallet en plus.
+- **Instruments** : deux `BinaryOption` par marché, `<marketId>-YES.JUPPRED` et `<marketId>-NO.JUPPRED`, en USDC, prix et tailles à 6 décimales (micro-USD, micro-contrats), ouverture et échéance tirées de `GET /markets/{marketId}`. Un marché introuvable est ignoré avec un WARN.
+- **Cotations** : une lecture par marché et par intervalle, pour les deux côtés.
+  - Prix : `pricing` (micro-USD). OUI : offre = `sellYesPriceUsd`, demande = `buyYesPriceUsd` ; NON : `sellNoPriceUsd`, `buyNoPriceUsd`. Un prix absent ou nul : pas de cotation pour ce côté.
+  - Tailles : carnet `GET /orderbook/{marketId}`, champs `yes_dollars` et `no_dollars` (offres d'achat OUI et NON, prix croissants). Taille offerte OUI = meilleure offre OUI ; taille demandée OUI = meilleure offre NON (un vendeur de OUI est un acheteur de NON) ; symétrique pour NON. Carnet illisible ou côté vide : taille nominale de 1 000 contrats, car le Sandbox refuse un ordre sur une taille nulle (essai du 2026-12-03 : « No market … to convert quote quantity »).
+- **Papier** : données réelles (avec la clé), exécution simulée par le Sandbox de Nautilus, compte au comptant en USDC. Les frais de Jupiter ne sont pas simulés.
+- **Live** : un ordre à la fois, au marché seulement.
+  - Achat : en USD (`take_usd`), au moins 5 USD, refusé localement avant tout appel. `POST /orders` (`ownerPubkey`, `marketId`, `isYes`, `isBuy: true`, `depositAmount` en unités USDC, `depositMint` USDC). Seul l'USDC est pris en charge comme dépôt.
+  - Vente : en contrats. La position est lue par `GET /positions` (`ownerPubkey`, `marketId`, `isYes`) au moment de vendre. Quantité inférieure à la position : `POST /orders` (`isBuy: false`, `positionPubkey`, `contractsMicro`). Quantité égale : `DELETE /positions/{positionPubkey}`. Quantité supérieure, ou aucune position : refus.
+  - Avant de signer : transaction présente, réponse conforme à la demande (`marketId`, `isYes`, `isBuy`, `positionPubkey`, `contractsMicro`), wallet parmi les signataires requis, message v0 ; écart estimé (`order.slippageBps`) borné par `risk.max_slippage_bps`, et prix plafond de l'ordre (`order.maxBuyPriceUsd` à l'achat, `order.minSellPriceUsd` à la vente) à moins de `risk.max_slippage_bps` de la dernière cotation (demande à l'achat, offre à la vente). Sinon rien n'est signé.
+    - Pourquoi le prix plafond plutôt que `orderCostUsd` / contrats : la spec ne dit pas si `orderCostUsd` inclut les frais ; le plafond est ce que le keeper respecte.
+  - `GET /trading-status` avant chaque ordre : `trading_active: false` = refus.
+  - Exécution : signature du wallet à son index, puis `POST /execute` avec le `context` reçu, tel quel.
+    - `Success` : l'ordre a atterri ; il n'est pas encore rempli (remplissage par un keeper).
+    - `Failed` ou HTTP 4xx : rejet, sans nouvel essai.
+    - Ambigu (réseau, délai, 5xx, réponse illisible) : **aucune resoumission** ; relecture de `GET /orders/status/{orderPubkey}` jusqu'à `fill_timeout_secs`.
+  - Suivi : `GET /orders/status/{orderPubkey}` jusqu'à `filled` ou `failed`. `filled` : fill aux montants de `GET /history` (événements `order_filled` de cet ordre : `filledContractsMicro`, `avgFillPriceUsd`, `feeUsd`) ; à défaut, montants estimés de `POST /orders` avec un WARN. `failed` : rejet.
+  - Statut absent (404) ou illisible jusqu'au délai, ou ordre encore en attente au délai : statut inconnu, kill switch, CRITICAL, plus aucun ordre de cette plateforme (I4).
+  - Au plus un `POST /orders` et un `POST /execute` par ordre de stratégie.
+  - État du compte : solde USDC du wallet par RPC Solana en lecture ; positions de la plateforme lues et journalisées à la connexion.
+- **Règles de forme** (`JupiterPredictRules`) : achat au marché exprimé en USD seulement (`take` convertit des contrats en USD au prix demandé) ; un achat exprimé en contrats est refusé, en papier comme en live.
+- **Hors périmètre** : `POST /positions/{pk}/claim` (encaisser un marché gagné), `DELETE /positions` (tout fermer d'un coup), JupUSD comme dépôt, création de marchés.
+  - Marchés Jupiter Forecast (`provider=bisonfi`, `executionModel: atomic_swap`, `order.orderPubkey` nul) : sans compte d'ordre, le suivi par statut ne s'applique pas. Un ordre dont la réponse n'a pas d'`orderPubkey` est refusé avant signature. Source : notes produit du dépôt `jup-ag/docs` (`.claude/rules/product-learning.md`, section Jupiter Forecast), lues comme donnée.
+- **Doublure** : `tests/fixtures/jupiter_predict/jupiter_predict_double.py`, gelée avec les oracles (sha256 dans `FEATURES.json`).
+- **Retour arrière** : faible (une plateforme, des clés de config additives, une règle de forme).
+
+### Pré-mortem du lot 4
+Question : « dans 3 mois, le bot a perdu de l'argent sur Jupiter Prediction, ou n'y a jamais tradé : pourquoi ? ». Chaque cause a sa réponse, outillée par un oracle gelé avant le code (`test_it09_jupiter_predict_data.py`, `test_it10_jupiter_predict_exec.py`).
+
+| # | Cause | Réponse | Oracle |
+|---|---|---|---|
+| O-077 | `/execute` ambigu suivi d'un nouvel ordre : double achat | Un ordre à la fois ; jamais de second `/orders` ni de second `/execute` ; ambigu = relecture du statut ; statut absent ou illisible au délai = kill switch, CRITICAL, arrêt de la plateforme | IT-10 (délai puis rempli ; 500 puis statut illisible ; délai sans atterrissage) |
+| O-078 | `Success` de `/execute` pris pour un fill : positions fausses | Fill seulement au statut `filled`, aux montants de `/history` | IT-10 (9,110429 contrats réels, pas 9,138461 estimés) |
+| O-079 | Unités fausses (micro-USD, micro-contrats, 6 décimales de l'USDC) | Conversions en `Decimal` à un seul endroit ; précisions des instruments à 6 | IT-10 (`depositAmount` 6000000, `contractsMicro` 4000000) ; IT-09 (précisions) |
+| O-080 | Vente partielle traitée comme « tout fermer », ou l'inverse | Inférieure : `POST /orders` ; égale : `DELETE /positions/{pk}` ; supérieure : refus | IT-10 |
+| O-081 | Position inconnue de BroTrading (achat dans l'interface de jup.ag) ou divergente | Position de la plateforme lue au moment de vendre ; positions journalisées à la connexion | IT-10 (position de 20 contrats déjà détenue) |
+| O-082 | Pas de prix limite : le prix bouge entre la décision et l'exécution | Refus avant signature si l'écart estimé ou le prix plafond de l'ordre dépasse `risk.max_slippage_bps` | IT-10 (écart 120 bps ; plafond 0,70 contre une demande à 0,65) |
+| O-083 | Achat sous 5 USD : refus de l'API après coup, ou essais en boucle | Refus local (règle de forme, papier = live), sans appel HTTP | IT-10 ; IT-05 |
+| O-084 | Signature d'une transaction piégée (autre marché, autre côté, wallet non signataire) | Contrôles de la réponse avant de signer ; sinon rien n'est signé | IT-10 (`foreign`, `wrong_market`) |
+| O-085 | Trading suspendu ou marché fermé : ordres perdus | `GET /trading-status` avant chaque ordre ; refus net | IT-10 (`trading_active: false`) |
+| O-086 | Fuite de `x-api-key` ou de la clé privée | En-tête seulement, masque des journaux | IT-09, IT-10 |
+| O-087 | Quota dépassé : N marchés × (pricing + carnet) | Limiteur par plateforme (1 req/s avec la clé par défaut), `Retry-After` et recul repris du lot 3, une lecture par marché pour les deux côtés | IT-09 (429 avec `Retry-After`) |
+| O-088 | Doublure fidèle à la spec bêta mais pas à l'API réelle (clés `true`/`false` contre `yes`/`no` du carnet, sens de `Failed`, 404 précoce du statut) | Lecture de `yes_dollars`/`no_dollars`, présents dans la spec et la doc ; preuve réelle par un premier achat de 5 USD, geste de l'humain. **Non accommodée localement** : le proxy refuse `api.jup.ag` | — (GESTES_PROD) |
+| O-089 | Papier impossible sur une option binaire achetée en USD | Essai du 2026-12-03 : 10 USD → 23,81 contrats à 0,42 dans le Sandbox au comptant ; papier en USDC | IT-09 (achat puis vente en papier) |
+| O-090 | Marché résolu gagnant jamais encaissé | **Non accommodée** dans ce lot : l'encaissement (`claim`) se fait dans jup.ag ; écrit dans le README (lot 8) | — |
