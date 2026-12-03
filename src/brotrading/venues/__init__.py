@@ -7,6 +7,7 @@ Jupiter Swap (lot 3), Jupiter Prediction (lot 4), Kalshi (lot 5) et Polymarket (
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -34,8 +35,8 @@ class VenueContext:
     extras: dict[str, Any] = field(default_factory=dict)
 
     def has_secret(self, name: str) -> bool:
-        if self.store is None:
-            return False
+        if self.store is None:  # coffre absent : la variable d'environnement seule (D-038, m10)
+            return bool(os.environ.get(env_name(name)))
         try:
             return self.store.get(name) is not None
         except Exception:  # noqa: BLE001 - coffre du système en panne : traité comme absent

@@ -28,6 +28,7 @@ from typing import Any
 CONFIRM = "oui"
 PROBE_PRICE = Decimal("0.01")  # prix le plus bas de la grille Kalshi : l'ordre reste au carnet
 MAX_ORDERS_COUNTED = 1000
+READ_TIMEOUT = 10.0  # secondes, un seul essai par lecture (D-038, m3)
 
 Out = Callable[[str], None]
 
@@ -82,7 +83,18 @@ def _secret(store, name: str) -> str | None:
 # --- probe kalshi ----------------------------------------------------------------------------------------
 
 
-def run_probe_kalshi(config_path: str, ticker: str | None, out: Out, err: Out, ask=_ask) -> int:
+def _masked(write: Out) -> Out:
+    """Toute sortie des sondes passe par le masque des secrets (D-038, m11)."""
+    return lambda text: write(_clean(text))
+
+
+def _comma(value: Decimal) -> str:
+    return f"{value:.2f}".replace(".", ",")
+
+
+def run_probe_kalshi(config_path: str, ticker: str | None, out: Out, err: Out, ask=None) -> int:
+    """Lectures (asyncio), puis la question **hors de toute boucle** (un Ctrl+C y arrive tout de suite),
+    puis l'ordre (asyncio). Un Ctrl+C pendant l'ordre n'empêche pas de le chercher et de l'annuler."""
     from brotrading.logs import register_secret
     from brotrading.paths import data_dir
     from brotrading.secrets import KALSHI_API_KEY_ID
@@ -91,6 +103,8 @@ def run_probe_kalshi(config_path: str, ticker: str | None, out: Out, err: Out, a
     from brotrading.venues.kalshi.auth import KalshiKeyError, KalshiSigner
     from brotrading.venues.kalshi.http import DEMO_URL
 
+    out, err = _masked(out), _masked(err)
+    ask = ask if ask is not None else _ask  # lu à l'appel : remplaçable
     config = _prepare(config_path, err)
     if config is None:
         return 2
@@ -104,8 +118,8 @@ def run_probe_kalshi(config_path: str, ticker: str | None, out: Out, err: Out, a
     ticker = ticker or (cfg.markets[0] if cfg.markets else None)
     if not ticker:
         err(
-            "erreur : aucun marché : `--ticker <ticker>` ou `venues.kalshi.markets` "
-            "(`brotrading markets kalshi`)"
+            "erreur : aucun marché : `--ticker <ticker>` (pris sur demo.kalshi.co) ou "
+            "`venues.kalshi.markets`"
         )
         return 2
     store, problem = _store()
@@ -120,94 +134,172 @@ def run_probe_kalshi(config_path: str, ticker: str | None, out: Out, err: Out, a
     ctx = VenueContext(config=config, mode="live", base=data_dir(), store=store)
     pem, why = private_key_pem(ctx)
     if pem is None:
-        err(f"erreur : {_clean(why)}")
+        err(f"erreur : {why}")
         return 1
     _register(pem)
     try:
         signer = KalshiSigner(key_id, pem)
     except KalshiKeyError as exc:
-        err(f"erreur : {_clean(exc)}")
+        err(f"erreur : {exc}")
         return 1
-    return asyncio.run(_kalshi_steps(DEMO_URL, signer, ticker, out, err, ask))
 
-
-async def _kalshi_steps(base: str, signer, ticker: str, out: Out, err: Out, ask) -> int:
-    from brotrading.venues.kalshi.http import KalshiError, KalshiHttp
-
-    http = KalshiHttp(base, signer)
     try:
+        reads = asyncio.run(_kalshi_reads(DEMO_URL, signer, ticker))
+    except _ProbeError as exc:
+        err(f"erreur : {exc}")
+        return 1
+    except KeyboardInterrupt:
+        err("interrompu : aucun ordre n'a été envoyé.")
+        return 1
+    host, status, shard, dollars, market_state = reads
+    out(f"Kalshi, démo ({host}) : trading {'ouvert' if status.get('trading_active') else 'fermé'}.")
+    out(f"Solde de démo : {_comma(dollars)} USD." if dollars is not None else "Solde de démo : illisible.")
+    if market_state not in (None, "active", "open"):
+        out(f"Attention : le marché {ticker} est « {market_state} » ; l'ordre risque d'être refusé.")
+    out("")
+    out(f"Plan : acheter 1 contrat OUI de {ticker} à 0,01 $ (ordre limite GTC « post only » au prix le plus")
+    out("bas : il reste au carnet sans être exécuté), le relire, l'annuler, puis le relire.")
+    out("Coût maximal : 0,01 $.")
+    try:
+        answer = ask(f"Tapez {CONFIRM} pour envoyer cet ordre sur la démo : ")
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    out("")
+    if (answer or "").strip() != CONFIRM:
+        err("abandon : aucun ordre n'a été envoyé.")
+        return 1
+    coid = f"brotrading-probe-{uuid.uuid4().hex[:16]}"
+    try:
+        return asyncio.run(_kalshi_order_cycle(DEMO_URL, signer, ticker, shard, coid, out, err))
+    except KeyboardInterrupt:
+        err("interrompu après l'envoi de l'ordre : recherche de l'ordre pour l'annuler…")
         try:
-            status = await http._read("/exchange/status")
-            market = await http.market(ticker)
-            shard = int(market.get("exchange_index") or 0)
-            balance = await http.balance(shard)
-        except KalshiError as exc:
-            err(f"erreur : lecture impossible sur la démo de Kalshi : {_clean(exc)}")
-            return 1
-        dollars = _dollars(balance)
-        out(f"Kalshi, démo ({http.host}) : trading {'ouvert' if status.get('trading_active') else 'fermé'}.")
-        out(f"Solde de démo : {dollars} USD." if dollars is not None else "Solde de démo : illisible.")
-        if market.get("status") not in (None, "active", "open"):
-            state = market.get("status")
-            out(f"Attention : le marché {ticker} est « {state} » ; l'ordre risque d'être refusé.")
-        out("")
-        out(f"Plan : acheter 1 contrat OUI de {ticker} à 0,01 $ (ordre limite GTC au prix le plus bas :")
-        out("il reste au carnet sans être exécuté), le relire, l'annuler, puis le relire.")
-        out("Coût maximal : 0,01 $.")
+            asyncio.run(_kalshi_cleanup(DEMO_URL, signer, ticker, shard, coid, out, err))
+        except (KeyboardInterrupt, Exception) as exc:  # noqa: BLE001 - dernier recours : dire quoi faire
+            err(f"annulation impossible ({type(exc).__name__}) : vérifiez sur demo.kalshi.co l'ordre {coid}.")
+        return 1
+
+
+class _ProbeError(Exception):
+    """Lecture impossible : la raison, en français, sans secret."""
+
+
+async def _once_json(http, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Une lecture en un seul essai (D-038, m3) ; rend le JSON, ou lève `_ProbeError`."""
+    reply = await http.once("GET", path, params)
+    if reply.status == 404:
+        raise _ProbeError(f"{path} : introuvable sur la démo de Kalshi (HTTP 404)")
+    if reply.status != 200 or not reply.readable:
+        why = reply.error or (f"HTTP {reply.status}" if reply.status else "pas de réponse")
+        raise _ProbeError(f"lecture impossible sur la démo de Kalshi ({path} : {why})")
+    return reply.body
+
+
+async def _kalshi_reads(base: str, signer, ticker: str):
+    from brotrading.venues.kalshi.http import SUBACCOUNT, KalshiHttp
+
+    http = KalshiHttp(base, signer, timeout=READ_TIMEOUT)
+    try:
+        status = await _once_json(http, "/exchange/status")
         try:
-            answer = ask(f"Tapez {CONFIRM} pour envoyer cet ordre sur la démo : ")
-        except (EOFError, KeyboardInterrupt):
-            answer = ""
-        out("")
-        if (answer or "").strip() != CONFIRM:
-            err("abandon : aucun ordre n'a été envoyé.")
-            return 1
-        return await _kalshi_order_cycle(http, ticker, shard, out, err)
+            body = await _once_json(http, f"/markets/{ticker}")
+        except _ProbeError as exc:
+            if "404" in str(exc):
+                raise _ProbeError(
+                    f"marché {ticker} absent de la démo de Kalshi : choisissez-en un sur demo.kalshi.co "
+                    "(`brotrading markets kalshi` cherche en production), puis `--ticker <ticker>`"
+                ) from None
+            raise
+        market = body.get("market") if isinstance(body.get("market"), dict) else body
+        shard = int(market.get("exchange_index") or 0)
+        params = {"subaccount": str(SUBACCOUNT), "exchange_index": str(shard)}
+        balance = await _once_json(http, "/portfolio/balance", params)
+        return http.host, status, shard, _dollars(balance), market.get("status")
     finally:
         await http.aclose()
 
 
-def _dollars(body: dict[str, Any]) -> str | None:
+def _dollars(body: dict[str, Any]) -> Decimal | None:
     from brotrading.venues.kalshi.instruments import dec
 
     value = dec(body.get("balance_dollars"))
     if value is None:
         cents = dec(body.get("balance"))
         value = cents / 100 if cents is not None else None
-    return f"{value:.2f}" if value is not None else None
+    return value
 
 
-async def _kalshi_order_cycle(http, ticker: str, shard: int, out: Out, err: Out) -> int:
+async def _find_by_client_id(http, ticker: str, shard: int, coid: str) -> tuple[str, str] | None:
+    """(order_id, statut) de l'ordre dont le `client_order_id` vaut `coid`, ou None (deux lectures)."""
+    for _ in range(2):
+        reply = await http.orders_for(ticker, shard)
+        rows = reply.body.get("orders") if reply.status == 200 and reply.readable else None
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict) and row.get("client_order_id") == coid and row.get("order_id"):
+                    return str(row["order_id"]), str(row.get("status") or "")
+        await asyncio.sleep(0.5)
+    return None
+
+
+async def _kalshi_order_cycle(
+    base: str, signer, ticker: str, shard: int, coid: str, out: Out, err: Out
+) -> int:
     from brotrading.venues.kalshi.execution import TIF
+    from brotrading.venues.kalshi.http import KalshiHttp
     from brotrading.venues.kalshi.instruments import book_side, price_str, size_str
 
-    coid = f"brotrading-probe-{uuid.uuid4().hex[:16]}"
-    payload = {
-        "ticker": ticker,
-        "side": book_side(True, True),
-        "count": size_str(Decimal(1)),
-        "price": price_str(PROBE_PRICE),
-        "time_in_force": TIF["GTC"],
-        "self_trade_prevention_type": "taker_at_cross",
-        "subaccount": 0,
-        "exchange_index": shard,
-        "client_order_id": coid,
-    }
-    reply = await http.create_order(payload)
-    order_id = reply.body.get("order_id") if reply.readable else None
-    if reply.status is None or reply.status >= 300 or not order_id:
-        why = reply.error or (f"HTTP {reply.status}" if reply.status else "pas de réponse")
-        err(f"erreur : ordre refusé ou issue inconnue ({_clean(why)}).")
-        err(f"Vérifiez sur demo.kalshi.co qu'aucun ordre {coid} n'est resté au carnet.")
-        return 1
-    order_id = str(order_id)
-    out(f"Ordre envoyé : {order_id}.")
-    state = await _order_status(http, order_id)
-    out(f"Relu : {state or 'illisible'}.")
+    http = KalshiHttp(base, signer, timeout=READ_TIMEOUT)
+    try:
+        payload = {
+            "ticker": ticker,
+            "side": book_side(True, True),
+            "count": size_str(Decimal(1)),
+            "price": price_str(PROBE_PRICE),
+            "time_in_force": TIF["GTC"],
+            "post_only": True,  # jamais rempli : Kalshi refuse plutôt que d'exécuter (m4)
+            "self_trade_prevention_type": "taker_at_cross",
+            "subaccount": 0,
+            "exchange_index": shard,
+            "client_order_id": coid,
+        }
+        reply = await http.create_order(payload)
+        order_id = reply.body.get("order_id") if reply.status is not None and reply.status < 300 else None
+        if reply.status is not None and 400 <= reply.status < 500:
+            why = reply.error or "?"
+            err(f"erreur : ordre refusé par Kalshi (HTTP {reply.status} : {why}) ; rien n'a été créé.")
+            return 1
+        if not order_id:
+            why = reply.error or (f"HTTP {reply.status}" if reply.status else "pas de réponse")
+            out(f"Réponse de création perdue ({why}) : recherche de l'ordre par son identifiant {coid}…")
+            found = await _find_by_client_id(http, ticker, shard, coid)
+            if found is None:
+                err(f"aucun ordre n'a été créé (introuvable sous l'identifiant {coid}) : rien à annuler.")
+                return 1
+            order_id = found[0]
+        order_id = str(order_id)
+        out(f"Ordre envoyé : {order_id}.")
+        state = await _order_status(http, order_id)
+        out(f"Relu : {state or 'illisible'}.")
+        if state == "executed":
+            err(f"l'ordre {order_id} a été exécuté à 0,01 $ : vous détenez 1 contrat de démo ; rien à")
+            err("annuler.")
+            return 1
+        return await _cancel_and_check(http, ticker, shard, order_id, out, err)
+    finally:
+        await http.aclose()
+
+
+async def _cancel_and_check(http, ticker: str, shard: int, order_id: str, out: Out, err: Out) -> int:
     cancel = await http.cancel_order(order_id, ticker, shard)
     if cancel.status is None or cancel.status >= 300:
         why = cancel.error or (f"HTTP {cancel.status}" if cancel.status else "pas de réponse")
-        err(f"erreur : annulation refusée ({_clean(why)}) : annulez l'ordre {order_id} sur demo.kalshi.co.")
+        state = await _order_status(http, order_id)
+        if state == "canceled":
+            out(f"Ordre {order_id} relu après annulation : annulé.")
+            return 0
+        err(f"erreur : annulation refusée ({why}), ordre relu « {state or 'illisible'} » : vérifiez l'ordre")
+        err(f"{order_id} sur demo.kalshi.co.")
         return 1
     state = await _order_status(http, order_id)
     if state != "canceled":
@@ -217,6 +309,25 @@ async def _kalshi_order_cycle(http, ticker: str, shard: int, out: Out, err: Out)
         return 1
     out(f"Ordre {order_id} relu après annulation : annulé. L'API de Kalshi répond comme prévu.")
     return 0
+
+
+async def _kalshi_cleanup(base: str, signer, ticker: str, shard: int, coid: str, out: Out, err: Out) -> None:
+    """Après un Ctrl+C pendant l'ordre : le chercher par son identifiant et l'annuler s'il est au carnet."""
+    from brotrading.venues.kalshi.http import KalshiHttp
+
+    http = KalshiHttp(base, signer, timeout=READ_TIMEOUT)
+    try:
+        found = await _find_by_client_id(http, ticker, shard, coid)
+        if found is None:
+            out(f"Aucun ordre trouvé sous l'identifiant {coid} : rien à annuler.")
+            return
+        order_id, state = found
+        if state in ("canceled", "executed"):
+            out(f"Ordre {order_id} trouvé, déjà « {state} » : rien à annuler.")
+            return
+        await _cancel_and_check(http, ticker, shard, order_id, out, err)
+    finally:
+        await http.aclose()
 
 
 async def _order_status(http, order_id: str) -> str | None:
@@ -237,8 +348,22 @@ class WriteRefused(Exception):
         self.path = path
 
 
+def _refuse_non_get(request: Any) -> None:
+    """Crochet httpx : seconde garde, au plus près de l'envoi (D-038, m7)."""
+    if str(request.method).upper() != "GET":
+        raise WriteRefused(str(request.method).upper(), request.url.path)
+
+
 def _guarded(base: type) -> type:
     class GuardedTransport(base):  # type: ignore[misc, valid-type]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            client = getattr(self, "_client", None)
+            hooks = getattr(client, "event_hooks", None)
+            if isinstance(hooks, dict):
+                hooks.setdefault("request", []).append(_refuse_non_get)
+                client.event_hooks = hooks
+
         def _request(self, method: str, path: str, *args: Any, **kwargs: Any):
             if str(method).upper() != "GET":
                 raise WriteRefused(str(method).upper(), path)
@@ -249,6 +374,8 @@ def _guarded(base: type) -> type:
 
 def run_probe_polymarket(config_path: str, out: Out, err: Out) -> int:
     from brotrading.logs import register_secret
+
+    out, err = _masked(out), _masked(err)
     from brotrading.secrets import EVM_KEY, POLYMARKET_API_KEY, POLYMARKET_API_SECRET, POLYMARKET_PASSPHRASE
     from brotrading.wallet import WalletError, evm_address_from_key, normalize_evm_key
 
@@ -350,7 +477,7 @@ def _polymarket_report(client, out: Out, err: Out) -> int:
         return 1
     pusd = Decimal(balance.balance) / Decimal(10**6)
     out(f"Funder : {client.wallet}.")
-    out(f"Solde : {pusd:.2f} pUSD.")
+    out(f"Solde : {_comma(pusd)} pUSD.")
     more = " ou plus" if count >= MAX_ORDERS_COUNTED else ""
     out(f"Ordres ouverts : {count}{more}.")
     if approvals.is_fully_approved:

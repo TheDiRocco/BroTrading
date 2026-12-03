@@ -36,6 +36,8 @@ class JupiterVenueSpec:
     venue = VENUE
 
     def missing(self, ctx: VenueContext) -> str | None:
+        if not ctx.config.venues.jupiter.pairs:
+            return 'aucune paire déclarée dans venues.jupiter.pairs (par exemple ["SOL/USDC"])'
         if ctx.mode == "live" and not ctx.has_secret(SOLANA_KEY):
             return "clé du wallet Solana absente (`brotrading wallet import --solana`)"
         return None

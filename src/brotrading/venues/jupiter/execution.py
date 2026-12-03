@@ -147,7 +147,6 @@ class Refused(Exception):
     """L'ordre ne part pas : rien n'a été signé, ou rien n'a été échangé."""
 
 
-
 def check_and_sign(
     quote: dict,
     keypair: Any,

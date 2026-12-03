@@ -24,10 +24,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 
 OK, UNAVAILABLE, NOT_CONFIGURED, TODO = "OK", "INDISPONIBLE", "NON CONFIGURÉ", "À FAIRE"
 PLATFORMS = ("fake", "jupiter", "jupiter_predict", "kalshi", "polymarket")
 READ_TIMEOUT = 10.0
+DEEP_MAX_USD = Decimal(10)  # plafond de la signature à blanc (D-035, D-038)
 
 
 @dataclass(frozen=True)
@@ -315,13 +317,13 @@ DEEP = "jupiter (signature à blanc)"
 
 
 def _deep(config, store) -> Check:
-    """`GET /swap/v2/order` (taker = wallet) sur la première paire, `probe_amount` en monnaie de cotation ;
-    puis contrôles, inspection et signature locale. Jamais `/execute`, jamais le RPC."""
-    import asyncio
-    from decimal import Decimal
-
+    """`GET /swap/v2/order` (taker = wallet) sur la première paire, en un seul essai, pour au plus 10 USD
+    (`probe_amount` plafonné) ; puis contrôles, inspection et signature locale. Jamais `/execute`, jamais le
+    RPC (D-033, D-035, D-038)."""
     from brotrading.secrets import JUPITER_API_KEY, SOLANA_KEY
     from brotrading.venues import solana_tx
+    from brotrading.venues.jupiter import USD_LIKE
+    from brotrading.venues.jupiter.http import BASE_URL
     from brotrading.venues.jupiter.instruments import pairs
     from brotrading.wallet import WalletError, parse_solana_secret
 
@@ -336,28 +338,39 @@ def _deep(config, store) -> Check:
     except WalletError:
         return Check(DEEP, TODO, "clé Solana illisible : réimportez-la (`brotrading wallet import --solana`)",
                      True)
-    pair = pairs(cfg)[0]
-    amount = pair.quote.to_units(Decimal(str(cfg.probe_amount)))
-    from brotrading.venues.jupiter.execution import Refused, check_and_sign
-    from brotrading.venues.jupiter.http import JupiterHttp
-
-    async def order() -> dict:
-        http = JupiterHttp(_secret(store, JUPITER_API_KEY), timeout=READ_TIMEOUT)
-        try:
-            return await http.order(
-                input_mint=pair.quote.mint,
-                output_mint=pair.base.mint,
-                amount=amount,
-                taker=str(keypair.pubkey()),
-                slippage_bps=config.risk.max_slippage_bps,
-            )
-        finally:
-            await http.aclose()
-
     try:
-        quote = asyncio.run(order())
-    except Exception as exc:  # noqa: BLE001 - l'ordre ne vient pas : indisponible, avec la raison
-        return Check(DEEP, UNAVAILABLE, f"/swap/v2/order : {exc}", True)
+        declared = pairs(cfg)
+    except Exception as exc:  # noqa: BLE001 - paire illisible : une ligne, jamais une trace
+        return Check(DEEP, TODO, f"paires illisibles dans venues.jupiter.pairs ({type(exc).__name__})", True)
+    if not declared:
+        return Check(DEEP, TODO, "aucune paire déclarée dans venues.jupiter.pairs", True)
+    pair = declared[0]
+    if pair.quote.symbol.upper() not in USD_LIKE:
+        return Check(
+            DEEP,
+            TODO,
+            f"la première paire ({pair.base.symbol}/{pair.quote.symbol}) n'est pas cotée en USDC ou USDT : "
+            "mettez une paire en USDC en tête de venues.jupiter.pairs pour la signature à blanc",
+            True,
+        )
+    usd = min(Decimal(str(cfg.probe_amount)), DEEP_MAX_USD)
+    amount = pair.quote.to_units(usd)
+    key = _secret(store, JUPITER_API_KEY)
+    params = {
+        "inputMint": pair.quote.mint,
+        "outputMint": pair.base.mint,
+        "amount": str(amount),
+        "taker": str(keypair.pubkey()),
+        "slippageBps": str(int(config.risk.max_slippage_bps)),
+    }
+    try:
+        quote = _get(BASE_URL, "/swap/v2/order", params, {"x-api-key": key} if key else None)
+    except ReadError as exc:
+        return Check(DEEP, UNAVAILABLE, f"ordre non obtenu : {exc}", True)
+    if not isinstance(quote, dict):
+        return Check(DEEP, UNAVAILABLE, "réponse de /swap/v2/order illisible", True)
+    from brotrading.venues.jupiter.execution import Refused, check_and_sign
+
     programs = solana_tx.JUPITER_SWAP_PROGRAMS | frozenset(cfg.extra_programs)
     try:
         _signed, request_id = check_and_sign(
@@ -365,10 +378,13 @@ def _deep(config, store) -> Check:
         )
     except Refused as exc:
         return Check(DEEP, UNAVAILABLE, f"refus de signer : {exc} (rien n'est signé ni envoyé)", True)
+    except Exception as exc:  # noqa: BLE001 - transaction mal formée : rien n'est signé
+        why = f"transaction illisible ({type(exc).__name__}) : rien n'est signé"
+        return Check(DEEP, UNAVAILABLE, why, True)
     return Check(
         DEEP,
         OK,
-        f"achat de {cfg.probe_amount:g} {pair.quote.symbol} en {pair.base.symbol} : transaction {request_id} "
+        f"achat de {usd:g} {pair.quote.symbol} en {pair.base.symbol} : transaction {request_id} "
         "inspectée et signée localement, jamais envoyée",
         True,
     )

@@ -54,7 +54,8 @@ Le script `scripts/install.ps1` :
 déjà ouverte ne trouve pas encore la commande `uv`. Le script le rappelle à la fin.
 
 Toutes les commandes de ce document se tapent **dans le dossier du projet**, sous la forme
-`uv run brotrading …` :
+`uv run brotrading …`. Les messages de BroTrading citent les commandes sous leur nom court
+(`brotrading secret set …`) : tapez-les aussi avec `uv run` devant.
 
 ```powershell
 uv run brotrading --version
@@ -389,6 +390,9 @@ venues:
 - Live : identifiant de clé d'API, plus la clé privée PEM. Le PEM est trop long pour le coffre de
   Windows : il se donne par un fichier hors du dépôt (`private_key_path`), ou par la variable
   `BROTRADING_KALSHI_PRIVATE_KEY`. Sur une seule ligne, les `\n` littéraux sont acceptés.
+- Dans le YAML, écrivez un chemin Windows entre **guillemets simples** :
+  `private_key_path: 'C:\Users\vous\cles\kalshi-demo.pem'`. Entre guillemets doubles, chaque `\`
+  serait lu comme un échappement.
 
 ```powershell
 uv run brotrading secret set kalshi_api_key_id
@@ -535,7 +539,11 @@ uv run brotrading probe polymarket
 ```
 
 - `probe kalshi`, en **démo seulement** : lecture du solde, puis, après votre « oui », un ordre d'un
-  contrat au prix le plus bas, relu, puis annulé.
+  contrat au prix le plus bas (« post only » : il ne peut pas être exécuté), relu, puis annulé. Un
+  Ctrl+C pendant l'ordre le fait chercher et annuler. Il faut, sur la démo de Kalshi (demo.kalshi.co, des
+  comptes et des clés distincts de la production) : un compte, une clé d'API (`kalshi_api_key_id` et le
+  fichier PEM de `private_key_path`), et un marché ouvert **pris sur le site de la démo** (`brotrading
+  markets kalshi` cherche en production), à passer par `--ticker` ou en tête de `venues.kalshi.markets`.
 - `probe polymarket`, en lecture seule : funder, solde pUSD, approbations et ordres ouverts. Aucune
   écriture ne peut partir.
 
