@@ -97,3 +97,11 @@ Ce que ça change : rien dans le code ; le bot ne contourne aucun blocage. Avert
 | PyYAML | 6.x | Adopt | MIT | config YAML |
 | aiohttp ou starlette+uvicorn | épinglée | Adopt | Apache/BSD | récepteur de webhooks (à trancher en P3) |
 | eth-account | épinglée | Adopt | MIT | dérivation de l'adresse EVM (affichage) |
+
+## Revalidation des faits volatils (P7, 2026-12-03)
+
+- **F-001, F-003 (Jupiter Swap V2)** : tiennent. `GET /swap/v2/order` puis `POST /swap/v2/execute` restent le chemin recommandé. Le corps de `/execute` exige `signedTransaction` et `requestId` (`required: [signedTransaction, requestId]`) ; `lastValidBlockHeight` y est **nouveau et facultatif** (« Optional block height for nonce validation ») : BroTrading ne l'envoie pas, sans conséquence. Nouveau aussi : `/order` accepte `maxSupportedTransactionVersion` (`"0"` par défaut) ; une transaction v1 n'arrive que si on la demande ; BroTrading ne la demande pas et refuse tout message qui n'est pas v0. Source : `jup-ag/docs`, `openapi-spec/swap/v2/swap.yaml:284-292,375-385,700-718` (commit `dc68f36`, 2026-12-02) ; recherche web (developers.jup.ag, injoignable d'ici en direct).
+- **F-010 (Jupiter Prediction)** : tient. `https://api.jup.ag/prediction/v1`, bêta (« subject to breaking changes »), clé `x-api-key` obligatoire. Source : recherche web (developers.jup.ag/docs/prediction, changelog de février 2026).
+- **NautilusTrader** : aucune 2.0.0 finale confirmée sur PyPI ; les 2.0.0rcN restent la voie 2.x. BroTrading reste épinglé sur 2.0.0rc10. Source : recherche web (pypi.org/project/nautilus_trader, docs d'installation).
+- **F-040, F-041 (TradingView)** : reconfirmés par la page officielle (support 43000529348) : ports 80 et 443 seulement, quatre IP d'envoi (52.89.214.238, 34.212.75.30, 54.218.53.128, 52.32.178.7), requête annulée au-delà de 3 s, webhooks permis seulement avec la double authentification ; plan payant requis (le palier minimal varie selon les sources). Le README le dit.
+- Non revérifiés ici (aucun accès réseau aux plateformes) : Kalshi (F-031), Polymarket CLOB V2 et `polymarket-client` 0.20.0 (épinglé), Firecrawl (F-061, code local de l'utilisateur).
