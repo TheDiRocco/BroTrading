@@ -99,7 +99,8 @@
     {
       "item": "IT-11",
       "chemin": "tests/acceptance/test_it11_polymarket.py",
-      "sha256": null
+      "sha256": "92bb59c985d78fd2dd7fddc6db1f8468691789133b5a7b834de24bfd1605b832",
+      "gele": "2026-12-03 (lot 6, avant le code, D-029 ; 32 rouges sur 34)"
     },
     {
       "item": "IT-12",
@@ -122,7 +123,14 @@
     {
       "item": "IT-19",
       "chemin": "tests/acceptance/test_it19_polymarket_setup.py",
-      "sha256": null
+      "sha256": "c2cb0f1f25d4f9d7eb961a596f98bbd5b79d0db0c7a9810db3389349ec0efb03",
+      "gele": "2026-12-03 (lot 6, avant le code, D-029 ; 32 rouges sur 34)"
+    },
+    {
+      "item": "IT-11, IT-19",
+      "chemin": "tests/fixtures/polymarket/polymarket_double.py",
+      "sha256": "63a1a86fa85eeccbed726333ba4827542de2681421db113446475d6f9097a45f",
+      "gele": "2026-12-03 (lot 6, avant le code, D-029 ; 32 rouges sur 34)"
     },
     {
       "item": "IT-13",
