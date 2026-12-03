@@ -1,0 +1,977 @@
+# D-032 : oracle de renfort lancé sur le code d'avant correctif (commit 607eb10), 2026-12-03 06:22:17Z → 06:37:12Z (894,8 s) ; chaînes d'allure secrète abrégées.
+# Commande : BROTRADING_KEYRING=memory PYTHONPATH=<src de 607eb10, git archive> python -m pytest tests/acceptance/test_d032_renfort.py -q -p no:cacheprovider -rA
+# Résultat : 35 échecs (rouges attendus, chacun pour la raison visée), 10 réussites = gardes déjà vertes sur le code actuel : M07, M13, M14, M15, M20, M21, M24/M25, M26, M30, M32 (mutants survivants de la relecture, que le renfort tue une fois mutés).
+# Raison de chaque échec (test | ligne | première ligne E) :
+#   test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order[delai] | l.431 | AssertionError: rejet net d'un ordre créé plus tard : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"] | assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"]
+#   test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order[http500] | l.431 | AssertionError: rejet net d'un ordre créé plus tard : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"] | assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+#   test_m1_order_never_visible_is_an_unknown_status_after_the_window[delai] | l.450 | AssertionError: rejet net après un envoi qui a pu partir : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"] | assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"]
+#   test_m1_order_never_visible_is_an_unknown_status_after_the_window[http500] | l.450 | AssertionError: rejet net après un envoi qui a pu partir : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"] | assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+#   test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on[connect_error] | l.473 | AssertionError: recherche alors que rien n'est parti | assert [{'t': 18983....orders', ...}] == []
+#   test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on[connect_timeout] | l.473 | AssertionError: recherche alors que rien n'est parti | assert [{'t': 19003....orders', ...}] == []
+#   test_m1_found_by_paging_the_order_list | l.492 | AssertionError: ["REJETE 2 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"] | assert not ["REJETE 2 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+#   test_mineur_m2_ack_of_another_order_is_resolved_by_its_client_order_id | l.505 | AssertionError: 2026-12-03 06:26:08 WARNING  ================================================================ | 2026-12-03 06:26:08 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+#   test_m2_409_or_404_on_a_created_order_is_followed[409_found] | l.531 | AssertionError: rejet net d'un ordre existant : ['REJETE 0 ordre refusé par Kalshi (HTTP 409 : duplicate_client_order_id : client_order_id already used)'] | assert not ['REJETE 0 ordre refusé par Kalshi (HTTP 409 : duplicate_client_order_id : client_order_id already used)']
+#   test_m2_409_or_404_on_a_created_order_is_followed[404_found] | l.531 | AssertionError: rejet net d'un ordre existant : ['REJETE 0 ordre refusé par Kalshi (HTTP 404 : not_found : not found)'] | assert not ['REJETE 0 ordre refusé par Kalshi (HTTP 404 : not_found : not found)']
+#   test_m2_409_or_404_without_an_order_is_rejected_after_two_reads[409-HTTP 409] | l.546 | assert 0 >= 2 | +  where 0 = len([])
+#   test_m2_409_or_404_without_an_order_is_rejected_after_two_reads[404_lost-HTTP 404] | l.546 | assert 0 >= 2 | +  where 0 = len([])
+#   test_m3_flatten_sells_the_second_position_when_the_first_has_no_counterparty | l.571 | AssertionError: seconde position jamais vendue (17 essais sur la première) | de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+#   test_m4a_resting_order_is_cancelled_at_stop_and_confirmed_by_a_read | l.592 | AssertionError: ordre GTC laissé au repos à l'arrêt | assert ([])
+#   test_m4a_order_still_resting_after_the_stop_is_reported | l.603 | AssertionError: 2026-12-03 06:29:07 WARNING  ================================================================ | 2026-12-03 06:29:07 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+#   test_m4a_fill_just_before_the_stop_is_followed_then_caught_at_the_next_start | l.616 | AssertionError: ordre GTC laissé au repos à l'arrêt | assert []
+#   test_m4b_position_gap_at_start_is_critical_and_blocks_buys_on_that_market | l.637 | AssertionError: 2026-12-03 06:29:44 WARNING  ================================================================ | 2026-12-03 06:29:44 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+#   test_m4c_sell_beyond_the_kalshi_position_is_refused_by_the_adapter | l.652 | AssertionError: vente GTC au-delà de la position Kalshi envoyée | assert []
+#   test_m4c_adapter_nets_sells_in_flight_and_refuses_the_opposite_side | l.670 | AssertionError: [] | assert ([])
+#   test_m4c_refusals_also_hold_under_the_kill_switch | l.681 | AssertionError: 2026-12-03 06:30:48 WARNING  ================================================================ | 2026-12-03 06:30:48 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+#   test_mineur_m3_unreadable_positions_at_start_block_orders | l.693 | AssertionError: ordre envoyé alors que l'état du compte n'est pas connu | assert [{'t': 19345....orders', ...}] == []
+#   test_mineur_m7_resting_order_of_a_previous_session_is_named_and_left_alone | l.709 | AssertionError: 2026-12-03 06:31:30 WARNING  ================================================================ | 2026-12-03 06:31:30 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+#   test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live[paper] | l.844 | AssertionError: ETAPE 0 limit YES BUY 5 ok | assert ('ORDER_SHAPE' in 'ETAPE 0 limit YES BUY 5 ok')
+#   test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live[live] | l.844 | AssertionError: ETAPE 0 limit YES BUY 5 ok | assert ('ORDER_SHAPE' in 'ETAPE 0 limit YES BUY 5 ok')
+#   test_paper_start_warns_what_is_not_simulated | l.855 | AssertionError: 2026-12-03 06:35:31 INFO     mode papier : aucun ordre réel, exécution simulée en local | 2026-12-03 06:35:31 INFO     stratégie : renfort (maison)
+#   test_mineur_m6_unreadable_exchange_index_is_a_clear_refusal | l.867 | AssertionError: 2026-12-03 06:35:37 WARNING  ================================================================ | 2026-12-03 06:35:37 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+#   test_mineur_m8_adapter_rejection_is_logged_once_as_a_warning | l.878 | AssertionError: ['2026-12-03 06:35:38 WARNING  ordre Kalshi rejeté : marché KXDEMO-26DEC31-T50 inactif : statut « closed » (fermé), aucun ordre'] | assert (['2026-12-03 06:35:38 WARNING  ordre Kalshi rejeté : marché KXDEMO-26DEC31-T50 inactif : statut « closed » (fermé), aucun ordre'] and False)
+#   test_mineur_m8_ioc_without_fill_is_logged_as_not_executed | l.887 | AssertionError: 2026-12-03 06:35:58 WARNING  ================================================================ | 2026-12-03 06:35:58 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+#   test_mineur_m11_fees_keep_the_precision_given_by_kalshi | l.899 | AssertionError: ['0.01 USD', '0.01 USD'] | assert 0.02 == 0.01 ± 1.0e-08
+#   test_mineur_m12_unknown_status_critical_says_to_restart | l.908 | AssertionError: ["2026-12-03 06:36:56 CRITICAL statut inconnu de l'ordre Kalshi O-20261203-063639-001-001-1 (arrêt du nœud pendant l'e...z /tmp/pytest-of-root/pytest-476/test_mineur_m12_unknown_status0/home/inflight/kalshi.json, p | assert (["2026-12-03 06:36:56 CRITICAL statut inconnu de l'ordre Kalshi O-20261203-063639-001-001-1 (arrêt du nœud pendant l'e...z /tmp/pytest-of-root
+#   test_mineur_m1_kill_switch_posed_during_the_rate_limiter_wait_stops_the_buy | l.1125 | AssertionError: achat envoyé après le kill switch | événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('filled', 'O-ACHAT-1', {'qty': '5.00'})]
+#   test_mineur_m1_stop_during_the_rate_limiter_wait_is_not_an_unknown_status | l.1141 | AssertionError: faux statut inconnu : rien n'était parti | événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {})]
+#   test_m1_signing_failure_is_rejected_at_once | l.1161 | AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {})] | journal=[('market', 'ok'), ('balance', None), ('positions', None), ('orders_list', 'ok')]
+#   test_mineur_m4_cancel_order_does_not_wait_for_the_delete | l.1183 | AssertionError: annulation attendue dans le gestionnaire (2.1 s) | assert ([2.055422630997782] and 2.055422630997782 < 0.5)
+#   test_mineur_m4_cancel_all_orders_reaches_the_order_being_sent | l.1199 | AssertionError: ordre en vol oublié par l'annulation générale | événements=[('account', '', {}), ('submitted', 'O-REPOS-1', {}), ('accepted', 'O-REPOS-1', {})]
+# m6 : sur 607eb10 la connexion du client d'exécution échoue (exchange_index illisible), au lieu d'un refus clair de l'ordre.
+# Les lignes « E » de m2-accusé, M4a-resté, M4b, M4c-kill, m6, m7, m8-IOC, R6-WARN commencent par la bannière LIVE : l'assertion visée est celle de la ligne indiquée.
+#
+FFFFFFFF.FFFFFFFFFFFFFF.........FFFFFFFFFFFFF                            [100%]
+=================================== FAILURES ===================================
+_ test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order[delai] _
+
+d032 = <function d032.<locals>._run at 0x7f752a2b2c00>, outcome = 'late:4'
+
+    @pytest.mark.parametrize("outcome", ["late:4", "late500:4"], ids=["delai", "http500"])
+    def test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order(d032, outcome):
+        # Le POST échoue (délai dépassé, 500) mais Kalshi crée l'ordre 4 s plus tard : il est retrouvé et
+        # suivi ; l'étape suivante part ensuite, et Kalshi tient exactement ce que le registre compte.
+        run = d032([("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)], {"posts": [outcome]}, duration=16)
+        assert run.result.code == 0, run.tail()
+>       assert not run.rejected(0), f"rejet net d'un ordre créé plus tard : {run.rejected(0)}"
+E       AssertionError: rejet net d'un ordre créé plus tard : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"]
+E       assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"]
+E        +  where ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"] = rejected(0)
+E        +    where rejected = <test_d032_renfort.Run object at 0x7f752aff6cf0>.rejected
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:431: AssertionError
+_ test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order[http500] _
+
+d032 = <function d032.<locals>._run at 0x7f752a1134c0>, outcome = 'late500:4'
+
+    @pytest.mark.parametrize("outcome", ["late:4", "late500:4"], ids=["delai", "http500"])
+    def test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order(d032, outcome):
+        # Le POST échoue (délai dépassé, 500) mais Kalshi crée l'ordre 4 s plus tard : il est retrouvé et
+        # suivi ; l'étape suivante part ensuite, et Kalshi tient exactement ce que le registre compte.
+        run = d032([("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)], {"posts": [outcome]}, duration=16)
+        assert run.result.code == 0, run.tail()
+>       assert not run.rejected(0), f"rejet net d'un ordre créé plus tard : {run.rejected(0)}"
+E       AssertionError: rejet net d'un ordre créé plus tard : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+E       assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+E        +  where ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"] = rejected(0)
+E        +    where rejected = <test_d032_renfort.Run object at 0x7f752a3e39d0>.rejected
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:431: AssertionError
+___ test_m1_order_never_visible_is_an_unknown_status_after_the_window[delai] ___
+
+d032 = <function d032.<locals>._run at 0x7f752a2b1620>, outcome = 'timeout_lost'
+
+    @pytest.mark.parametrize("outcome", ["timeout_lost", "500_lost"], ids=["delai", "http500"])
+    def test_m1_order_never_visible_is_an_unknown_status_after_the_window(d032, outcome):
+        # Remplace IT-20 `[timeout_lost]` et `[500_lost]` : après un envoi qui a pu partir, seul un succès
+        # conclut. L'ordre reste introuvable : statut inconnu à la fin de la fenêtre, jamais un rejet net.
+        steps = [("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)]
+        run = d032(steps, {"posts": [outcome]}, duration=RESOLVE_WINDOW_SECS + 16)
+        assert run.result.code == 0, run.tail()
+>       assert not run.lines("REJETE"), f"rejet net après un envoi qui a pu partir : {run.lines('REJETE')}"
+E       AssertionError: rejet net après un envoi qui a pu partir : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"]
+E       assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"]
+E        +  where ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (erreur réseau (ReadTimeout)) : rien n'a été créé"] = lines('REJETE')
+E        +    where lines = <test_d032_renfort.Run object at 0x7f7529e08410>.lines
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:450: AssertionError
+__ test_m1_order_never_visible_is_an_unknown_status_after_the_window[http500] __
+
+d032 = <function d032.<locals>._run at 0x7f752a113f60>, outcome = '500_lost'
+
+    @pytest.mark.parametrize("outcome", ["timeout_lost", "500_lost"], ids=["delai", "http500"])
+    def test_m1_order_never_visible_is_an_unknown_status_after_the_window(d032, outcome):
+        # Remplace IT-20 `[timeout_lost]` et `[500_lost]` : après un envoi qui a pu partir, seul un succès
+        # conclut. L'ordre reste introuvable : statut inconnu à la fin de la fenêtre, jamais un rejet net.
+        steps = [("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)]
+        run = d032(steps, {"posts": [outcome]}, duration=RESOLVE_WINDOW_SECS + 16)
+        assert run.result.code == 0, run.tail()
+>       assert not run.lines("REJETE"), f"rejet net après un envoi qui a pu partir : {run.lines('REJETE')}"
+E       AssertionError: rejet net après un envoi qui a pu partir : ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+E       assert not ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+E        +  where ["REJETE 0 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"] = lines('REJETE')
+E        +    where lines = <test_d032_renfort.Run object at 0x7f752a38be10>.lines
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:450: AssertionError
+_ test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on[connect_error] _
+
+d032 = <function d032.<locals>._run at 0x7f752a2b0220>
+outcome = 'connect_error'
+
+    @pytest.mark.parametrize("outcome", ["connect_error", "connect_timeout"])
+    def test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on(d032, outcome):
+        run = d032([("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)], {"posts": [outcome]}, duration=10)
+        assert run.result.code == 0, run.tail()
+        posts = run.posts()
+        assert len(posts) == 2, run.tail()
+>       assert _lists_between(run, posts[0]["t"], posts[1]["t"]) == [], "recherche alors que rien n'est parti"
+E       AssertionError: recherche alors que rien n'est parti
+E       assert [{'t': 18983....orders', ...}] == []
+E         
+E         Left contains 2 more items, first extra item: {'t': 18983.163048531, 'method': 'GET', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/orders', ...}
+E         Use -v to get more diff
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:473: AssertionError
+_ test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on[connect_timeout] _
+
+d032 = <function d032.<locals>._run at 0x7f752a1136a0>
+outcome = 'connect_timeout'
+
+    @pytest.mark.parametrize("outcome", ["connect_error", "connect_timeout"])
+    def test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on(d032, outcome):
+        run = d032([("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)], {"posts": [outcome]}, duration=10)
+        assert run.result.code == 0, run.tail()
+        posts = run.posts()
+        assert len(posts) == 2, run.tail()
+>       assert _lists_between(run, posts[0]["t"], posts[1]["t"]) == [], "recherche alors que rien n'est parti"
+E       AssertionError: recherche alors que rien n'est parti
+E       assert [{'t': 19003....orders', ...}] == []
+E         
+E         Left contains 2 more items, first extra item: {'t': 19003.709258383, 'method': 'GET', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/orders', ...}
+E         Use -v to get more diff
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:473: AssertionError
+____________________ test_m1_found_by_paging_the_order_list ____________________
+
+d032 = <function d032.<locals>._run at 0x7f752a2b14e0>
+
+    def test_m1_found_by_paging_the_order_list(d032):
+        # Kalshi liste du plus ancien au plus récent, un ordre par page : l'ordre ambigu est sur la 3e page.
+        plan = {
+            "posts": ["ok", "ok", "500_found"],
+            "lists_oldest_first": True,
+            "page_size": 1,
+            "fill_caps": ["1", "1", "3"],
+        }
+        steps = [("take", "YES", "BUY", 1), ("take", "YES", "BUY", 1), ("take", "YES", "BUY", 5)]
+        run = d032(steps, plan, duration=12)
+        assert run.result.code == 0, run.tail()
+>       assert not run.lines("REJETE"), run.lines("REJETE")
+E       AssertionError: ["REJETE 2 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+E       assert not ["REJETE 2 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"]
+E        +  where ["REJETE 2 ordre absent de Kalshi après une issue ambiguë (internal_error : internal error) : rien n'a été créé"] = lines('REJETE')
+E        +    where lines = <test_d032_renfort.Run object at 0x7f752a3d78a0>.lines
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:492: AssertionError
+____ test_mineur_m2_ack_of_another_order_is_resolved_by_its_client_order_id ____
+
+d032 = <function d032.<locals>._run at 0x7f752a2b02c0>
+
+    def test_mineur_m2_ack_of_another_order_is_resolved_by_its_client_order_id(d032):
+        # m2 : l'accusé 201 parle de l'ordre précédent ; l'ordre envoyé (rempli de 3) est cherché et suivi.
+        plan = {"posts": ["ok", "wrong_ack"], "fill_caps": ["10", "3"]}
+        run = d032([("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)], plan, duration=12)
+        assert run.result.code == 0, run.tail()
+        posts = run.posts()
+>       assert len(posts) == 2 and _lists_between(run, posts[1]["t"]), run.tail()
+E       AssertionError: 2026-12-03 06:26:08 WARNING  ================================================================
+E         2026-12-03 06:26:08 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 06:26:08 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 06:26:08 WARNING  Plateformes : kalshi ; stratégie : renfort ; plafond par ordre : 40.0 USD
+E         2026-12-03 06:26:08 WARNING  ================================================================
+E         2026-12-03 06:26:08 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:26:08 INFO     plateformes actives : kalshi
+E         2026-12-03 06:26:08 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 06:26:08 INFO     solde Kalshi (external-api.demo.kalshi.co) : USD 250
+E         2026-12-03 06:26:08 INFO     aucune position Kalshi
+E         2026-12-03 06:26:08 INFO     ordre envoyé : LIMIT BUY 10.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (4.40 USD)
+E         ETAPE 0 take YES BUY 10 ok
+E         2026-12-03 06:26:08 INFO     ordre Kalshi ord-0001 pris en compte : achat 10.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400
+E         2026-12-03 06:26:08 INFO     ordre Kalshi ord-0001 exécuté en entier : 10 contrats de KXDEMO-26DEC31-T50-YES.KALSHI
+E         2026-12-03 06:26:08 INFO     ordre rempli : BUY 10.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (frais 0.18 USD)
+E         REMPLI 0 KXDEMO-26DEC31-T50-YES.KALSHI BUY 10.0 0.44 0.18 USD
+E         2026-12-03 06:26:08 INFO     ordre envoyé : LIMIT BUY 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (2.20 USD)
+E         ETAPE 1 take YES BUY 5 ok
+E         2026-12-03 06:26:08 INFO     ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400
+E         2026-12-03 06:26:08 WARNING  fill Kalshi fill-0001 au-delà de la quantité de l'ordre : borné à 5.00
+E         2026-12-03 06:26:08 INFO     ordre Kalshi ord-0001 exécuté en entier : 5 contrats de KXDEMO-26DEC31-T50-YES.KALSHI
+E         2026-12-03T06:26:08.961580226Z [WARN] BROTRADING-001.nautilus_execution::engine: Duplicate fill: O-20261203-062608-001-001-2 trade_id=fill-0001 already applied to position KXDEMO-26DEC31-T50-YES.KALSHI-renfort-001, skipping
+E         2026-12-03 06:26:20 INFO     durée atteinte (12 s) : arrêt du nœud
+E         2026-12-03 06:26:20 INFO     bilan de la stratégie : PnL du jour -0.33 USD (réalisé -0.18, latent -0.15)
+E         POSITIONS KXDEMO-26DEC31-T50-YES.KALSHI=10.0 KXDEMO-26DEC31-T50-NO.KALSHI=0.0
+E         2026-12-03T06:26:30.819842422Z [WARN] BROTRADING-001.nautilus_common::cache: Residual LimitOrder(BUY 5.00 KXDEMO-26DEC31-T50-YES.KALSHI LIMIT @ 0.4400 IOC, status=ACCEPTED, client_order_id=O-20261203-062608-001-001-2, venue_order_id=O-20261203-062608-001-001-2, position_id=None, exec_algorithm_id=None, exec_spawn_id=None, tags=None)
+E         2026-12-03T06:26:30.819874798Z [WARN] BROTRADING-001.nautilus_common::cache: Residual Position(LONG 10.00 KXDEMO-26DEC31-T50-YES.KALSHI, id=KXDEMO-26DEC31-T50-YES.KALSHI-renfort-001)
+E         2026-12-03 06:26:30 INFO     arrêt propre
+E         
+E       assert (2 == 2 and [])
+E        +  where 2 = len([{'t': 19045.916681784, 'method': 'POST', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/even...906364, 'method': 'POST', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/events/orders', ...}])
+E        +  and   [] = _lists_between(<test_d032_renfort.Run object at 0x7f752a0d4160>, 19045.97906364)
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:505: AssertionError
+_________ test_m2_409_or_404_on_a_created_order_is_followed[409_found] _________
+
+d032 = <function d032.<locals>._run at 0x7f752a2b1d00>, outcome = '409_found'
+
+    @pytest.mark.parametrize("outcome", ["409_found", "404_found"])
+    def test_m2_409_or_404_on_a_created_order_is_followed(d032, outcome):
+        run = d032([("take", "YES", "BUY", 10), ("wait", 3)], {"posts": [outcome]}, duration=10)
+        assert run.result.code == 0, run.tail()
+>       assert not run.lines("REJETE"), f"rejet net d'un ordre existant : {run.lines('REJETE')}"
+E       AssertionError: rejet net d'un ordre existant : ['REJETE 0 ordre refusé par Kalshi (HTTP 409 : duplicate_client_order_id : client_order_id already used)']
+E       assert not ['REJETE 0 ordre refusé par Kalshi (HTTP 409 : duplicate_client_order_id : client_order_id already used)']
+E        +  where ['REJETE 0 ordre refusé par Kalshi (HTTP 409 : duplicate_client_order_id : client_order_id already used)'] = lines('REJETE')
+E        +    where lines = <test_d032_renfort.Run object at 0x7f752a2a5d50>.lines
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:531: AssertionError
+_________ test_m2_409_or_404_on_a_created_order_is_followed[404_found] _________
+
+d032 = <function d032.<locals>._run at 0x7f752a2b0c20>, outcome = '404_found'
+
+    @pytest.mark.parametrize("outcome", ["409_found", "404_found"])
+    def test_m2_409_or_404_on_a_created_order_is_followed(d032, outcome):
+        run = d032([("take", "YES", "BUY", 10), ("wait", 3)], {"posts": [outcome]}, duration=10)
+        assert run.result.code == 0, run.tail()
+>       assert not run.lines("REJETE"), f"rejet net d'un ordre existant : {run.lines('REJETE')}"
+E       AssertionError: rejet net d'un ordre existant : ['REJETE 0 ordre refusé par Kalshi (HTTP 404 : not_found : not found)']
+E       assert not ['REJETE 0 ordre refusé par Kalshi (HTTP 404 : not_found : not found)']
+E        +  where ['REJETE 0 ordre refusé par Kalshi (HTTP 404 : not_found : not found)'] = lines('REJETE')
+E        +    where lines = <test_d032_renfort.Run object at 0x7f752a28ee40>.lines
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:531: AssertionError
+_ test_m2_409_or_404_without_an_order_is_rejected_after_two_reads[409-HTTP 409] _
+
+d032 = <function d032.<locals>._run at 0x7f752a2b2160>, outcome = '409'
+marker = 'HTTP 409'
+
+    @pytest.mark.parametrize("outcome, marker", [("409", "HTTP 409"), ("404_lost", "HTTP 404")])
+    def test_m2_409_or_404_without_an_order_is_rejected_after_two_reads(d032, outcome, marker):
+        # Un ordre antérieur existe sur le ticker (M13) : seul le `client_order_id` envoyé compte.
+        steps = [("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5), ("take", "YES", "BUY", 2)]
+        run = d032(steps, {"posts": ["ok", outcome]}, duration=12)
+        assert run.result.code == 0, run.tail()
+        posts = run.posts()
+        assert len(posts) == 3, run.tail()
+>       assert len(_lists_between(run, posts[1]["t"], posts[2]["t"])) >= 2  # absent de deux lectures
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 0 >= 2
+E        +  where 0 = len([])
+E        +    where [] = _lists_between(<test_d032_renfort.Run object at 0x7f752a28e4e0>, 19132.287007524, 19132.308622487)
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:546: AssertionError
+_ test_m2_409_or_404_without_an_order_is_rejected_after_two_reads[404_lost-HTTP 404] _
+
+d032 = <function d032.<locals>._run at 0x7f752a2b1da0>, outcome = '404_lost'
+marker = 'HTTP 404'
+
+    @pytest.mark.parametrize("outcome, marker", [("409", "HTTP 409"), ("404_lost", "HTTP 404")])
+    def test_m2_409_or_404_without_an_order_is_rejected_after_two_reads(d032, outcome, marker):
+        # Un ordre antérieur existe sur le ticker (M13) : seul le `client_order_id` envoyé compte.
+        steps = [("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5), ("take", "YES", "BUY", 2)]
+        run = d032(steps, {"posts": ["ok", outcome]}, duration=12)
+        assert run.result.code == 0, run.tail()
+        posts = run.posts()
+        assert len(posts) == 3, run.tail()
+>       assert len(_lists_between(run, posts[1]["t"], posts[2]["t"])) >= 2  # absent de deux lectures
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 0 >= 2
+E        +  where 0 = len([])
+E        +    where [] = _lists_between(<test_d032_renfort.Run object at 0x7f752a246eb0>, 19154.862411745, 19154.882675021)
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:546: AssertionError
+_ test_m3_flatten_sells_the_second_position_when_the_first_has_no_counterparty _
+
+d032 = <function d032.<locals>._run at 0x7f752a2b2020>
+bro_home = PosixPath('/tmp/pytest-of-root/pytest-476/test_m3_flatten_sells_the_seco0/home')
+
+    def test_m3_flatten_sells_the_second_position_when_the_first_has_no_counterparty(d032, bro_home):
+        from brotrading.risk import KillSwitch
+    
+        _seed_registry(bro_home, {OTHER_YES: 10.0, YES: 10.0})
+        KillSwitch(bro_home).engage("oracle D-032 : liquidation", flatten=True)
+        plan = {"positions": {OTHER: "10.00", TICKER: "10.00"}, "dry_asks": [OTHER]}
+        run = d032([], plan, duration=18, iids={"OTHER": OTHER_YES, "YES": YES}, markets=f"{OTHER}, {TICKER}")
+        assert run.result.code == 0, run.tail()
+        sells = [b for b in run.bodies() if b["side"] == "ask"]
+        dry = [b for b in sells if b["ticker"] == OTHER]
+        liquid = [b for b in sells if b["ticker"] == TICKER]
+>       assert liquid, f"seconde position jamais vendue ({len(dry)} essais sur la première)\n{run.tail()}"
+E       AssertionError: seconde position jamais vendue (17 essais sur la première)
+E          de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:28 INFO     ordre Kalshi ord-0008 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:28 INFO     ordre annulé : O-20261203-062828-001-001-8 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:29 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:29 INFO     ordre Kalshi ord-0009 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:29 INFO     ordre Kalshi ord-0009 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:29 INFO     ordre annulé : O-20261203-062829-001-001-9 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:30 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:30 INFO     ordre Kalshi ord-0010 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:30 INFO     ordre Kalshi ord-0010 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:30 INFO     ordre annulé : O-20261203-062830-001-001-10 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:31 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:31 INFO     ordre Kalshi ord-0011 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:31 INFO     ordre Kalshi ord-0011 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:31 INFO     ordre annulé : O-20261203-062831-001-001-11 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:32 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:32 INFO     ordre Kalshi ord-0012 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:32 INFO     ordre Kalshi ord-0012 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:32 INFO     ordre annulé : O-20261203-062832-001-001-12 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:33 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:33 INFO     ordre Kalshi ord-0013 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:33 INFO     ordre Kalshi ord-0013 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:33 INFO     ordre annulé : O-20261203-062833-001-001-13 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:34 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:34 INFO     ordre Kalshi ord-0014 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:34 INFO     ordre Kalshi ord-0014 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:34 INFO     ordre annulé : O-20261203-062834-001-001-14 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:35 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:35 INFO     ordre Kalshi ord-0015 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:35 INFO     ordre Kalshi ord-0015 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:35 INFO     ordre annulé : O-20261203-062835-001-001-15 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:36 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:36 INFO     ordre Kalshi ord-0016 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:36 INFO     ordre Kalshi ord-0016 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:36 INFO     ordre annulé : O-20261203-062836-001-001-16 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:37 INFO     ordre envoyé : LIMIT SELL 10.00 KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100 (4.10 USD)
+E         2026-12-03 06:28:37 INFO     ordre Kalshi ord-0017 pris en compte : vente 10.00 contrats de KXBTCD-26DEC31-T100000-YES.KALSHI à 0.4100
+E         2026-12-03 06:28:37 INFO     ordre Kalshi ord-0017 annulé (0 contrats remplis sur 10)
+E         2026-12-03 06:28:37 INFO     ordre annulé : O-20261203-062837-001-001-17 (KXBTCD-26DEC31-T100000-YES.KALSHI)
+E         ANNULE None KXBTCD-26DEC31-T100000-YES.KALSHI
+E         2026-12-03 06:28:38 INFO     durée atteinte (18 s) : arrêt du nœud
+E         2026-12-03 06:28:38 INFO     bilan de la stratégie : PnL du jour 0.00 USD (réalisé 0.00, latent 0.00)
+E         POSITIONS KXBTCD-26DEC31-T100000-YES.KALSHI=10.0 KXDEMO-26DEC31-T50-YES.KALSHI=10.0
+E         2026-12-03 06:28:48 INFO     arrêt propre
+E         
+E       assert []
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:571: AssertionError
+_____ test_m4a_resting_order_is_cancelled_at_stop_and_confirmed_by_a_read ______
+
+d032 = <function d032.<locals>._run at 0x7f75297b3560>
+
+    def test_m4a_resting_order_is_cancelled_at_stop_and_confirmed_by_a_read(d032):
+        run = d032([("limit", "YES", "BUY", 5, 0.30), ("wait", 2)], duration=8)
+        assert run.result.code == 0, run.tail()
+        [post] = run.posts()
+        cancels = run.kind("cancel_order")
+>       assert cancels and cancels[0]["order_id"] == "ord-0001", "ordre GTC laissé au repos à l'arrêt"
+E       AssertionError: ordre GTC laissé au repos à l'arrêt
+E       assert ([])
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:592: AssertionError
+___________ test_m4a_order_still_resting_after_the_stop_is_reported ____________
+
+d032 = <function d032.<locals>._run at 0x7f75297b3d80>
+
+    def test_m4a_order_still_resting_after_the_stop_is_reported(d032):
+        run = d032([("limit", "YES", "BUY", 5, 0.30), ("wait", 2)], {"cancels": ["500"] * 20}, duration=8)
+        assert run.result.code == 0, run.tail()
+        [body] = run.bodies()
+>       assert run.kind("cancel_order"), run.tail()
+E       AssertionError: 2026-12-03 06:29:07 WARNING  ================================================================
+E         2026-12-03 06:29:07 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 06:29:07 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 06:29:07 WARNING  Plateformes : kalshi ; stratégie : renfort ; plafond par ordre : 40.0 USD
+E         2026-12-03 06:29:07 WARNING  ================================================================
+E         2026-12-03 06:29:07 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:29:07 INFO     plateformes actives : kalshi
+E         2026-12-03 06:29:07 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 06:29:07 INFO     solde Kalshi (external-api.demo.kalshi.co) : USD 250
+E         2026-12-03 06:29:07 INFO     aucune position Kalshi
+E         2026-12-03 06:29:07 INFO     ordre envoyé : LIMIT BUY 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.3000 (1.50 USD)
+E         ETAPE 0 limit YES BUY 5 ok
+E         ETAPE 1 wait
+E         2026-12-03 06:29:07 INFO     ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.3000
+E         FIN 0.0 0.0
+E         2026-12-03 06:29:15 INFO     durée atteinte (8 s) : arrêt du nœud
+E         2026-12-03 06:29:15 INFO     bilan de la stratégie : PnL du jour 0.00 USD (réalisé 0.00, latent 0.00)
+E         POSITIONS KXDEMO-26DEC31-T50-YES.KALSHI=0.0 KXDEMO-26DEC31-T50-NO.KALSHI=0.0
+E         2026-12-03T06:29:25.502513322Z [WARN] BROTRADING-001.nautilus_common::cache: Residual LimitOrder(BUY 5.00 KXDEMO-26DEC31-T50-YES.KALSHI LIMIT @ 0.3000 GTC, status=ACCEPTED, client_order_id=O-20261203-062907-001-001-1, venue_order_id=O-20261203-062907-001-001-1, position_id=None, exec_algorithm_id=None, exec_spawn_id=None, tags=None)
+E         2026-12-03 06:29:25 INFO     arrêt propre
+E         
+E       assert []
+E        +  where [] = kind('cancel_order')
+E        +    where kind = <test_d032_renfort.Run object at 0x7f752a382b10>.kind
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:603: AssertionError
+_ test_m4a_fill_just_before_the_stop_is_followed_then_caught_at_the_next_start _
+
+d032 = <function d032.<locals>._run at 0x7f75296e02c0>
+
+    def test_m4a_fill_just_before_the_stop_is_followed_then_caught_at_the_next_start(d032):
+        # Le GTC est rempli juste avant son annulation à l'arrêt : le dernier suivi de l'adaptateur voit le
+        # fill (l'ordre n'est pas signalé « resté chez Kalshi »). Nautilus ne remet plus d'événement à une
+        # stratégie arrêtée : si ce fill n'atteint pas le registre, le démarrage suivant voit l'écart (M4b),
+        # le dit en CRITICAL et refuse les achats sur ce marché.
+        first = d032([("limit", "YES", "BUY", 5, 0.30), ("wait", 2)], {"fill_before_cancel": True}, duration=8)
+        assert first.result.code == 0, first.tail()
+>       assert first.kind("cancel_order"), "ordre GTC laissé au repos à l'arrêt"
+E       AssertionError: ordre GTC laissé au repos à l'arrêt
+E       assert []
+E        +  where [] = kind('cancel_order')
+E        +    where kind = <test_d032_renfort.Run object at 0x7f752973d010>.kind
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:616: AssertionError
+__ test_m4b_position_gap_at_start_is_critical_and_blocks_buys_on_that_market ___
+
+d032 = <function d032.<locals>._run at 0x7f75296e0680>
+bro_home = PosixPath('/tmp/pytest-of-root/pytest-476/test_m4b_position_gap_at_start0/home')
+
+    def test_m4b_position_gap_at_start_is_critical_and_blocks_buys_on_that_market(d032, bro_home):
+        _seed_registry(bro_home, {YES: 10.0})
+        plan = {"positions": {TICKER: "5.00"}}
+        run = d032([("take", "YES", "BUY", 1), ("take", "YES", "SELL", 5)], plan, duration=10)
+        assert run.result.code == 0, run.tail()
+        critical = [line.split(None, 3)[3] for line in run.logged("CRITICAL") if TICKER in line]
+>       assert critical, run.tail()  # message sans l'horodatage : marché, quantité Kalshi, quantité du registre
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: 2026-12-03 06:29:44 WARNING  ================================================================
+E         2026-12-03 06:29:44 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 06:29:44 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 06:29:44 WARNING  Plateformes : kalshi ; stratégie : renfort ; plafond par ordre : 40.0 USD
+E         2026-12-03 06:29:44 WARNING  ================================================================
+E         2026-12-03 06:29:44 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:29:44 INFO     plateformes actives : kalshi
+E         2026-12-03 06:29:44 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 06:29:44 INFO     solde Kalshi (external-api.demo.kalshi.co) : USD 250
+E         2026-12-03 06:29:44 INFO     position Kalshi : KXDEMO-26DEC31-T50-YES.KALSHI, 5 contrats
+E         2026-12-03 06:29:44 INFO     ordre envoyé : LIMIT BUY 1.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (0.44 USD)
+E         ETAPE 0 take YES BUY 1 ok
+E         2026-12-03 06:29:44 INFO     ordre Kalshi ord-0001 pris en compte : achat 1.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400
+E         2026-12-03 06:29:44 INFO     ordre Kalshi ord-0001 exécuté en entier : 1 contrats de KXDEMO-26DEC31-T50-YES.KALSHI
+E         2026-12-03 06:29:44 INFO     ordre rempli : BUY 1.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (frais 0.02 USD)
+E         REMPLI 0 KXDEMO-26DEC31-T50-YES.KALSHI BUY 1.0 0.44 0.02 USD
+E         2026-12-03 06:29:44 INFO     ordre envoyé : LIMIT SELL 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4100 (2.05 USD)
+E         ETAPE 1 take YES SELL 5 ok
+E         2026-12-03 06:29:44 INFO     ordre Kalshi ord-0002 pris en compte : vente 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4100
+E         2026-12-03 06:29:44 INFO     ordre Kalshi ord-0002 exécuté en entier : 5 contrats de KXDEMO-26DEC31-T50-YES.KALSHI
+E         2026-12-03 06:29:44 INFO     ordre rempli : SELL 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4100 (frais 0.09 USD)
+E         REMPLI 1 KXDEMO-26DEC31-T50-YES.KALSHI SELL 5.0 0.41 0.09 USD
+E         FIN 6.0 0.0
+E         2026-12-03 06:29:54 INFO     durée atteinte (10 s) : arrêt du nœud
+E         2026-12-03 06:29:54 INFO     bilan de la stratégie : PnL du jour -0.20 USD (réalisé -0.19, latent -0.01)
+E         POSITIONS KXDEMO-26DEC31-T50-YES.KALSHI=6.0 KXDEMO-26DEC31-T50-NO.KALSHI=0.0
+E         2026-12-03T06:30:04.670863808Z [WARN] BROTRADING-001.nautilus_common::cache: Residual Position(SHORT 4.00 KXDEMO-26DEC31-T50-YES.KALSHI, id=KXDEMO-26DEC31-T50-YES.KALSHI-renfort-001)
+E         2026-12-03 06:30:04 INFO     arrêt propre
+E         
+E       assert []
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:637: AssertionError
+______ test_m4c_sell_beyond_the_kalshi_position_is_refused_by_the_adapter ______
+
+d032 = <function d032.<locals>._run at 0x7f75296e0d60>
+bro_home = PosixPath('/tmp/pytest-of-root/pytest-476/test_m4c_sell_beyond_the_kalsh0/home')
+
+    def test_m4c_sell_beyond_the_kalshi_position_is_refused_by_the_adapter(d032, bro_home):
+        _seed_registry(bro_home, {YES: 10.0})
+        plan = {"positions": {TICKER: "4.00"}}
+        run = d032([("limit", "YES", "SELL", 10, 0.60), ("take", "YES", "SELL", 4)], plan, duration=10)
+        assert run.result.code == 0, run.tail()
+>       assert run.rejected(0), "vente GTC au-delà de la position Kalshi envoyée"
+E       AssertionError: vente GTC au-delà de la position Kalshi envoyée
+E       assert []
+E        +  where [] = rejected(0)
+E        +    where rejected = <test_d032_renfort.Run object at 0x7f752964caa0>.rejected
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:652: AssertionError
+_____ test_m4c_adapter_nets_sells_in_flight_and_refuses_the_opposite_side ______
+
+d032 = <function d032.<locals>._run at 0x7f75296e1300>
+bro_home = PosixPath('/tmp/pytest-of-root/pytest-476/test_m4c_adapter_nets_sells_in0/home')
+
+    def test_m4c_adapter_nets_sells_in_flight_and_refuses_the_opposite_side(d032, bro_home):
+        _seed_registry(bro_home, {YES: 10.0})
+        steps = [
+            ("raw", "YES", "SELL", 6, 0.60, "GTC"),  # au repos
+            ("wait", 2),  # la première vente est au repos chez Kalshi, le créneau d'envoi est libre
+            ("raw", "YES", "SELL", 6, 0.60, "GTC"),  # 6 + 6 > 10 tenus chez Kalshi
+            ("wait", 1),
+            ("raw", "NO", "BUY", 5, 0.50, "GTC"),  # côté opposé d'une position tenue chez Kalshi
+        ]
+        run = d032(steps, {"positions": {TICKER: "10.00"}}, duration=12)
+        assert run.result.code == 0, run.tail()
+        assert not run.rejected(0), run.tail()
+>       assert run.rejected(2) and run.rejected(4), run.lines("REJETE")
+E       AssertionError: []
+E       assert ([])
+E        +  where [] = rejected(2)
+E        +    where rejected = <test_d032_renfort.Run object at 0x7f752964ce10>.rejected
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:670: AssertionError
+______________ test_m4c_refusals_also_hold_under_the_kill_switch _______________
+
+d032 = <function d032.<locals>._run at 0x7f75296e1b20>
+
+    def test_m4c_refusals_also_hold_under_the_kill_switch(d032):
+        # Aucune position chez Kalshi : une vente sous kill switch ne réduit rien, elle est refusée.
+        steps = [("kill", False), ("wait", 2), ("raw", "YES", "SELL", 5, 0.41, "IOC")]
+        run = d032(steps, duration=9)
+        assert run.result.code == 0, run.tail()
+>       assert run.rejected(2), run.tail()
+E       AssertionError: 2026-12-03 06:30:48 WARNING  ================================================================
+E         2026-12-03 06:30:48 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 06:30:48 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 06:30:48 WARNING  Plateformes : kalshi ; stratégie : renfort ; plafond par ordre : 40.0 USD
+E         2026-12-03 06:30:48 WARNING  ================================================================
+E         2026-12-03 06:30:48 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:30:48 INFO     plateformes actives : kalshi
+E         2026-12-03 06:30:48 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 06:30:48 INFO     solde Kalshi (external-api.demo.kalshi.co) : USD 250
+E         2026-12-03 06:30:48 INFO     aucune position Kalshi
+E         ETAPE 0 kill
+E         ETAPE 1 wait
+E         2026-12-03 06:30:49 CRITICAL kill switch posé (oracle D-032) : aucun nouvel ordre, ordres ouverts annulés
+E         ETAPE 2 raw YES SELL 5 envoye
+E         2026-12-03 06:30:50 INFO     ordre Kalshi ord-0001 pris en compte : vente 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4100
+E         2026-12-03 06:30:50 INFO     ordre Kalshi ord-0001 exécuté en entier : 5 contrats de KXDEMO-26DEC31-T50-YES.KALSHI
+E         2026-12-03 06:30:50 INFO     ordre rempli : SELL 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4100 (frais 0.09 USD)
+E         REMPLI 2 KXDEMO-26DEC31-T50-YES.KALSHI SELL 5.0 0.41 0.09 USD
+E         FIN -5.0 0.0
+E         2026-12-03 06:30:57 INFO     durée atteinte (9 s) : arrêt du nœud
+E         2026-12-03 06:30:57 INFO     bilan de la stratégie : PnL du jour -0.17 USD (réalisé -0.09, latent -0.08)
+E         POSITIONS KXDEMO-26DEC31-T50-YES.KALSHI=-5.0 KXDEMO-26DEC31-T50-NO.KALSHI=0.0
+E         2026-12-03T06:31:07.403341913Z [WARN] BROTRADING-001.nautilus_common::cache: Residual Position(SHORT 5.00 KXDEMO-26DEC31-T50-YES.KALSHI, id=KXDEMO-26DEC31-T50-YES.KALSHI-renfort-001)
+E         2026-12-03 06:31:07 INFO     arrêt propre
+E         
+E       assert []
+E        +  where [] = rejected(2)
+E        +    where rejected = <test_d032_renfort.Run object at 0x7f752964d4f0>.rejected
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:681: AssertionError
+__________ test_mineur_m3_unreadable_positions_at_start_block_orders ___________
+
+d032 = <function d032.<locals>._run at 0x7f75296e2520>
+
+    def test_mineur_m3_unreadable_positions_at_start_block_orders(d032):
+        # Positions seulement : des ordres au repos illisibles au démarrage laissent passer les ordres, car
+        # IT-20 `test_unresolvable_post_engages_the_kill_switch` (gelé) lit toute liste en échec et attend
+        # un envoi. Écart à D-032 m3 signalé dans le rapport.
+        plan = {"positions_reads": ["400"] * 40}
+        run = d032([("take", "YES", "BUY", 5), ("wait", 4), ("take", "YES", "BUY", 5)], plan, duration=12)
+        assert run.result.code == 0, run.tail()
+>       assert run.posts() == [], "ordre envoyé alors que l'état du compte n'est pas connu"
+E       AssertionError: ordre envoyé alors que l'état du compte n'est pas connu
+E       assert [{'t': 19345....orders', ...}] == []
+E         
+E         Left contains 2 more items, first extra item: {'t': 19345.103747726, 'method': 'POST', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/events/orders', ...}
+E         Use -v to get more diff
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:693: AssertionError
+__ test_mineur_m7_resting_order_of_a_previous_session_is_named_and_left_alone __
+
+d032 = <function d032.<locals>._run at 0x7f75296e31a0>
+
+    def test_mineur_m7_resting_order_of_a_previous_session_is_named_and_left_alone(d032):
+        plan = {
+            "resting": [{"ticker": TICKER, "side": "bid", "price": "0.2000", "count": "3"}],
+            "resting_bot": [
+                {"ticker": TICKER, "side": "bid", "price": "0.3000", "count": "5", "client_order_id": BOT_COID}
+            ],
+        }
+        run = d032([], plan, duration=7)
+        assert run.result.code == 0, run.tail()
+        bot = [line for line in run.logged("WARNING") if "ord-0002" in line]
+>       assert bot and "laissé par une session précédente de BroTrading" in bot[0], run.tail()
+E       AssertionError: 2026-12-03 06:31:30 WARNING  ================================================================
+E         2026-12-03 06:31:30 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 06:31:30 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 06:31:30 WARNING  Plateformes : kalshi ; stratégie : renfort ; plafond par ordre : 40.0 USD
+E         2026-12-03 06:31:30 WARNING  ================================================================
+E         2026-12-03 06:31:30 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:31:30 INFO     plateformes actives : kalshi
+E         2026-12-03 06:31:30 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 06:31:30 INFO     solde Kalshi (external-api.demo.kalshi.co) : USD 250
+E         2026-12-03 06:31:30 INFO     aucune position Kalshi
+E         2026-12-03 06:31:30 WARNING  ordre au repos sur Kalshi ord-0002 (KXDEMO-26DEC31-T50, bid, 5.00 contrats restants à 0.3000 USD le OUI) : passé hors de cette session, BroTrading n'y touche pas ; annulez-le sur kalshi.com s'il n'est plus voulu
+E         2026-12-03 06:31:30 WARNING  ordre au repos sur Kalshi ord-0001 (KXDEMO-26DEC31-T50, bid, 3.00 contrats restants à 0.2000 USD le OUI) : passé hors de cette session, BroTrading n'y touche pas ; annulez-le sur kalshi.com s'il n'est plus voulu
+E         FIN 0.0 0.0
+E         2026-12-03 06:31:37 INFO     durée atteinte (7 s) : arrêt du nœud
+E         2026-12-03 06:31:37 INFO     bilan de la stratégie : PnL du jour 0.00 USD (réalisé 0.00, latent 0.00)
+E         POSITIONS KXDEMO-26DEC31-T50-YES.KALSHI=0.0 KXDEMO-26DEC31-T50-NO.KALSHI=0.0
+E         2026-12-03 06:31:47 INFO     arrêt propre
+E         
+E       assert (["2026-12-03 06:31:30 WARNING  ordre au repos sur Kalshi ord-0002 (KXDEMO-26DEC31-T50, bid, 5.00 contrats restants à 0...SD le OUI) : passé hors de cette session, BroTrading n'y touche pas ; annulez-le sur kalshi.com s'il n'est plus voulu"] and 'laissé par une session précédente de BroTrading' in "2026-12-03 06:31:30 WARNING  ordre au repos sur Kalshi ord-0002 (KXDEMO-26DEC31-T50, bid, 5.00 contrats restants à 0....USD le OUI) : passé hors de cette session, BroTrading n'y touche pas ; annulez-le sur kalshi.com s'il n'est plus voulu")
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:709: AssertionError
+_ test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live[paper] __
+
+d032 = <function d032.<locals>._run at 0x7f75297b3b00>, mode = 'paper'
+
+    @pytest.mark.parametrize("mode", ["paper", "live"])
+    def test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live(d032, mode):
+        run = d032([("limit", "YES", "BUY", 5, 0.445), ("wait", 1)], mode=mode, duration=9)
+        assert run.result.code == 0, run.tail()
+        line = run.step_line(0)
+>       assert "ORDER_SHAPE" in line and "hors de la grille" in line and "pas 0.01" in line, line
+E       AssertionError: ETAPE 0 limit YES BUY 5 ok
+E       assert ('ORDER_SHAPE' in 'ETAPE 0 limit YES BUY 5 ok')
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:844: AssertionError
+__ test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live[live] __
+
+d032 = <function d032.<locals>._run at 0x7f75297c0040>, mode = 'live'
+
+    @pytest.mark.parametrize("mode", ["paper", "live"])
+    def test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live(d032, mode):
+        run = d032([("limit", "YES", "BUY", 5, 0.445), ("wait", 1)], mode=mode, duration=9)
+        assert run.result.code == 0, run.tail()
+        line = run.step_line(0)
+>       assert "ORDER_SHAPE" in line and "hors de la grille" in line and "pas 0.01" in line, line
+E       AssertionError: ETAPE 0 limit YES BUY 5 ok
+E       assert ('ORDER_SHAPE' in 'ETAPE 0 limit YES BUY 5 ok')
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:844: AssertionError
+_________________ test_paper_start_warns_what_is_not_simulated _________________
+
+d032 = <function d032.<locals>._run at 0x7f75297c02c0>
+
+    def test_paper_start_warns_what_is_not_simulated(d032):
+        run = d032([], mode="paper", duration=6)
+        assert run.result.code == 0, run.tail()
+        words = ("frais", "statut du marché", "un ordre à la fois", "profondeur", "oui/non", "règlement", "démo")
+        warned = [line for line in run.logged("WARNING") if all(w in line.lower() for w in words)]
+>       assert warned, run.tail()
+E       AssertionError: 2026-12-03 06:35:31 INFO     mode papier : aucun ordre réel, exécution simulée en local
+E         2026-12-03 06:35:31 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:35:31 INFO     plateformes actives : kalshi
+E         FIN 0.0 0.0
+E         2026-12-03 06:35:37 INFO     durée atteinte (6 s) : arrêt du nœud
+E         2026-12-03 06:35:37 INFO     bilan de la stratégie : PnL du jour 0.00 USD (réalisé 0.00, latent 0.00)
+E         POSITIONS KXDEMO-26DEC31-T50-YES.KALSHI=0.0 KXDEMO-26DEC31-T50-NO.KALSHI=0.0
+E         2026-12-03 06:35:37 INFO     arrêt propre
+E         
+E       assert []
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:855: AssertionError
+_________ test_mineur_m6_unreadable_exchange_index_is_a_clear_refusal __________
+
+d032 = <function d032.<locals>._run at 0x7f75297c07c0>
+
+    def test_mineur_m6_unreadable_exchange_index_is_a_clear_refusal(d032):
+        run = d032([("take", "YES", "BUY", 5)], {"bad_shard": [TICKER]}, duration=9)
+>       assert run.result.code == 0, run.tail()
+E       AssertionError: 2026-12-03 06:35:37 WARNING  ================================================================
+E         2026-12-03 06:35:37 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 06:35:37 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 06:35:37 WARNING  Plateformes : kalshi ; stratégie : renfort ; plafond par ordre : 40.0 USD
+E         2026-12-03 06:35:37 WARNING  ================================================================
+E         2026-12-03 06:35:37 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:35:37 INFO     plateformes actives : kalshi
+E         2026-12-03 06:35:38 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 06:35:38 ERROR    le nœud s'est arrêté sur une erreur : RuntimeError: Failed to connect execution clients: KALSHI
+E         2026-12-03 06:35:38 INFO     arrêt après erreur
+E         2026-12-03T06:35:38.036247398Z [ERROR] BROTRADING-001.nautilus_execution::engine: Failed to connect execution client KALSHI: connection failed
+E         2026-12-03T06:35:38.036587569Z [ERROR] BROTRADING-001.nautilus_live::python::node: Hosted run failed: Failed to connect execution clients: KALSHI
+E         
+E       assert 1 == 0
+E        +  where 1 = CliResult(code=1, out="2026-12-03 06:35:37 WARNING  ================================================================\n... [ERROR] BROTRADING-001.nautilus_live::python::node: Hosted run failed: Failed to connect execution clients: KALSHI\n').code
+E        +    where CliResult(code=1, out="2026-12-03 06:35:37 WARNING  ================================================================\n... [ERROR] BROTRADING-001.nautilus_live::python::node: Hosted run failed: Failed to connect execution clients: KALSHI\n') = <test_d032_renfort.Run object at 0x7f752964f5f0>.result
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:867: AssertionError
+_________ test_mineur_m8_adapter_rejection_is_logged_once_as_a_warning _________
+
+d032 = <function d032.<locals>._run at 0x7f75297c0e00>
+
+    def test_mineur_m8_adapter_rejection_is_logged_once_as_a_warning(d032):
+        run = d032([("limit", "YES", "BUY", 5, 0.44)], {"closed": [TICKER]}, duration=9)
+        assert run.result.code == 0, run.tail()
+        assert run.rejected(0), run.tail()
+        adapter = [line for line in run.text.splitlines() if "ordre Kalshi rejeté" in line]
+>       assert adapter and all(re.match(r"^\S+ \S+ INFO\b", line) for line in adapter), adapter
+E       AssertionError: ['2026-12-03 06:35:38 WARNING  ordre Kalshi rejeté : marché KXDEMO-26DEC31-T50 inactif : statut « closed » (fermé), aucun ordre']
+E       assert (['2026-12-03 06:35:38 WARNING  ordre Kalshi rejeté : marché KXDEMO-26DEC31-T50 inactif : statut « closed » (fermé), aucun ordre'] and False)
+E        +  where False = all(<generator object test_mineur_m8_adapter_rejection_is_logged_once_as_a_warning.<locals>.<genexpr> at 0x7f75297697e0>)
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:878: AssertionError
+__________ test_mineur_m8_ioc_without_fill_is_logged_as_not_executed ___________
+
+d032 = <function d032.<locals>._run at 0x7f75297c13a0>
+
+    def test_mineur_m8_ioc_without_fill_is_logged_as_not_executed(d032):
+        run = d032([("take", "YES", "BUY", 5), ("wait", 1)], {"fill_caps": ["0"]}, duration=9)
+        assert run.result.code == 0, run.tail()
+        assert run.lines("ANNULE "), run.tail()
+>       assert run.logged("INFO", "non exécuté (IOC)"), run.tail()
+E       AssertionError: 2026-12-03 06:35:58 WARNING  ================================================================
+E         2026-12-03 06:35:58 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 06:35:58 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 06:35:58 WARNING  Plateformes : kalshi ; stratégie : renfort ; plafond par ordre : 40.0 USD
+E         2026-12-03 06:35:58 WARNING  ================================================================
+E         2026-12-03 06:35:58 INFO     stratégie : renfort (maison)
+E         2026-12-03 06:35:58 INFO     plateformes actives : kalshi
+E         2026-12-03 06:35:58 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 06:35:58 INFO     solde Kalshi (external-api.demo.kalshi.co) : USD 250
+E         2026-12-03 06:35:58 INFO     aucune position Kalshi
+E         2026-12-03 06:35:58 INFO     ordre envoyé : LIMIT BUY 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (2.20 USD)
+E         ETAPE 0 take YES BUY 5 ok
+E         2026-12-03 06:35:58 INFO     ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400
+E         2026-12-03 06:35:58 INFO     ordre Kalshi ord-0001 annulé (0 contrats remplis sur 5)
+E         2026-12-03 06:35:58 INFO     ordre annulé : O-20261203-063558-001-001-1 (KXDEMO-26DEC31-T50-YES.KALSHI)
+E         ANNULE 0 KXDEMO-26DEC31-T50-YES.KALSHI
+E         ETAPE 1 wait
+E         FIN 0.0 0.0
+E         2026-12-03 06:36:07 INFO     durée atteinte (9 s) : arrêt du nœud
+E         2026-12-03 06:36:07 INFO     bilan de la stratégie : PnL du jour 0.00 USD (réalisé 0.00, latent 0.00)
+E         POSITIONS KXDEMO-26DEC31-T50-YES.KALSHI=0.0 KXDEMO-26DEC31-T50-NO.KALSHI=0.0
+E         2026-12-03 06:36:17 INFO     arrêt propre
+E         
+E       assert []
+E        +  where [] = logged('INFO', 'non exécuté (IOC)')
+E        +    where logged = <test_d032_renfort.Run object at 0x7f752964fd80>.logged
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:887: AssertionError
+___________ test_mineur_m11_fees_keep_the_precision_given_by_kalshi ____________
+
+d032 = <function d032.<locals>._run at 0x7f75297c1a80>
+
+    def test_mineur_m11_fees_keep_the_precision_given_by_kalshi(d032):
+        # Deux fills de 0,004 USD de frais chacun : 0,008 USD en tout, pas 0,02 (un centime par fill).
+        plan = {"fill_caps": ["6"], "fill_later": 2, "fee_cost": "0.0040"}
+        run = d032([("limit", "YES", "BUY", 20, 0.44), ("wait", 5)], plan, duration=11)
+        assert run.result.code == 0, run.tail()
+        fills = run.fills(0)
+        assert len(fills) == 2, run.tail()
+        total = sum(float(f[4].split()[0]) for f in fills)
+>       assert total == pytest.approx(0.01), [f[4] for f in fills]
+E       AssertionError: ['0.01 USD', '0.01 USD']
+E       assert 0.02 == 0.01 ± 1.0e-08
+E         
+E         comparison failed
+E         Obtained: 0.02
+E         Expected: 0.01 ± 1.0e-08
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:899: AssertionError
+___________ test_mineur_m12_unknown_status_critical_says_to_restart ____________
+
+d032 = <function d032.<locals>._run at 0x7f75297c1f80>
+
+    def test_mineur_m12_unknown_status_critical_says_to_restart(d032):
+        run = d032([("take", "YES", "BUY", 10)], {"posts": ["slow:60"]}, duration=7)
+        assert run.result.code == 0, run.tail()
+        assert run.kill_engaged
+        critical = run.logged("CRITICAL", "statut inconnu")
+>       assert critical and all("redémarrez" in line for line in critical), critical
+E       AssertionError: ["2026-12-03 06:36:56 CRITICAL statut inconnu de l'ordre Kalshi O-20261203-063639-001-001-1 (arrêt du nœud pendant l'e...z /tmp/pytest-of-root/pytest-476/test_mineur_m12_unknown_status0/home/inflight/kalshi.json, puis `brotrading unkill`."]
+E       assert (["2026-12-03 06:36:56 CRITICAL statut inconnu de l'ordre Kalshi O-20261203-063639-001-001-1 (arrêt du nœud pendant l'e...z /tmp/pytest-of-root/pytest-476/test_mineur_m12_unknown_status0/home/inflight/kalshi.json, puis `brotrading unkill`."] and False)
+E        +  where False = all(<generator object test_mineur_m12_unknown_status_critical_says_to_restart.<locals>.<genexpr> at 0x7f752978d630>)
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_d032_renfort.py:908: AssertionError
+_ test_mineur_m1_kill_switch_posed_during_the_rate_limiter_wait_stops_the_buy __
+
+bench = <function bench.<locals>._make at 0x7f75297c22a0>
+
+    def test_mineur_m1_kill_switch_posed_during_the_rate_limiter_wait_stops_the_buy(bench):
+        from brotrading.risk import KillSwitch
+    
+        made = bench()
+    
+        async def actions(b: Bench) -> None:
+            await _pause_the_limiter(b, 2)
+            await b.client._submit_order(SimpleNamespace(order=_limit("O-ACHAT-1", "BUY", "5", "0.4400", "IOC")))
+            await asyncio.sleep(0.3)
+            KillSwitch(b.home).engage("oracle D-032 m1")
+            await b.until(lambda: b.of("rejected") or b.of("filled"), timeout=8)
+    
+        run = made.run(actions)
+>       assert run.kind("create_order") == [], f"achat envoyé après le kill switch\n{run.summary()}"
+E       AssertionError: achat envoyé après le kill switch
+E         événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('filled', 'O-ACHAT-1', {'qty': '5.00'})]
+E         journal=[('market', 'ok'), ('balance', None), ('positions', None), ('orders_list', 'ok'), ('create_order', 'ok'), ('order', 'ok'), ('fills', 'ok')]
+E         logs=['INFO solde Kalshi (external-api.demo.kalshi.co) : USD 250', 'INFO aucune position Kalshi', 'INFO ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400', 'INFO ordre Kalshi ord-0001 exécuté en entier : 5 contrats de KXDEMO-26DEC31-T50-YES.KALSHI']
+E       assert [{'t': 19695....orders', ...}] == []
+E         
+E         Left contains one more item: {'t': 19695.910032115, 'method': 'POST', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/events/orders', ...}
+E         Use -v to get more diff
+
+tests/acceptance/test_d032_renfort.py:1125: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.kalshi:execution.py:194 solde Kalshi (external-api.demo.kalshi.co) : USD 250
+INFO     brotrading.kalshi:execution.py:217 aucune position Kalshi
+INFO     brotrading.kalshi:execution.py:532 ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400
+INFO     brotrading.kalshi:execution.py:599 ordre Kalshi ord-0001 exécuté en entier : 5 contrats de KXDEMO-26DEC31-T50-YES.KALSHI
+__ test_mineur_m1_stop_during_the_rate_limiter_wait_is_not_an_unknown_status ___
+
+bench = <function bench.<locals>._make at 0x7f752959f6a0>
+
+    def test_mineur_m1_stop_during_the_rate_limiter_wait_is_not_an_unknown_status(bench):
+        made = bench()
+    
+        async def actions(b: Bench) -> None:
+            await _pause_the_limiter(b, 2)
+            await b.client._submit_order(SimpleNamespace(order=_limit("O-ACHAT-1", "BUY", "5", "0.4400", "IOC")))
+            await asyncio.sleep(0.3)  # l'arrêt arrive pendant l'attente du limiteur : rien n'est parti
+    
+        run = made.run(actions)
+        assert run.kind("create_order") == [], run.summary()
+>       assert not run.kill_engaged, f"faux statut inconnu : rien n'était parti\n{run.summary()}"
+E       AssertionError: faux statut inconnu : rien n'était parti
+E         événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {})]
+E         journal=[('market', 'ok'), ('balance', None), ('positions', None), ('orders_list', 'ok')]
+E         logs=['INFO solde Kalshi (external-api.demo.kalshi.co) : USD 250', 'INFO aucune position Kalshi', "CRITICAL statut inconnu de l'ordre Kalshi O-ACHAT-1 (arrêt du nœud pendant l'envoi de l'ordre) : kill switch posé, aucun nouvel ordre Kalshi. Vérifiez vos ordres sur kalshi.com, supprimez /tmp/pytest-of-root/pytest-476/test_mineur_m1_stop_during_the0/donnees/inflight/kalshi.json, puis `brotrading unkill`."]
+E       assert not True
+E        +  where True = <test_d032_renfort.Bench object at 0x7f751bd225d0>.kill_engaged
+
+tests/acceptance/test_d032_renfort.py:1141: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.kalshi:execution.py:194 solde Kalshi (external-api.demo.kalshi.co) : USD 250
+INFO     brotrading.kalshi:execution.py:217 aucune position Kalshi
+CRITICAL brotrading.kalshi:execution.py:734 statut inconnu de l'ordre Kalshi O-ACHAT-1 (arrêt du nœud pendant l'envoi de l'ordre) : kill switch posé, aucun nouvel ordre Kalshi. Vérifiez vos ordres sur kalshi.com, supprimez /tmp/pytest-of-root/pytest-476/test_mineur_m1_stop_during_the0/donnees/inflight/kalshi.json, puis `brotrading unkill`.
+_________________ test_m1_signing_failure_is_rejected_at_once __________________
+
+bench = <function bench.<locals>._make at 0x7f751bd936a0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f751bd77000>
+
+    def test_m1_signing_failure_is_rejected_at_once(bench, monkeypatch):
+        from brotrading.venues.kalshi.auth import KalshiSigner
+    
+        made = bench()
+    
+        async def actions(b: Bench) -> None:
+            def broken(self, message):
+                raise ValueError("clé inutilisable (banc D-032)")
+    
+            monkeypatch.setattr(KalshiSigner, "sign", broken)
+            await b.client._submit_order(SimpleNamespace(order=_limit("O-ACHAT-1", "BUY", "5", "0.4400", "IOC")))
+            await b.until(lambda: b.of("rejected") or b.kill_engaged, timeout=8)
+            await asyncio.sleep(0.5)
+    
+        run = made.run(actions)
+>       assert run.kind("create_order", "orders_list") == [], run.summary()
+E       AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {})]
+E         journal=[('market', 'ok'), ('balance', None), ('positions', None), ('orders_list', 'ok')]
+E         logs=['INFO solde Kalshi (external-api.demo.kalshi.co) : USD 250', 'INFO aucune position Kalshi', "CRITICAL statut inconnu de l'ordre Kalshi O-ACHAT-1 (erreur interne après l'envoi (ValueError)) : kill switch posé, aucun nouvel ordre Kalshi. Vérifiez vos ordres sur kalshi.com, supprimez /tmp/pytest-of-root/pytest-476/test_m1_signing_failure_is_rej0/donnees/inflight/kalshi.json, puis `brotrading unkill`."]
+E       assert [{'t': 19696....orders', ...}] == []
+E         
+E         Left contains one more item: {'t': 19696.575535512, 'method': 'GET', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/orders', ...}
+E         Use -v to get more diff
+
+tests/acceptance/test_d032_renfort.py:1161: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.kalshi:execution.py:194 solde Kalshi (external-api.demo.kalshi.co) : USD 250
+INFO     brotrading.kalshi:execution.py:217 aucune position Kalshi
+CRITICAL brotrading.kalshi:execution.py:734 statut inconnu de l'ordre Kalshi O-ACHAT-1 (erreur interne après l'envoi (ValueError)) : kill switch posé, aucun nouvel ordre Kalshi. Vérifiez vos ordres sur kalshi.com, supprimez /tmp/pytest-of-root/pytest-476/test_m1_signing_failure_is_rej0/donnees/inflight/kalshi.json, puis `brotrading unkill`.
+___________ test_mineur_m4_cancel_order_does_not_wait_for_the_delete ___________
+
+bench = <function bench.<locals>._make at 0x7f751bd93ce0>
+
+    def test_mineur_m4_cancel_order_does_not_wait_for_the_delete(bench):
+        made = bench({"cancels": ["slow:2"]})
+        elapsed: list[float] = []
+    
+        async def actions(b: Bench) -> None:
+            order = _limit("O-REPOS-1", "BUY", "5", "0.3000")
+            await b.client._submit_order(SimpleNamespace(order=order))
+            await b.until(lambda: b.kind("order"), timeout=5)
+            started = time.monotonic()
+            await b.client._cancel_order(
+                SimpleNamespace(client_order_id="O-REPOS-1", instrument_id=order.instrument_id)
+            )
+            elapsed.append(time.monotonic() - started)
+            await b.until(lambda: b.of("canceled", "O-REPOS-1"), timeout=8)
+    
+        run = made.run(actions)
+>       assert elapsed and elapsed[0] < 0.5, f"annulation attendue dans le gestionnaire ({elapsed[0]:.1f} s)"
+E       AssertionError: annulation attendue dans le gestionnaire (2.1 s)
+E       assert ([2.055422630997782] and 2.055422630997782 < 0.5)
+
+tests/acceptance/test_d032_renfort.py:1183: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.kalshi:execution.py:194 solde Kalshi (external-api.demo.kalshi.co) : USD 250
+INFO     brotrading.kalshi:execution.py:217 aucune position Kalshi
+INFO     brotrading.kalshi:execution.py:532 ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.3000
+INFO     brotrading.kalshi:execution.py:615 ordre Kalshi ord-0001 annulé (0 contrats remplis sur 5)
+________ test_mineur_m4_cancel_all_orders_reaches_the_order_being_sent _________
+
+bench = <function bench.<locals>._make at 0x7f751bdcc220>
+
+    def test_mineur_m4_cancel_all_orders_reaches_the_order_being_sent(bench):
+        from nautilus_trader.model import InstrumentId
+    
+        made = bench({"posts": ["slow:2"]})
+    
+        async def actions(b: Bench) -> None:
+            await b.client._submit_order(SimpleNamespace(order=_limit("O-REPOS-1", "BUY", "5", "0.3000")))
+            await asyncio.sleep(0.3)
+            await b.client._cancel_all_orders(SimpleNamespace(instrument_id=InstrumentId.from_str(YES)))
+            await b.until(lambda: b.of("canceled", "O-REPOS-1"), timeout=10)
+    
+        run = made.run(actions)
+>       assert run.kind("cancel_order"), f"ordre en vol oublié par l'annulation générale\n{run.summary()}"
+E       AssertionError: ordre en vol oublié par l'annulation générale
+E         événements=[('account', '', {}), ('submitted', 'O-REPOS-1', {}), ('accepted', 'O-REPOS-1', {})]
+E         journal=[('market', 'ok'), ('balance', None), ('positions', None), ('orders_list', 'ok'), ('create_order', 'slow:2'), ('order', 'ok'), ('fills', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok'), ('order', 'ok')]
+E         logs=['INFO solde Kalshi (external-api.demo.kalshi.co) : USD 250', 'INFO aucune position Kalshi', 'INFO ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.3000']
+E       assert []
+E        +  where [] = kind('cancel_order')
+E        +    where kind = <test_d032_renfort.Bench object at 0x7f751bed7e10>.kind
+
+tests/acceptance/test_d032_renfort.py:1199: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.kalshi:execution.py:194 solde Kalshi (external-api.demo.kalshi.co) : USD 250
+INFO     brotrading.kalshi:execution.py:217 aucune position Kalshi
+INFO     brotrading.kalshi:execution.py:532 ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.3000
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/acceptance/test_d032_renfort.py::test_m13_resolution_compares_the_client_order_id
+PASSED tests/acceptance/test_d032_renfort.py::test_m14_cancel_refused_by_kalshi_is_not_reported_done
+PASSED tests/acceptance/test_d032_renfort.py::test_m20_trace_at_start_engages_the_kill_switch
+PASSED tests/acceptance/test_d032_renfort.py::test_m21_sell_is_refused_after_an_unknown_status
+PASSED tests/acceptance/test_d032_renfort.py::test_m24_m25_orders_in_flight_count_for_the_long_only_rule
+PASSED tests/acceptance/test_d032_renfort.py::test_m26_fills_listed_after_canceled_are_counted
+PASSED tests/acceptance/test_d032_renfort.py::test_m07_duplicated_fills_beyond_the_quantity_do_not_close_the_order_early
+PASSED tests/acceptance/test_d032_renfort.py::test_m30_signatures_never_reach_the_output_or_the_log_even_in_debug
+PASSED tests/acceptance/test_d032_renfort.py::test_m32_kill_during_a_slow_gtc_post_cancels_the_order
+PASSED tests/acceptance/test_d032_renfort.py::test_m15_direct_submit_order_buy_under_kill_is_refused_by_the_adapter
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order[delai]
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_order_visible_four_seconds_later_is_followed_without_a_second_order[http500]
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_order_never_visible_is_an_unknown_status_after_the_window[delai]
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_order_never_visible_is_an_unknown_status_after_the_window[http500]
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on[connect_error]
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_connection_failure_is_rejected_at_once_then_trading_goes_on[connect_timeout]
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_found_by_paging_the_order_list
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m2_ack_of_another_order_is_resolved_by_its_client_order_id
+FAILED tests/acceptance/test_d032_renfort.py::test_m2_409_or_404_on_a_created_order_is_followed[409_found]
+FAILED tests/acceptance/test_d032_renfort.py::test_m2_409_or_404_on_a_created_order_is_followed[404_found]
+FAILED tests/acceptance/test_d032_renfort.py::test_m2_409_or_404_without_an_order_is_rejected_after_two_reads[409-HTTP 409]
+FAILED tests/acceptance/test_d032_renfort.py::test_m2_409_or_404_without_an_order_is_rejected_after_two_reads[404_lost-HTTP 404]
+FAILED tests/acceptance/test_d032_renfort.py::test_m3_flatten_sells_the_second_position_when_the_first_has_no_counterparty
+FAILED tests/acceptance/test_d032_renfort.py::test_m4a_resting_order_is_cancelled_at_stop_and_confirmed_by_a_read
+FAILED tests/acceptance/test_d032_renfort.py::test_m4a_order_still_resting_after_the_stop_is_reported
+FAILED tests/acceptance/test_d032_renfort.py::test_m4a_fill_just_before_the_stop_is_followed_then_caught_at_the_next_start
+FAILED tests/acceptance/test_d032_renfort.py::test_m4b_position_gap_at_start_is_critical_and_blocks_buys_on_that_market
+FAILED tests/acceptance/test_d032_renfort.py::test_m4c_sell_beyond_the_kalshi_position_is_refused_by_the_adapter
+FAILED tests/acceptance/test_d032_renfort.py::test_m4c_adapter_nets_sells_in_flight_and_refuses_the_opposite_side
+FAILED tests/acceptance/test_d032_renfort.py::test_m4c_refusals_also_hold_under_the_kill_switch
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m3_unreadable_positions_at_start_block_orders
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m7_resting_order_of_a_previous_session_is_named_and_left_alone
+FAILED tests/acceptance/test_d032_renfort.py::test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live[paper]
+FAILED tests/acceptance/test_d032_renfort.py::test_off_grid_price_is_refused_by_the_shape_rule_in_paper_as_in_live[live]
+FAILED tests/acceptance/test_d032_renfort.py::test_paper_start_warns_what_is_not_simulated
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m6_unreadable_exchange_index_is_a_clear_refusal
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m8_adapter_rejection_is_logged_once_as_a_warning
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m8_ioc_without_fill_is_logged_as_not_executed
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m11_fees_keep_the_precision_given_by_kalshi
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m12_unknown_status_critical_says_to_restart
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m1_kill_switch_posed_during_the_rate_limiter_wait_stops_the_buy
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m1_stop_during_the_rate_limiter_wait_is_not_an_unknown_status
+FAILED tests/acceptance/test_d032_renfort.py::test_m1_signing_failure_is_rejected_at_once
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m4_cancel_order_does_not_wait_for_the_delete
+FAILED tests/acceptance/test_d032_renfort.py::test_mineur_m4_cancel_all_orders_reaches_the_order_being_sent
+35 failed, 10 passed in 894.81s (0:14:54)
