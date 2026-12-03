@@ -116,8 +116,8 @@ log_level: INFO
 ```
 
 **Modifier la config** : changez la section qui existe déjà, ne collez pas un extrait en bas du
-fichier. Une clé de premier niveau (`venues:`, `risk:`, `tradingview:`…) ne doit apparaître qu'une fois :
-en double, la dernière l'emporte, sans message, et la première est perdue. Après chaque modification,
+fichier. Une clé (`venues:`, `risk:`, `tradingview:`…) ne doit apparaître qu'une fois à son niveau : en
+double, la config est refusée, avec la clé et la ligne en cause. Après chaque modification,
 `uv run brotrading config check` liste les plateformes activées.
 
 Les limites `risk` s'appliquent avant tout envoi, en papier comme en live :
@@ -234,7 +234,9 @@ Les aides de `BroStrategy` :
   - `self.research` : recherche web.
 
 Une exception dans un crochet est attrapée et comptée. À `risk.max_strategy_errors`, le kill switch se
-pose et la stratégie est suspendue. Écrivez les crochets en simple `def` dans le corps de la classe :
+pose et la stratégie est suspendue : elle n'envoie plus aucun ordre jusqu'au redémarrage, ventes
+comprises (seule la liquidation de `kill --flatten` passe). Écrivez les crochets en simple `def` dans le
+corps de la classe :
 une minuterie posée directement par `self.clock.set_timer` échappe à ce compte (passez par `every`).
 
 Passez vos ordres par ces aides. Le chemin direct `Strategy.submit_order` de NautilusTrader contourne
@@ -594,7 +596,8 @@ mesure.
 
 ## Kill switch
 
-Premier geste : **Ctrl+C** dans la console du bot, qui l'arrête proprement (ordres au repos annulés).
+Premier geste : **Ctrl+C** dans la console du bot, qui l'arrête proprement (ordres au repos et ordres
+en vol de la stratégie annulés).
 
 Pour bloquer les ordres sans arrêter le bot, ouvrez une **autre** fenêtre PowerShell, allez dans le
 dossier du projet (`cd C:\…\BroTrading`), puis :
@@ -608,7 +611,8 @@ uv run brotrading unkill
 Si vous utilisez `BROTRADING_HOME`, posez-la aussi dans cette console : sinon le kill switch part dans
 un autre dossier de données, sans effet sur le bot.
 
-- `kill` : plus aucun nouvel ordre, et les ordres ouverts sont annulés. Le bot continue de tourner, et
+- `kill` : plus aucun achat, et les ordres ouverts sont annulés ; les ventes qui réduisent une position
+  restent permises. Le bot continue de tourner, et
   relit le kill switch chaque seconde.
 - `kill --flatten` : en plus, liquidation des positions prises par BroTrading (celles de son registre),
   par tranches sous le plafond par ordre. Ce que vous avez acheté vous-même sur la plateforme n'est ni

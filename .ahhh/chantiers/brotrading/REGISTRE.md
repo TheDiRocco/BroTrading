@@ -83,6 +83,7 @@
 | D-037 | D | Suites de la relecture du lot 7a : webhook borné (16 connexions, délai total, 16 Kio d'en-têtes), port réutilisable sous POSIX et exclusif sous Windows, réponses JSON sans écho, alertes visant une stratégie sans name livrées, TA avec recul commun et un seul nouvel essai, recherche bornée et Firecrawl local sans proxy, secrets validés et masqués, coffre en panne sans plantage | acceptée par délégation ; oracles gelés | 2026-12-03 |
 | D-038 | D | Suites de la relecture du lot 7b : question de probe kalshi hors de la boucle asyncio et Ctrl+C traité, --deep plafonné à 10 USD et en un essai, pairs vide sans trace, ordre post_only, création ambiguë retrouvée, marché absent de la démo, virgule décimale, has_secret par l'environnement, sorties masquées, garde httpx en plus | acceptée par délégation ; oracle gelé | 2026-12-03 |
 | D-039 | D | Tests de D-032 : retrait des cas IT-20 `timeout_lost`/`500_lost` accepté (relecture isolée) ; oracle gelé faux `test_m1_signing_failure_is_rejected_at_once` corrigé par la version stricte du relecteur ; docstring d'IT-20 alignée sur D-032 | acceptée par délégation ; relecture isolée : acceptée avec réserves | 2026-12-03 |
+| D-040 | D | Suites de l'audit final : prix miroir Kalshi en Decimal (régression de D-036 D), délai d'arrêt 90 s, clés YAML en double refusées, Ctrl+C aux invites, messages du kill alignés, une seule liste de dollars, stratégie suspendue muette, ordres en vol annulés à l'arrêt, code mort retiré ; renforts dans les vérifications, CI 150 min, geste Polymarket, limites documentées | acceptée par délégation ; oracle gelé avant le code | 2026-12-03 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1337,3 +1338,17 @@ Verdict : **aucun affaiblissement**.
 - **Constat** : un mutant qui retire `_halted` de `_unknown` (`venues/kalshi/execution.py`) survit : aucun test ne tente un nouvel ordre Kalshi après un statut inconnu, dans la même session ; l'état final (`final()`, `kalshi_net()`) n'est pas vérifié dans ce cas.
 - **Atténuation actuelle** : le kill switch est posé au statut inconnu (testé) et refuse tout achat ; seule une vente resterait permise par la règle du kill switch.
 - **À faire** : un cas du renfort Kalshi qui, après un statut inconnu, tente un achat puis une vente et vérifie qu'aucun envoi n'atteint la doublure, plus l'état final.
+
+### D-040 · Suites de l'audit final (P7) · acceptée par délégation · 2026-12-03T12:03Z
+- **Origine** : audit final indépendant (`preuves/p7/audit_final.md`) : pas prêt à `0f74f2a` (B-1 bundle périmé, B-2 oracle faux de D-032 → D-039) ; 6 majeurs, 16 mineurs.
+- **Code** (agent en worktree, oracle d'abord : `9d557f0` oracle seul, `788201c` code, `5d16019` preuves ; fusion `1783d55`) :
+  - M-1 : prix miroir NON (Kalshi) calculé en `Decimal`, ramené à la précision (vers le bas pour le prix acheteur, vers le haut pour le vendeur) ; décimales d'un prix jugées sur `round(price, 12)` : le bruit de flottant passe, 0,30004 reste refusé ;
+  - M-4 : `STOP_TIMEOUT_SECS` = 90 s (30 s d'après-arrêt + 30 s de déconnexion de Polymarket + 30 s de marge) ;
+  - m-1 : clé YAML en double refusée (clé et ligne nommées) ; m-2 : Ctrl+C ou fin d'entrée à l'invite `LIVE` et à `wallet import` : message, code 1, sans trace ; m-3 : messages du kill alignés sur le README ;
+  - m-5 : une seule liste de dollars (USD, USDC, USDT, PUSD) : PYUSD et USDS ne comptent plus comme un dollar (choix prudent) ;
+  - m-6 : une stratégie suspendue n'envoie plus rien, ventes comprises ; seule la liquidation de `kill --flatten` passe ;
+  - m-7 : l'annulation à l'arrêt vise aussi les ordres en vol ; m-16 : `PendingVenueSpec` et `_secret_hint` retirés.
+- **Oracle** : `tests/acceptance/test_d040_renfort.py` (29 tests ; doublures `fake_d040.py`, `kalshi_d040.py`) : 25 rouges sur `e35fcb3` pour le défaut visé, 4 gardes ; vert 29/29, trois courses ; non-régression de 17 fichiers (`preuves/p7/rouge_d040.txt`, `vert_d040.txt`).
+- **Par l'auteur** : M-2 (chaque renfort ajouté à la vérification de son item, donc à `verify.py` et à la CI ; CI 150 min) ; M-3 (geste E5 de GESTES_PROD, stratégie `examples/strategies/essai_ordre.py` essayée en papier sur FAKE) ; M-5 et M-6 (limites du README, épinglage du programme JUPPRED au premier achat réel) ; m-14 (GESTES_PROD §R) ; README aligné sur D-040.
+- **Restent ouverts (risques résiduels du rapport final)** : m-4, m-8 à m-13, m-15 ; M-5 (programme JUPPRED non épinglé) ; M-6 (frais Solana hors PnL) ; O-135 ; un test de D-036 B observé instable en papier sur le code d'avant D-040 (2 rouges sur 6 sur `e35fcb3`, 6 verts sur 6 avec D-040).
+- **Coût de retour** : faible (local à `base.py`, `config.py`, `cli.py`, `node.py`, `risk.py`, `venues/`).

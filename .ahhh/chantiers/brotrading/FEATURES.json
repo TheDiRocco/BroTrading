@@ -269,6 +269,24 @@
       "chemin": "tests/fixtures/kalshi/kalshi_d032.py",
       "sha256": "4e5036289f6abcd4f0c117fc2fe74dba340fcd408e907171b32ee58978900bc7",
       "gele": "2026-12-03 (D-032, doublure neuve, cafdc04)"
+    },
+    {
+      "item": "IT-05, IT-20",
+      "chemin": "tests/acceptance/test_d040_renfort.py",
+      "sha256": "6cd87f03c48407c311e3b30cd71f49fd81389fa64a011c640d18791f543009e0",
+      "gele": "2026-12-03 (D-040, 9d557f0, avant le code ; 29 tests, 25 rouges, 4 gardes)"
+    },
+    {
+      "item": "IT-05",
+      "chemin": "tests/fixtures/fake/fake_d040.py",
+      "sha256": "7d090b781e78dda7f3db86cd04de0414e478592534fc5b37d015500e7187ee32",
+      "gele": "2026-12-03 (D-040, doublure neuve)"
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/fixtures/kalshi/kalshi_d040.py",
+      "sha256": "aa47c3858eada7b3d3c192fd1888f5af7c71db6bc2773d742024e851ae7ea325",
+      "gele": "2026-12-03 (D-040, doublure neuve)"
     }
   ],
   "items": [
@@ -368,7 +386,8 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it05_risk.py -q",
         "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
-        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q"
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d040_renfort.py -q"
       ],
       "statut": "passing",
       "bloque_par": null,
