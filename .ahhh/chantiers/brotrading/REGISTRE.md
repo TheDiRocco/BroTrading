@@ -63,6 +63,8 @@
 | D-022 | D | Renfort des oracles du lot 2 et des survivants de D-020 (`test_d022_renfort_lot2.py`), gelé avant le code | acceptée par délégation | 2026-12-03 |
 | D-023 | D | Lot 4 : schéma `venues.jupiter_predict`, instruments BinaryOption `<marketId>-YES/NO.JUPPRED`, achat en USD, vente en contrats, suivi par statut et historique, aucune resoumission | acceptée par délégation | 2026-12-03 |
 | O-077 à O-090 | O | Pré-mortem du lot 4 (Jupiter Prediction) : 14 causes d'échec | accommodées (O-088 et O-090 non accommodées localement) | 2026-12-03 |
+| D-024 | D | Renfort des lots 2 et 3 : deux fichiers d'oracles gelés avant les correctifs, un ordre à la fois visible, statut inconnu après tout envoi, trace `inflight/`, ventes permises sous kill au comptant, inspection de la transaction | acceptée par délégation | 2026-12-03 |
+| O-091 à O-108 | O | Relectures du lot 3 (3 bloquants, 4 majeurs, 11 mineurs, 10 survivants) et des correctifs du lot 2 (5 majeurs, 7 mineurs, 10 survivants) | à corriger (D-024) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
@@ -841,3 +843,47 @@ Question : « dans 3 mois, le bot a perdu de l'argent sur Jupiter Prediction, ou
 | O-088 | Doublure fidèle à la spec bêta mais pas à l'API réelle (clés `true`/`false` contre `yes`/`no` du carnet, sens de `Failed`, 404 précoce du statut) | Lecture de `yes_dollars`/`no_dollars`, présents dans la spec et la doc ; preuve réelle par un premier achat de 5 USD, geste de l'humain. **Non accommodée localement** : le proxy refuse `api.jup.ag` | — (GESTES_PROD) |
 | O-089 | Papier impossible sur une option binaire achetée en USD | Essai du 2026-12-03 : 10 USD → 23,81 contrats à 0,42 dans le Sandbox au comptant ; papier en USDC | IT-09 (achat puis vente en papier) |
 | O-090 | Marché résolu gagnant jamais encaissé | **Non accommodée** dans ce lot : l'encaissement (`claim`) se fait dans jup.ag ; écrit dans le README (lot 8) | — |
+
+## Relectures indépendantes du lot 3 et des correctifs du lot 2 (rapports reçus à 2026-12-03T01:13Z et 01:19Z)
+
+Verdicts :
+- **lot 3** (Jupiter Swap, `7753461`) : « non conforme ». Trois bloquants, quatre majeurs, onze mineurs ; 10 mutants survivants sur 17. Rapport : scratchpad de la session, `review_lot3.md`.
+- **correctifs du lot 2** (`7fbd9c8`) : « conforme avec réserves ». Aucun bloquant, cinq majeurs (N1 à N5), sept mineurs (N6 à N12) ; 10 mutants survivants sur 24 lancés (M25 à M28 non terminés). Rapport : `review_lot2_fix.md`, scripts sous `review-lot2-fix/`.
+
+### D-024 · Renfort des lots 2 et 3 avant la suite · acceptée par délégation · 2026-12-03T01:32Z
+- **Constat** : les deux relectures trouvent des chemins réalistes où une seule intention part en plusieurs swaps (B1 à B3), où le wallet signe une transaction qu'il n'a pas inspectée (M1), et où `kill --flatten` ne liquide jamais en live (M4 = N1). Ces défauts touchent R-001 (perte d'argent réel) : ils passent avant Kalshi et Polymarket, qui réutiliseraient les mêmes schémas.
+- **Décision** :
+  - deux nouveaux fichiers d'oracles, sans toucher aux oracles gelés : `tests/acceptance/test_d024_renfort_lot3.py` (Jupiter Swap, et la parité JUPPRED quand elle s'applique) et `tests/acceptance/test_d024_renfort_lot2.py` (stratégies, risque, journal) ;
+  - les doublures gelées ne changent pas : les cas nouveaux passent par des sous-classes définies dans les fichiers d'oracles ;
+  - chaque fichier est écrit d'abord, montré rouge sur le code actuel, puis gelé (sha256 dans `FEATURES.json`, ajouté à la vérification de IT-04 à IT-08 et IT-10) ;
+  - les correctifs suivent, en deux chantiers aux fichiers disjoints : adaptateurs Jupiter et JUPPRED (`venues/jupiter*/`, `config.py`, `markets.py`) d'un côté ; stratégies, risque, journal, nœud (`strategies/`, `risk.py`, `logs.py`, `node.py`, `cli.py`) de l'autre.
+- **Lignes de conduite fixées ici** :
+  - **un ordre à la fois, visible** : un adaptateur live accepte l'ordre dès sa prise en charge (identifiant provisoire), refuse net un second ordre tant que le premier est en vol, et les stratégies intégrées comptent aussi les ordres en vol ;
+  - **après l'envoi, jamais de rejet net** : dès le premier `/execute`, toute issue qui n'est pas un succès lisible ou un échec certain (non diffusé, ou atterri en échec) passe par le statut inconnu (kill switch, CRITICAL) ; après un premier envoi ambigu, seul un succès conclut ;
+  - **une trace durable avant l'envoi** : `<données>/inflight/<plateforme>.json` (requestId, signature si connue, ordre, heure), effacée à l'issue connue ; présente au démarrage, elle pose le kill switch avec un CRITICAL ;
+  - **sous kill switch, un adaptateur au comptant laisse passer les ventes** (elles ne peuvent que réduire une position tenue) ; il refuse toujours les achats, et tout ordre après un statut inconnu ;
+  - **inspection de la transaction avant signature** : toute instruction qui reçoit le wallet doit viser un programme connu (Compute Budget, System, ATA, Token, Token-2022, Memo, Jupiter v6, moteur JupiterZ, plus `venues.jupiter.extra_programs`) ; virements System et créations de compte payés par le wallet bornés (montant d'entrée en SOL, plus 0,01 SOL) ; `Approve`, `SetAuthority` et `CloseAccount` vers un tiers refusés ;
+  - **limite admise (JUPPRED)** : le programme de Jupiter Prediction n'est pas documenté (seul l'émetteur Forecast l'est). L'adaptateur applique les bornes System et Token, journalise les programmes vus, et ne peut pas refuser un programme inconnu. Le reste du risque (un programme appelé qui détourne la signature) est couvert seulement par la confiance TLS en `api.jup.ag`. La simulation avant signature (`simulateTransaction`) est la vraie parade : travail futur, noté au rapport final ;
+  - **liquidation** : trois rejets de suite sur un instrument arrêtent la liquidation de cet instrument avec un CRITICAL « liquidation impossible : <raison> ».
+- **Coût de retour** : moyen. Les correctifs touchent le chemin d'exécution ; chaque comportement est tenu par un oracle nommé ci-dessous.
+
+| Id | Source | Constat | Traitement | Oracle |
+|---|---|---|---|---|
+| O-091 | lot 3 B1 | Ordre en vol invisible : plusieurs swaps pour une intention | Accepté dès la prise en charge, second ordre refusé net, stratégies intégrées comptent `orders_inflight_count()` | D-024 lot 3 (`/execute` lent : un swap) |
+| O-092 | lot 3 B2 | Réponse « définitive » crue après un envoi ambigu | Seul un succès conclut après un envoi ambigu ; sinon statut inconnu | D-024 lot 3 (`timeout`→`failed:-2003`, `500`→`400`) |
+| O-093 | lot 3 B3 | Exception après l'envoi classée « avant envoi » | Marque « envoyé » avant le premier `/execute` ; après elle, toute exception passe par le statut inconnu ; référence locale au client HTTP | D-024 lot 3 (montant illisible après succès) |
+| O-094 | lot 3 M1 | Transaction signée sans inspection | Inspection des instructions (programmes connus, bornes System et Token) ; JUPPRED : bornes seulement (limite admise ci-dessus) | D-024 lot 3 (virement de 1 SOL ajouté : refus) |
+| O-095 | lot 3 M2 | Échec on-chain connu, 429 ou code pré-envoi non listé posent le kill switch | `Failed` avec signature et code programme positif, et -1007, -4, -5 : définitifs au premier envoi ; 429 persistant sur `/execute` au premier envoi : rien n'est parti, rejet sans kill | D-024 lot 3 (`failed:6001`, 429 ×8) |
+| O-096 | lot 3 M3 | Arrêt pendant `/execute` : ni kill, ni trace, ordres envoyés après l'arrêt | Trace `inflight/`, refus après la demande d'arrêt, ordre en vol à l'arrêt = statut inconnu | D-024 lot 3 (arrêt pendant un `/execute` long, puis redémarrage) |
+| O-097 | lot 3 M4, lot 2 N1 | `kill --flatten` ne liquide jamais en live ; boucle de rejets sans fin | Ventes permises sous kill dans les adaptateurs au comptant ; trois rejets de suite arrêtent la liquidation d'un instrument (CRITICAL) | D-024 lot 3 (vente envoyée) et lot 2 (abandon après trois rejets) |
+| O-098 | lot 3 m1, M17 | `x-ratelimit-reset` ignoré, `Retry-After` non réellement testé | `x-ratelimit-reset` lu (horodatage Unix), `Retry-After` en repli ; partagé avec JUPPRED | D-024 lot 3 (reset à +3 s ; `Retry-After: 3`) |
+| O-099 | lot 3 m2, m5, m10, m11 | Signature `1111…` des routes RFQ ; soldes en flottant ; tâches non attendues ; raison de rejet non masquée pour le journal Rust | Signature par défaut écartée ; `Money` depuis la chaîne ; tâches attendues à la déconnexion ; raisons masquées avant Nautilus | D-024 lot 3 (solde à 9 décimales exact) |
+| O-100 | lot 3 m3, m8, m9 | Une seule resoumission ; fill aux montants cotés ; débit jusqu'à 50 req/s sans avertissement | Gardés (contrat D-021), écrits au README ; avertissement au-delà de 1 req/s ; relecture des soldes après chaque fill | — (README, lot 8) |
+| O-101 | lot 3 m4 | O-059 sans test | Gelé : RPC en panne au démarrage, aucun `/order` | D-024 lot 3 |
+| O-102 | lot 3 m6, m7 | Devise Nautilus écrasée, mint en double, `markets` propose un jeton non vérifié | Symbole déjà connu de Nautilus (hors SOL et USDC intégrés) ou mint en double : config refusée ; `markets` préfère `isVerified` et refuse une clé qui masque un jeton intégré | D-024 lot 3 |
+| O-103 | lot 3 mutants M01 à M11, M17 | 10 survivants | Un cas par mutant dans le renfort lot 3 | D-024 lot 3 |
+| O-104 | lot 2 N2 | `logging.basicConfig()` d'une stratégie affiche les secrets en clair | Masquage à la création de l'enregistrement (`setLogRecordFactory` : message, arguments et trace) | D-024 lot 2 |
+| O-105 | lot 2 N3, N7, N8 | Réentrance d'un crochet hors cadre ; minuteries et formes de crochets non encadrées | Réentrance encadrée (suspension et `try`), annulations hors du `except` ; minuteries : aide encadrée et doc ; formes rares : doc | D-024 lot 2 |
+| O-106 | lot 2 N4, N5 | PnL du jour : latent mesuré depuis le coût d'achat ; papier et live partagent le même fichier | Référence du latent remise à la marque du jour au changement de jour ; un fichier de PnL par mode | D-024 lot 2 |
+| O-107 | lot 2 N6, N10, N11 | `positions.json` corrompu écrasé en silence ; SIGTERM précoce et SIGHUP ; poussière d'arrondi après `close` | Fichier mis de côté, kill switch en live, valeurs non finies refusées ; gestionnaires posés dès `run_node`, SIGHUP traité ; `position − en vol` arrondi avant l'arrondi vers zéro | D-024 lot 2 |
+| O-108 | lot 2 N9, N12, mutants M06, M07, M10, M11, M12, M18, M19, M21, M22, M23 | Plafond contourné par le chemin direct ; limites de la liquidation ; 10 survivants | N9, N12 : README (lot 8) et pré-mortem des lots 5 et 6 ; un cas par mutant dans le renfort lot 2 | D-024 lot 2 |

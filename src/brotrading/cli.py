@@ -413,7 +413,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.set_defaults(func=cmd_wallet_forget)
 
     p = sub.add_parser("markets", help="cherche ce qu'on peut trader sur une plateforme")
-    p.add_argument("venue", help="plateforme (jupiter)")
+    p.add_argument("venue", help="plateforme (jupiter, jupiter-predict)")
     p.add_argument("query", help="symbole, nom ou adresse")
     p.set_defaults(func=cmd_markets)
 

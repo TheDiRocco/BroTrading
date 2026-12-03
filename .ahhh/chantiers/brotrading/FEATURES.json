@@ -304,10 +304,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it09_jupiter_predict_data.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "pytest tests/acceptance/test_it09_jupiter_predict_data.py : 12 passed (2026-12-03 ~01:20Z) ; verify --full à suivre",
+      "maj": "2026-12-03T01:31Z"
     },
     {
       "id": "IT-10",
@@ -317,10 +317,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it10_jupiter_predict_exec.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "pytest tests/acceptance/test_it10_jupiter_predict_exec.py : 20 passed in 395.52s (2026-12-03 01:31Z) ; verify --full à suivre",
+      "maj": "2026-12-03T01:31Z"
     },
     {
       "id": "IT-11",

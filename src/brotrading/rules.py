@@ -101,9 +101,13 @@ class JupiterRules(VenueRules):
 class JupiterPredictRules(VenueRules):
     venue = "JUPPRED"
     order_types = ("MARKET",)
+    quote_buys = True
+    base_buys = False
 
     def venue_check(self, shape: OrderShape, order_type: str, side: str) -> Verdict:
         if side == "BUY":
+            if shape.quantity is not None and shape.quote_quantity is None:
+                return refused(CODE, "JUPPRED : un achat s'exprime en USD (take_usd ou buy_quote)")
             usd = shape.notional_usd if shape.notional_usd is not None else shape.quote_quantity
             if usd is None or usd < JUPPRED_MIN_BUY_USD:
                 return refused(CODE, f"JUPPRED : un achat engage au moins {JUPPRED_MIN_BUY_USD:g} USD")

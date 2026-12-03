@@ -44,6 +44,19 @@ JUPITER_BUILTIN_TOKENS = {
 }
 
 
+def _check_rpc_url(value: str) -> str:
+    """URL d'un RPC Solana, sans clé (une clé se range dans le coffre : `solana_rpc_url`)."""
+    lowered = value.lower()
+    if not lowered.startswith(("https://", "http://")):
+        raise ValueError("URL http(s) attendue")
+    if any(marker in lowered for marker in ("api-key=", "api_key=", "apikey=", "token=", "key=")):
+        raise ValueError(
+            "cette URL contient une clé : ne la mettez pas dans la config, rangez-la avec "
+            "la variable BROTRADING_SOLANA_RPC_URL ou `brotrading secret set solana_rpc_url`"
+        )
+    return value
+
+
 class JupiterToken(_Strict):
     mint: str
     decimals: int = Field(ge=0, le=16)
@@ -84,15 +97,7 @@ class JupiterVenue(_Strict):
     @field_validator("rpc_url")
     @classmethod
     def _rpc_url(cls, value: str) -> str:
-        lowered = value.lower()
-        if not lowered.startswith(("https://", "http://")):
-            raise ValueError("URL http(s) attendue")
-        if any(marker in lowered for marker in ("api-key=", "api_key=", "apikey=", "token=", "key=")):
-            raise ValueError(
-                "cette URL contient une clé : ne la mettez pas dans la config, rangez-la avec "
-                "la variable BROTRADING_SOLANA_RPC_URL ou `brotrading secret set solana_rpc_url`"
-            )
-        return value
+        return _check_rpc_url(value)
 
     @model_validator(mode="after")
     def _pairs(self) -> JupiterVenue:
@@ -128,8 +133,38 @@ class JupiterVenue(_Strict):
         return JUPITER_BUILTIN_TOKENS[symbol]
 
 
+_MARKET_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
 class JupiterPredictVenue(_Strict):
+    """Marché de prédiction de Jupiter (D-023). Chaque `marketId` donne `<id>-YES` et `<id>-NO`."""
+
     enabled: bool = False
+    markets: list[str] = Field(default_factory=list)
+    poll_secs: float = Field(5, ge=0.2, le=3600)
+    max_requests_per_sec: float | None = Field(None, gt=0, le=50)
+    rpc_url: str = "https://api.mainnet-beta.solana.com"
+    fill_timeout_secs: float = Field(60, ge=1, le=3600)
+
+    @field_validator("markets")
+    @classmethod
+    def _markets(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        for market in value:
+            if not _MARKET_ID.fullmatch(market):
+                raise ValueError(
+                    f"marché « {market} » : identifiant `marketId` attendu (lettres, chiffres, _ et -, "
+                    "64 au plus ; `brotrading markets jupiter-predict <recherche>` les donne)"
+                )
+            if market in seen:
+                raise ValueError(f"marché « {market} » en doublon")
+            seen.add(market)
+        return value
+
+    @field_validator("rpc_url")
+    @classmethod
+    def _rpc_url(cls, value: str) -> str:
+        return _check_rpc_url(value)
 
 
 class KalshiVenue(_Strict):
@@ -364,6 +399,7 @@ venues:
     enabled: false
   jupiter_predict:
     enabled: false
+    markets: []              # identifiants de marché : `brotrading markets jupiter-predict <recherche>`
   kalshi:
     enabled: false
     environment: demo        # demo ou production (production : seulement en live)

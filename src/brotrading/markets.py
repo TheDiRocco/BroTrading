@@ -2,6 +2,10 @@
 
 Jupiter : Tokens V2 `/search` (symbole, nom ou mint) ; affiche symbole, nom, mint et décimales,
 puis l'extrait de config à coller pour trader le jeton contre USDC.
+
+Jupiter Prediction : `/events/search`, puis les marchés de chaque événement ; affiche `marketId`,
+statut, prix d'achat et de vente des deux côtés, puis l'extrait de config et les instruments. La clé
+d'API est exigée : sans elle, rien n'est appelé.
 """
 
 from __future__ import annotations
@@ -10,7 +14,7 @@ import asyncio
 import re
 from collections.abc import Callable
 
-SUPPORTED = ("jupiter",)
+SUPPORTED = ("jupiter", "jupiter-predict")
 MAX_RESULTS = 10
 
 
@@ -29,11 +33,77 @@ async def _search_jupiter(query: str, api_key: str | None) -> list[dict]:
         await http.aclose()
 
 
+async def _search_predict(query: str, api_key: str) -> list[tuple[dict, list[dict]]]:
+    from brotrading.venues.jupiter_predict.http import PredictHttp
+
+    http = PredictHttp(api_key)
+    try:
+        found = []
+        for event in (await http.search_events(query))[:MAX_RESULTS]:
+            markets = event.get("markets")
+            if not isinstance(markets, list) or not markets:
+                markets = await http.event_markets(str(event.get("eventId", "")))
+            found.append((event, [m for m in markets if isinstance(m, dict)]))
+        return found
+    finally:
+        await http.aclose()
+
+
+def _usd(pricing: dict, key: str) -> str:
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        return f"{(Decimal(int(pricing[key])) / Decimal(1_000_000)).normalize():f}"
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        return "?"
+
+
+def _run_predict(query: str, api_key: str, out: Callable[[str], None]) -> int:
+    from brotrading.venues.jupiter.http import JupiterError
+    from brotrading.venues.jupiter_predict.instruments import instrument_id
+
+    try:
+        found = asyncio.run(_search_predict(query, api_key))
+    except JupiterError as exc:
+        out(f"erreur : recherche Jupiter Prediction impossible : {exc}")
+        return 1
+    if not found:
+        out(f"aucun événement Jupiter Prediction pour « {query} »")
+        return 0
+    out(f"Marchés Jupiter Prediction pour « {query} » (prix en USD par contrat, achat / vente) :")
+    tradable: list[str] = []
+    for event, markets in found:
+        meta = event.get("metadata") if isinstance(event.get("metadata"), dict) else {}
+        out(f"  {meta.get('title') or event.get('eventId')} ({event.get('eventId')})")
+        for market in markets:
+            market_id = str(market.get("marketId", ""))
+            pricing = market.get("pricing") if isinstance(market.get("pricing"), dict) else {}
+            status = str(market.get("status", "?"))
+            out(
+                f"    {market_id:<16} {status:<9} OUI {_usd(pricing, 'buyYesPriceUsd')} / "
+                f"{_usd(pricing, 'sellYesPriceUsd')}  NON {_usd(pricing, 'buyNoPriceUsd')} / "
+                f"{_usd(pricing, 'sellNoPriceUsd')}  {str(market.get('title', ''))[:60]}"
+            )
+            if status == "open" and market_id and market_id not in tradable:
+                tradable.append(market_id)
+    if tradable:
+        shown = tradable[:MAX_RESULTS]
+        out("")
+        out("Pour trader ces marchés ouverts, ajoutez dans brotrading.yaml :")
+        out("  venues:")
+        out("    jupiter_predict:")
+        out("      enabled: true")
+        out(f"      markets: [{', '.join(shown)}]")
+        out(f"Instruments : {', '.join(instrument_id(m, side) for m in shown for side in (True, False))}")
+        out("Un achat engage au moins 5 USD ; un marché gagnant s'encaisse dans jup.ag.")
+    return 0
+
+
 def run(venue: str, query: str, out: Callable[[str], None]) -> int:
-    from brotrading.secrets import JUPITER_API_KEY, SecretStore, SecretStoreError
+    from brotrading.secrets import JUPITER_API_KEY, SecretStore, SecretStoreError, env_name
     from brotrading.venues.jupiter.http import JupiterError
 
-    venue = venue.lower()
+    venue = venue.lower().replace("_", "-")
     if venue not in SUPPORTED:
         out(f"erreur : `markets {venue}` n'est pas encore disponible (plateformes : {', '.join(SUPPORTED)})")
         return 2
@@ -41,6 +111,14 @@ def run(venue: str, query: str, out: Callable[[str], None]) -> int:
         secret = SecretStore().get(JUPITER_API_KEY)
     except SecretStoreError:
         secret = None
+    if venue == "jupiter-predict":
+        if secret is None:
+            out(
+                f"erreur : la clé d'API Jupiter est exigée (variable {env_name(JUPITER_API_KEY)} ou "
+                f"`brotrading secret set {JUPITER_API_KEY}` ; clé gratuite sur portal.jup.ag)"
+            )
+            return 2
+        return _run_predict(query, secret.get_secret_value(), out)
     try:
         found = asyncio.run(_search_jupiter(query, secret.get_secret_value() if secret else None))
     except JupiterError as exc:
