@@ -2,7 +2,9 @@
 
 Un seul `LiveNode` par processus. En papier, l'exécution est celle du simulateur (Sandbox), sans
 réconciliation ni délai d'arrêt. `--duration` arrête proprement le nœud après ce nombre de secondes ;
-sinon il tourne jusqu'à Ctrl+C.
+sinon il tourne jusqu'à Ctrl+C. L'arrêt attend au plus `STOP_TIMEOUT_SECS` : de quoi couvrir le délai
+d'après-arrêt puis la déconnexion des clients les plus lents (Polymarket en live : 30 s et 30 s), avec une
+marge (D-040, M-4).
 
 SIGTERM et SIGHUP (POSIX), ou Ctrl+Pause (Windows, SIGBREAK), arrêtent proprement à tout moment du
 lancement : reçus avant que le nœud tourne, ils sont notés et le lancement s'arrête là (O-107).
@@ -42,13 +44,18 @@ from brotrading.signals import SignalHub
 from brotrading.signals.ta import TaProvider
 from brotrading.strategies.base import BroServices
 from brotrading.venues import VenueContext, preflight
+from brotrading.venues.polymarket import TIMEOUT_SECS as POLYMARKET_STOP_SECS
 
 if TYPE_CHECKING:
     from brotrading.app import Prepared
     from brotrading.modes import ModeDecision
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
-STOP_TIMEOUT_SECS = 30
+# Délai d'après-arrêt puis délai de déconnexion les plus longs posés sur le constructeur du nœud (Polymarket
+# en live, `with_delay_post_stop_secs` et `with_timeout_disconnection_secs` ; 10 s chacun par défaut chez
+# Nautilus), plus une marge : l'arrêt par `--duration` n'est jamais coupé avant la déconnexion des clients.
+STOP_MARGIN_SECS = 30
+STOP_TIMEOUT_SECS = 2 * POLYMARKET_STOP_SECS + STOP_MARGIN_SECS
 NAUTILUS_LOG_SPEC = "stdout=Warn;is_colored=false"
 
 log = logging.getLogger("brotrading")
@@ -194,6 +201,10 @@ def _stop_signals() -> list[int]:
     return [getattr(signal, name) for name in names if hasattr(signal, name)]
 
 
+class StopTimeout(Exception):
+    """Le nœud ne s'est pas arrêté dans `STOP_TIMEOUT_SECS` après la fin de `--duration`."""
+
+
 class _StopFlag:
     """Signal d'arrêt reçu hors de la boucle du nœud : noté seulement (rien d'autre dans un gestionnaire)."""
 
@@ -276,7 +287,10 @@ async def _run(node, duration: float | None, flag: _StopFlag, before_stop=None) 
             return
         log.info("durée atteinte (%g s) : arrêt du nœud", duration)
         stop()
-        await asyncio.wait_for(task, STOP_TIMEOUT_SECS)
+        try:
+            await asyncio.wait_for(task, STOP_TIMEOUT_SECS)
+        except TimeoutError:
+            raise StopTimeout from None
     finally:
         stopping()
         if timer is not None:
@@ -406,6 +420,14 @@ def _run_services(
         asyncio.run(_run(node, duration, flag, webhook.stop_accepting if webhook is not None else None))
     except KeyboardInterrupt:
         log.info("arrêt demandé (Ctrl+C)")
+    except StopTimeout:
+        log.error(
+            "le nœud ne s'est pas arrêté dans les %d s prévues : arrêt interrompu, déconnexion des "
+            "plateformes non garantie ; vérifiez vos ordres sur les plateformes",
+            STOP_TIMEOUT_SECS,
+        )
+        log.info("arrêt après erreur")
+        return EXIT_ERROR
     except Exception as exc:
         log.error("le nœud s'est arrêté sur une erreur : %s: %s", type(exc).__name__, exc)
         log.debug("détail", exc_info=True)

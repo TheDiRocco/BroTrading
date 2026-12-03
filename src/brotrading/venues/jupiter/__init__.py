@@ -1,7 +1,8 @@
 """Plateforme Jupiter Swap (lot 3, IT-07 et IT-08).
 
 - Papier : cotations réelles de Jupiter (sans clé), exécution simulée par le Sandbox de Nautilus,
-  crédité dans la monnaie de cotation des paires (O-060).
+  crédité dans la monnaie de cotation des paires (O-060), si elle compte comme un dollar
+  (`brotrading.risk.USD_LIKE`, la seule liste, D-040 m-5) : sinon le solde de départ est nul.
 - Live : exécution signée par le wallet Phantom (clé Solana du coffre), état du compte par RPC.
 """
 
@@ -11,6 +12,7 @@ import logging
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from brotrading.risk import USD_LIKE
 from brotrading.secrets import JUPITER_API_KEY, SOLANA_KEY, SOLANA_RPC_URL
 from brotrading.venues.jupiter.instruments import VENUE, pairs
 
@@ -18,7 +20,6 @@ if TYPE_CHECKING:
     from brotrading.venues import VenueContext
 
 log = logging.getLogger("brotrading.jupiter")
-USD_LIKE = {"USDC", "USDT", "USD", "PYUSD", "USDS"}
 
 
 def _secret(ctx: VenueContext, name: str) -> str | None:
@@ -114,7 +115,8 @@ class JupiterVenueSpec:
             for token in (pair.base, pair.quote):
                 if token.symbol in balances:
                     continue
-                amount = balance if token is pair.quote and token.symbol in USD_LIKE else Decimal(0)
+                dollar = token is pair.quote and token.symbol.upper() in USD_LIKE
+                amount = balance if dollar else Decimal(0)
                 balances[token.symbol] = Money(float(amount), currency(token))
         return builder.add_simulated_exec_client(
             VENUE,

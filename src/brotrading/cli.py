@@ -113,10 +113,23 @@ def cmd_strategies_list(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+class InputCancelled(Exception):
+    """Saisie interrompue au clavier (Ctrl+C) ou entrée fermée (Ctrl+D, Ctrl+Z) : rien n'est fait."""
+
+
 def _read_key(prompt: str) -> str:
-    if sys.stdin is not None and sys.stdin.isatty():
-        return getpass.getpass(prompt)
-    return sys.stdin.readline() if sys.stdin is not None else ""
+    try:
+        if sys.stdin is not None and sys.stdin.isatty():
+            return getpass.getpass(prompt)
+        return sys.stdin.readline() if sys.stdin is not None else ""
+    except (KeyboardInterrupt, EOFError):
+        raise InputCancelled from None
+
+
+def _cancelled(what: str) -> int:
+    _out("")  # l'invite reste ouverte (« ^C ») : le message part sur sa propre ligne
+    _err(f"{what} annulé : rien n'a été envoyé ni rangé.")
+    return EXIT_ERROR
 
 
 def _env_override_note(name: str, label: str) -> None:
@@ -145,6 +158,8 @@ def cmd_wallet_import(args: argparse.Namespace) -> int:
             store.set(EVM_KEY, normalize_evm_key(raw))
             _out(f"clé EVM rangée dans le coffre. Adresse : {address}")
             _env_override_note(EVM_KEY, "EVM")
+    except InputCancelled:
+        return _cancelled("import")
     except (WalletError, SecretStoreError) as exc:
         _err(f"erreur : {exc}")
         return EXIT_USAGE
@@ -232,6 +247,8 @@ def cmd_secret_set(args: argparse.Namespace) -> int:
             _err("erreur : valeur vide, rien n'est rangé")
             return EXIT_USAGE
         SecretStore().set(args.name, value)
+    except InputCancelled:
+        return _cancelled("enregistrement")
     except (SecretStoreError, SecretTooLong) as exc:
         _err(f"erreur : {exc}")
         return EXIT_USAGE
@@ -294,8 +311,9 @@ def cmd_kill(args: argparse.Namespace) -> int:
         _err("Arrêtez le bot (Ctrl+C) si vous ne pouvez pas libérer ce fichier.")
         return EXIT_ERROR
     _out(f"Kill switch posé (raison : {args.reason or 'manuel'}).")
-    _out("Le bot refuse tout nouvel ordre et annule ses ordres ouverts"
+    _out("Le bot refuse tout achat et annule ses ordres ouverts"
          + (" ; il liquide aussi ses positions." if args.flatten else "."))
+    _out("Les ventes qui réduisent une position restent permises.")
     _out("Pour reprendre : brotrading unkill")
     return EXIT_OK
 
@@ -312,7 +330,7 @@ def cmd_unkill(args: argparse.Namespace) -> int:
     except OSError as exc:
         _err(f"erreur : kill switch impossible à retirer ({kill.path}) : {exc.strerror or exc}")
         return EXIT_ERROR
-    _out("Kill switch retiré : les nouveaux ordres sont de nouveau permis.")
+    _out("Kill switch retiré : les achats sont de nouveau permis.")
     return EXIT_OK
 
 
@@ -346,7 +364,11 @@ def _confirm_live(banner: str) -> bool:
     from brotrading.modes import CONFIRM_WORD
 
     _out(banner)
-    return input(f"Tapez {CONFIRM_WORD} pour confirmer : ").strip() == CONFIRM_WORD
+    try:
+        answer = input(f"Tapez {CONFIRM_WORD} pour confirmer : ")
+    except (KeyboardInterrupt, EOFError):
+        raise InputCancelled from None
+    return answer.strip() == CONFIRM_WORD
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -363,7 +385,14 @@ def cmd_run(args: argparse.Namespace) -> int:
     enabled = config.venues.enabled()
     details = (f"Plateformes : {', '.join(enabled) or 'aucune'} ; stratégie : {prepared.strategy.name} ; "
                f"plafond par ordre : {config.risk.max_order_usd} USD")
-    decision = resolve_mode(config.mode, args.live, os.environ, _confirm_live if args.live else None, details)
+    try:
+        decision = resolve_mode(
+            config.mode, args.live, os.environ, _confirm_live if args.live else None, details
+        )
+    except InputCancelled:
+        _out("")
+        _err("confirmation du live annulée : rien n'est lancé.")
+        return EXIT_ERROR
     base = data_dir()
     try:
         lock = InstanceLock(lock_path(base)).acquire()
@@ -495,7 +524,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("name")
     q.set_defaults(func=cmd_secret_forget)
 
-    p = sub.add_parser("kill", help="pose le kill switch : plus aucun nouvel ordre")
+    p = sub.add_parser(
+        "kill",
+        help="pose le kill switch : plus aucun achat (les ventes qui réduisent une position restent "
+        "permises)",
+    )
     p.add_argument("--reason", help="raison, gardée dans le fichier KILL")
     p.add_argument("--flatten", action="store_true", help="liquide aussi les positions")
     p.set_defaults(func=cmd_kill)

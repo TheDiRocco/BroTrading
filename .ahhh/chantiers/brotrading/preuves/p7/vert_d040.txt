@@ -1,0 +1,48 @@
+D-040 — vert de l'oracle et non-régression (code du commit 788201c, worktree D-040)
+=====================================================================================
+
+Toutes les courses par run_serial.sh, PYTHONPATH=<worktree>/src, .venv de /home/user/BroTrading.
+
+Oracle : tests/acceptance/test_d040_renfort.py, trois courses de suite
+---------------------------------------------------------------------
+  course 1 : 29 passed in 175.93s (fin 11:20:02Z, rc=0)
+  course 2 : 29 passed in 175.81s (fin 11:22:58Z, rc=0)
+  course 3 : 29 passed in 175.92s (fin 11:25:54Z, rc=0)
+(Rouge sur e35fcb3 : 25 failed, 4 passed — rouge_d040.txt.)
+
+Non-régression demandée, une course chacun (11:26Z → 11:58Z)
+-------------------------------------------------------------
+  test_d036_renfort.py      rc=1  1 failed, 23 passed  — test_b_open_orders_are_canceled_at_the_end_of_duration_
+                                  on_every_platform : ordres « Residual … PENDING_CANCEL » à l'arrêt du nœud
+                                  papier. Course aléatoire DÉJÀ présente à e35fcb3 : ce seul test relancé 6 fois
+                                  sur la copie de e35fcb3 = 4 verts, 2 rouges (même message) ; 6 fois sur le code
+                                  D-040 = 6 verts ; fichier entier relancé une 2e fois sur le code D-040 :
+                                  24 passed (12:00:22Z → 12:01:59Z, rc=0). Voir « fragile » dans le rapport.
+  test_d032_renfort.py      rc=1  1 failed, 44 passed  — test_m1_signing_failure_is_rejected_at_once seul :
+                                  l'oracle gelé faux à e35fcb3, corrigé par D-039 hors de ce worktree (attendu).
+  test_it20_kalshi_exec.py  rc=0  22 passed
+  test_it12_kalshi_data.py  rc=0  22 passed
+  test_it05_risk.py         rc=0  28 passed
+  test_it03_modes.py        rc=0  11 passed
+  test_it02_wallet.py       rc=0  8 passed
+  test_it01_config.py       rc=0  10 passed
+  test_it06_paper_e2e.py    rc=0  3 passed
+  test_it11_polymarket.py   rc=0  22 passed
+  test_d037_renfort.py      rc=0  79 passed, 1 skipped
+  test_it17_docs.py         rc=0  25 passed
+  test_d022_renfort_lot2.py rc=0  31 passed
+
+Non-régression en plus (fichiers touchés par m-1, m-5, m-6), une course chacun (11:58Z → 12:00Z)
+-------------------------------------------------------------------------------------------------
+  test_d024_renfort_lot2.py rc=0  27 passed   (stratégie suspendue, KILL illisible, liquidation)
+  test_it16_doctor.py       rc=0  55 passed   (doctor --deep, USD_LIKE)
+  test_d020_renfort_lot1.py rc=0  22 passed   (config : secrets, refus)
+  test_it04_strategies.py   rc=0  7 passed    (config des stratégies)
+
+Autres contrôles
+----------------
+  ruff check --no-cache src tests scripts : All checks passed.
+  scripts/secret_scan.py --staged : 0 constat (commits 9d557f0, 788201c et celui-ci).
+  Blocs YAML du README et config d'exemple (`brotrading init`) : aucun refusé par le nouveau chargeur
+  (aucune clé en double).
+  m-16 : aucun import de PendingVenueSpec ni de _secret_hint dans tests/, scripts/, src/ ni la doc.

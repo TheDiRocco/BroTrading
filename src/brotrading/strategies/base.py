@@ -13,6 +13,10 @@ Ce que BroTrading fait autour de ces crochets, sans que la stratégie ait à app
 - toute exception d'un crochet `on_*` est attrapée et comptée : à `risk.max_strategy_errors`, le
   kill switch est posé et la stratégie est suspendue.
 
+Une stratégie suspendue n'envoie plus aucun ordre, par les aides comme par `submit_order`, même depuis
+une minuterie posée par `self.clock.set_timer` ou après `unkill` (D-040, m-6) : seule la liquidation
+demandée par le kill switch (`kill --flatten`) passe encore.
+
 L'encadrement vaut aussi pour un crochet hérité d'une classe utilitaire (mixin, O-064), et pour un
 crochet rappelé pendant qu'il tourne encore (réentrance : l'annulation d'un ordre faite par BroTrading
 rappelle `on_order_event`, O-105). Seul l'appel `super().on_x()` d'un crochet passe sans second cadre.
@@ -29,6 +33,11 @@ de la classe.
 Chaque ordre passe par `submit_order` : règles de la plateforme, puis RiskGuard, puis le marché.
 Les aides `buy`, `sell`, `buy_quote`, `limit`, `take` et `take_usd` rendent toujours un verdict
 (`ok`, `code`, `reason`), même pour une taille impossible (O-070).
+
+Un prix à cours limité plus fin que la précision de l'instrument est refusé, jamais arrondi (D-036, D) ;
+le bruit de flottant d'un prix calculé (0,1 + 0,2 = 0,30000000000000004) n'en fait pas un prix plus fin :
+le nombre de décimales est jugé sur le prix ramené à 12 décimales. Le prix d'une option NON tiré du carnet
+OUI (Kalshi, 1 − p) est calculé en `Decimal` et ramené à la précision de l'instrument (D-040, M-1).
 
 Un ordre « réduit l'exposition » (et passe le kill switch) s'il est couvert par la position tenue,
 moins les ordres du même sens encore en vol (O-062). Le drapeau `reduce_only` n'y suffit pas (O-065).
@@ -49,7 +58,7 @@ import time
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from decimal import ROUND_DOWN, Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -199,6 +208,13 @@ def _floor(value: float, precision: int) -> Decimal:
     """
     quantum = Decimal(1).scaleb(-precision)
     return Decimal(repr(round(value, 12))).quantize(quantum, rounding=ROUND_DOWN)
+
+
+def _decimals(value: float) -> int:
+    """Nombre de décimales d'un prix, jugé sur sa valeur ramenée à 12 décimales : le bruit de flottant
+    (0,9299999999999999 pour 1 − 0,07) n'est pas une décimale de plus (D-040, M-1)."""
+    exponent = Decimal(repr(round(value, 12))).normalize().as_tuple().exponent
+    return -exponent if isinstance(exponent, int) and exponent < 0 else 0
 
 
 class BroStrategy(Strategy):
@@ -436,9 +452,9 @@ class BroStrategy(Strategy):
         if not _finite_positive(price):
             return self._bro_shape(instrument, f"prix invalide : {price!r} (nombre fini et positif)")
         precision = int(found.price_precision)
-        exponent = Decimal(str(float(price))).normalize().as_tuple().exponent
-        if isinstance(exponent, int) and -exponent > precision:
+        if _decimals(float(price)) > precision:
             # Jamais arrondi en silence (D-036, D) : un prix plus fin que l'instrument est refusé.
+            # Le bruit de flottant d'un prix calculé n'en est pas un (D-040, M-1).
             return self._bro_shape(
                 instrument,
                 f"prix {price!r} hors de la grille : {precision} décimale(s) au plus pour {instrument}",
@@ -612,6 +628,15 @@ class BroStrategy(Strategy):
             log.debug("ordre ignoré : la stratégie s'arrête")
             return refused("STOPPING", "la stratégie s'arrête")
         iid = str(order.instrument_id)
+        if self._bro_suspended and self._bro_flatten_current != iid:
+            # Suspendue : plus aucun ordre de la stratégie, quel que soit le chemin (minuterie non
+            # encadrée, `unkill`, fichier KILL impossible à écrire). Seule la liquidation passe (D-040, m-6).
+            return self._bro_refuse(
+                "SUSPENDED",
+                f"{_side(order.side)} {iid} : stratégie suspendue après {self._bro_errors} erreur(s), "
+                "aucun ordre jusqu'au redémarrage",
+                iid,
+            )
         venue = str(order.instrument_id.venue)
         side = _side(order.side)
         order_type = str(order.order_type).upper().rsplit(".", 1)[-1]
@@ -689,18 +714,32 @@ class BroStrategy(Strategy):
         return (_float(cached.bid_price) or 0.0, _float(cached.ask_price) or 0.0)
 
     def _bro_reference_price(self, iid: str, side: str) -> float | None:
-        quote = self._bro_quote(iid)
+        quote = self._bro_quote(iid) or self._bro_mirror_quote(iid)
         if quote is None:
-            # Option binaire cotée sur le carnet de l'autre côté (Kalshi) : NON = 1 − OUI.
-            rules = rules_for(iid.rpartition(".")[2])
-            other = rules.opposite(iid) if rules.complementary else None
-            mirror = self._bro_quote(other) if other else None
-            if mirror is None or not all(0 < value < 1 for value in mirror):
-                return None
-            quote = (1.0 - mirror[1], 1.0 - mirror[0])
+            return None
         bid, ask = quote
         reference = ask if side == "BUY" else bid
         return reference if reference and reference > 0 else None
+
+    def _bro_mirror_quote(self, iid: str) -> tuple[float, float] | None:
+        """Option binaire cotée sur le carnet de l'autre côté (Kalshi) : NON = 1 − OUI.
+
+        Calculé en `Decimal`, puis ramené à la précision de l'instrument (vers le bas pour le prix acheteur,
+        vers le haut pour le prix vendeur) : c'est un prix de marché, jamais un bruit de flottant
+        (1 − 0,07 = 0,9299999999999999 en flottant) que la grille refuserait (D-040, M-1).
+        """
+        rules = rules_for(iid.rpartition(".")[2])
+        other = rules.opposite(iid) if rules.complementary else None
+        mirror = self._bro_quote(other) if other else None
+        if mirror is None or not all(0 < value < 1 for value in mirror):
+            return None
+        _, found = self._bro_resolve(iid)
+        precision = int(found.price_precision) if found is not None else 12
+        quantum = Decimal(1).scaleb(-precision)
+        mirror_bid, mirror_ask = (Decimal(repr(round(value, 12))) for value in mirror)
+        bid = (1 - mirror_ask).quantize(quantum, rounding=ROUND_FLOOR)
+        ask = (1 - mirror_bid).quantize(quantum, rounding=ROUND_CEILING)
+        return float(bid), float(ask)
 
     def _bro_notional_usd(
         self, iid: str, side: str, qty: float, is_quote: bool, price: float | None
@@ -751,7 +790,8 @@ class BroStrategy(Strategy):
         if self._bro_kill.engaged:
             self._bro_kill_applied = True
             log.critical(
-                "kill switch posé (%s) : aucun nouvel ordre tant qu'il n'est pas retiré (brotrading unkill)",
+                "kill switch posé (%s) : achats refusés tant qu'il n'est pas retiré (brotrading unkill) ; "
+                "les ventes qui réduisent une position restent permises",
                 self._bro_kill.reason,
             )
             if self._bro_kill.flatten:
@@ -863,7 +903,7 @@ class BroStrategy(Strategy):
                 if self._bro_suspended:
                     log.warning("kill switch retiré, mais la stratégie reste suspendue jusqu'au redémarrage")
                 else:
-                    log.warning("kill switch retiré : les nouveaux ordres sont de nouveau permis")
+                    log.warning("kill switch retiré : les achats sont de nouveau permis")
             if self._bro_flatten_wanted:
                 self._bro_flatten_step()
         except Exception:
@@ -871,7 +911,11 @@ class BroStrategy(Strategy):
 
     def _bro_apply_kill(self) -> None:
         reason, flatten = self._bro_kill.reason, self._bro_kill.flatten
-        log.critical("kill switch posé (%s) : aucun nouvel ordre, ordres ouverts annulés", reason)
+        log.critical(
+            "kill switch posé (%s) : achats refusés, ordres ouverts annulés ; les ventes qui réduisent une "
+            "position restent permises",
+            reason,
+        )
         self._bro_cancel_all()
         if flatten:
             self._bro_flatten_applied = True
@@ -975,16 +1019,22 @@ class BroStrategy(Strategy):
 
     def _bro_cancel_own_at_stop(self) -> None:
         """À l'arrêt, les ordres ouverts de la stratégie sont annulés sur toutes les plateformes, avant
-        l'arrêt du nœud : aucun ordre GTC laissé au repos sans surveillance (D-036, B)."""
+        l'arrêt du nœud : aucun ordre GTC laissé au repos sans surveillance (D-036, B). Les ordres en vol
+        (soumis, pas encore acceptés par la plateforme) le sont aussi : leur accusé peut arriver après
+        l'arrêt, l'ordre resterait alors au repos (D-040, m-7)."""
+        me = str(self.strategy_id)
+        mine: dict[str, Any] = {}
         try:
-            mine = [o for o in self.cache.orders_open() if str(o.strategy_id) == str(self.strategy_id)]
+            for order in (*(self.cache.orders_open() or ()), *(self.cache.orders_inflight() or ())):
+                if str(order.strategy_id) == me:
+                    mine.setdefault(str(order.client_order_id), order)
         except Exception:
             log.exception("lecture des ordres ouverts impossible à l'arrêt")
             return
         if not mine:
             return
-        log.info("arrêt : annulation de %d ordre(s) ouvert(s)", len(mine))
-        for order in mine:
+        log.info("arrêt : annulation de %d ordre(s) ouvert(s) ou en vol", len(mine))
+        for order in mine.values():
             try:
                 self.cancel_order(order)
             except Exception:
@@ -1025,7 +1075,11 @@ class BroStrategy(Strategy):
                 log.critical("fichier KILL impossible à écrire (%s) : la stratégie est suspendue quand même",
                              error.strerror or error)
             self._bro_kill_applied = True
-            log.critical("kill switch posé (%s) : stratégie suspendue, ordres ouverts annulés", reason)
+            log.critical(
+                "kill switch posé (%s) : stratégie suspendue jusqu'au redémarrage (plus aucun ordre de sa "
+                "part), ordres ouverts annulés ; la liquidation (`kill --flatten`) reste possible",
+                reason,
+            )
             self._bro_cancel_all()
 
 

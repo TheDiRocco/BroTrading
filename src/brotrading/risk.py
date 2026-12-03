@@ -84,6 +84,9 @@ class KillSwitch:
 
 log = logging.getLogger("brotrading.risk")
 
+# Monnaies comptées comme un dollar, partout (RiskGuard, PnL, solde papier, `doctor --deep`) : la liste
+# la plus courte, la plus sûre. PYUSD, USDS et les autres n'y comptent pas : un ordre coté dans l'une
+# d'elles n'a pas de valeur en USD (NO_USD_PRICE), et le papier n'y crédite rien (D-040, m-5).
 USD_LIKE = frozenset({"USD", "USDC", "USDT", "PUSD"})
 REFUSAL_LOG_EVERY_SECS = 5.0
 

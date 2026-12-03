@@ -320,9 +320,9 @@ def _deep(config, store) -> Check:
     """`GET /swap/v2/order` (taker = wallet) sur la première paire, en un seul essai, pour au plus 10 USD
     (`probe_amount` plafonné) ; puis contrôles, inspection et signature locale. Jamais `/execute`, jamais le
     RPC (D-033, D-035, D-038)."""
+    from brotrading.risk import USD_LIKE
     from brotrading.secrets import JUPITER_API_KEY, SOLANA_KEY
     from brotrading.venues import solana_tx
-    from brotrading.venues.jupiter import USD_LIKE
     from brotrading.venues.jupiter.http import BASE_URL
     from brotrading.venues.jupiter.instruments import pairs
     from brotrading.wallet import WalletError, parse_solana_secret
