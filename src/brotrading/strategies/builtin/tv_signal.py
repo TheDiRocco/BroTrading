@@ -23,7 +23,7 @@ class TvSignal(BroStrategy):
 
     def on_signal(self, signal) -> None:
         """Signal : dictionnaire (ou objet) avec `action` (buy, sell, close), `instrument`, et en option
-        `amount_usd`. Le format exact du webhook est fixé au lot 7."""
+        `amount_usd` ; c'est la forme que dépose le webhook TradingView (D-033)."""
         get = (
             signal.get
             if isinstance(signal, dict)
