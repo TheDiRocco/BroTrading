@@ -261,10 +261,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it07_jupiter_data.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify --item IT-07 VERT (11/11) 2026-12-03T00:15Z ; suite complète 119 passed",
+      "maj": "2026-12-03T00:18Z"
     },
     {
       "id": "IT-08",
@@ -274,10 +274,10 @@
       "verification": [
         "uv run pytest tests/acceptance/test_it08_jupiter_exec.py -q"
       ],
-      "statut": "failing",
+      "statut": "passing",
       "bloque_par": null,
-      "preuve": null,
-      "maj": null
+      "preuve": "verify --item IT-08 VERT (10/10) 2026-12-03T00:18Z ; suite complète 119 passed",
+      "maj": "2026-12-03T00:18Z"
     },
     {
       "id": "IT-09",

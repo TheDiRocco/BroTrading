@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
 
-from nautilus_trader.model import InstrumentId, OrderSide, Quantity
+from nautilus_trader.model import InstrumentId, OrderSide, Quantity, Venue
 from nautilus_trader.trading import Strategy
 from pydantic import BaseModel, ConfigDict
 
@@ -197,6 +197,21 @@ class BroStrategy(Strategy):
     def pnl_today(self) -> float:
         """PnL du jour en USD (réalisé + latent)."""
         return self._bro_pnl.today()
+
+    def balances(self, venue: str) -> dict[str, float]:
+        """Soldes totaux du compte d'une plateforme (« JUPITER », « FAKE »…), par devise.
+
+        En live, ils viennent de la plateforme (pour Jupiter : le wallet, lu par RPC) ; vides tant
+        que le compte n'est pas connu.
+        """
+        try:
+            account = self.portfolio.account(Venue(venue))
+        except Exception:  # noqa: BLE001 - plateforme inconnue : aucun solde
+            return {}
+        if account is None:
+            return {}
+        totals = account.balances_total()
+        return {str(currency): _float(money) or 0.0 for currency, money in dict(totals).items()}
 
     def last_price(self, instrument: str) -> float | None:
         """Milieu de la dernière cotation reçue."""

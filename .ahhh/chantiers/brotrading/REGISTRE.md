@@ -59,6 +59,7 @@
 | O-035 à O-049 | O | Relecture indépendante du lot 1 : 0 bloquant, 5 majeurs, 10 mineurs | triées | 2026-12-02 |
 | D-021 | D | Lot 3 : point d'injection `brotrading.net.TRANSPORT`, schéma `venues.jupiter`, papier sans clé, live avec le wallet seul | acceptée par délégation | 2026-12-02 |
 | O-050 à O-060 | O | Pré-mortem du lot 3 (Jupiter Swap) : 11 causes d'échec, toutes outillées sauf O-058 | accommodées (O-058 en part) | 2026-12-02 |
+| O-061 à O-076 | O | Relecture indépendante du lot 2 : 2 bloquants, 5 majeurs, 10 mineurs, 5 survivants de D-020 | en cours de correction | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
 | O-014 | O | relecteur M2 garde contournable | accommodée en partie | 2026-12-02 |
