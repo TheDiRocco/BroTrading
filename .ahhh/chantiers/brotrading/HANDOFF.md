@@ -23,6 +23,8 @@ Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fich
      - lancer une relecture isolée du diff d'IT-20, puis envisager un relecteur du code de D-032.
    - **Relecteur du lot 6** : rapport `scratchpad/review_lot6.md`, brief `preuves/lot6/brief_relecteur.md`.
    - **Relecteur du lot 7a** : rapport `scratchpad/review_lot7a.md`, brief `preuves/lot7/brief_relecteur_7a.md`.
+   - **Relecteur du lot 8** (README, install.ps1) : brief `preuves/lot8/brief_relecteur_8.md`, rapport `scratchpad/review_lot8.md`.
+   - **Lot 7b en préparation, hors dépôt** : patch `scratchpad/lot7b/check_and_sign.patch` (`check_and_sign` sorti en fonction de module dans `venues/jupiter/execution.py`, pour `doctor --deep`) et brouillon `scratchpad/lot7b/doctor.py`. À appliquer **après** l'oracle IT-16 gelé et commité, puis à vérifier par IT-08 sur copie propre.
    - **Écrivain de l'oracle IT-16** (agent neuf, fichiers neufs seulement, aucun commit) : brief `preuves/lot7/brief_oracle_7b.md`, rapport `scratchpad/oracle_7b.md`, preuve rouge `preuves/lot7/rouge_7b.txt`. À son retour :
      - relire l'oracle et ses doublures (discrimine-t-il ? respecte-t-il D-033 et les précisions [P] du brief ?) ;
      - inscrire les précisions tranchées au registre (D-034) ;
