@@ -1,6 +1,6 @@
 # Gestes de prod : brotrading — 2026-12-03
 
-> **Claude n'exécute rien ici** : il prépare, documente et propose. Tu lis, tu comprends, tu exécutes sur ton poste Windows. Aucun de ces gestes n'a été fait par Claude : l'environnement de développement ne joint aucune plateforme de trading, et n'écrit sur GitHub que la branche de travail (D-006, poussée le 2026-12-03).
+> **Claude n'exécute rien ici** : il prépare, documente et propose. Tu lis, tu comprends, tu exécutes sur ton poste Windows. Aucun de ces gestes n'a été fait par Claude : l'environnement de développement ne joint aucune plateforme de trading, et n'écrit sur GitHub, à ta demande, que la branche de travail, la PR 1, sa fusion dans `main` et le tag `v0.1.0` (D-006, D-042).
 
 > **Pour** : toi, l'humain du chantier. **Relevé** le 2026-12-03 en P7 : le code vérifié est le commit `2ce3e69` (vérification complète rejouée sur une copie propre, `preuves/p7/verify_full.txt`) ; les commits suivants de la branche ne touchent que le dossier du chantier.
 > **Ordre** : A (récupérer le code) → B (installer et essayer en papier) → C (wallet et clés) → D (Kalshi en démo) → E (Polymarket) → F (TradingView) → G (premier ordre réel), parce que chaque partie s'appuie sur la précédente, et que l'argent réel vient en dernier.
@@ -17,7 +17,7 @@
 
 | Composant | Version ou révision | Empreinte (retour arrière) | Ce qui part en plus de ce chantier |
 |---|---|---|---|
-| BroTrading | 0.1.0, branche `claude/loving-einstein-ag5cc1` | code vérifié : `2ce3e69` ; `main` est au commit initial `909eec5` | rien : le dépôt est neuf |
+| BroTrading | 0.1.0, `main` (PR 1 fusionnée, tag `v0.1.0`) | code vérifié : `2ce3e69` ; CI GitHub verte sous Linux et Windows (`--fast`, `--e2e`) | rien : le dépôt est neuf |
 | NautilusTrader | 2.0.0rc10 (préversion, épinglée dans `uv.lock`) | `uv.lock` | — |
 | Python | 3.13 (installé par uv) | — | — |
 | Plateformes | aucune connexion réelle faite pendant le développement | — | — |
@@ -46,18 +46,13 @@
    Attendu : `git version 2.x`. Sinon : `winget install --id Git.Git -e`, puis rouvrir PowerShell.
 
 ### A1. Cloner
-- **Pourquoi** : récupérer la branche livrée ; elle est sur GitHub depuis le 2026-12-03 (D-006 close), le bundle reste un repli.
-- **Deux chemins** :
-  - si l'accès GitHub est réparé et la branche poussée :
-    ```
-    git clone --branch claude/loving-einstein-ag5cc1 https://github.com/TheDiRocco/BroTrading.git
-    ```
-  - sinon, avec le fichier `brotrading.bundle` reçu dans l'application Claude, posé dans ton dossier Téléchargements :
-    ```
-    git clone --branch claude/loving-einstein-ag5cc1 $env:USERPROFILE\Downloads\brotrading.bundle BroTrading
-    ```
-- **Vérifier le bundle d'abord** (chemin 2) : `git bundle verify $env:USERPROFILE\Downloads\brotrading.bundle` doit finir par « is okay » ; son empreinte SHA-256 est dans mon message final (`Get-FileHash $env:USERPROFILE\Downloads\brotrading.bundle`).
-- **Attendu** : un dossier `BroTrading`. `git -C BroTrading log --oneline -1` montre le dernier commit de la branche, et `git -C BroTrading log --oneline | Select-String 2ce3e69` trouve le commit du code vérifié.
+- **Pourquoi** : récupérer le projet. Il est sur la branche `main` de GitHub depuis le 2026-12-04 (PR 1, tag `v0.1.0`), avec la CI verte sous Linux et Windows.
+- **Commande** :
+  ```
+  git clone https://github.com/TheDiRocco/BroTrading.git
+  ```
+- **Attendu** : un dossier `BroTrading`. `git -C BroTrading describe --tags` affiche `v0.1.0`, et `git -C BroTrading log --oneline | Select-String 2ce3e69` trouve le commit du code vérifié.
+- **Repli sans GitHub** : le fichier `brotrading.bundle` du 2026-12-03 (`git clone --branch claude/loving-einstein-ag5cc1 <chemin du bundle> BroTrading`). Il précède la PR : le correctif du test D-042 n'y est pas.
 - **Retour arrière** : supprimer le dossier.
 
 ## Partie B — Installer et essayer en papier (≈ 15 min)

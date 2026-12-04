@@ -37,3 +37,9 @@ jobs:
         run: uv run python scripts/verify.py --fast
       - name: Parcours de bout en bout en papier
         run: uv run python scripts/verify.py --e2e
+      - name: Journal détaillé de la vérification (en cas d'échec)
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in .ahhh/run/verify/*.log; do echo "===== $f"; tail -n 400 "$f"; done

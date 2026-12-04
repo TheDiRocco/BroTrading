@@ -1,0 +1,2 @@
+1 passed, 58 deselected in 0.23s
+# fin 16:05:35Z rc=0

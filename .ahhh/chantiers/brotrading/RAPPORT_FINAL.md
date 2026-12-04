@@ -48,26 +48,21 @@ Les plus lourdes d'abord (impact × coût de retour arrière) :
 | D-002 | papier par défaut, live à trois consentements | sécurité | faible | — |
 | D-040 | suites de l'audit final (prix miroir Kalshi, délai d'arrêt 90 s, clés YAML en double refusées, stratégie suspendue muette) | `preuves/p7/audit_final.md` | faible | — |
 | D-041 | papier : le nœud garde 1 s après l'arrêt pour recevoir les accusés d'annulation ; `verify.py` : délai par commande 1800 s, `UV_LOCKED` retiré pour `--frozen` | vérification complète rouge sur `3dc5a38` (`preuves/d041/`) | nul | — |
+| D-042 | test de durabilité rendu juste sous Windows (dossier synchronisé seulement sous POSIX) ; journal détaillé de CI en cas d'échec ; fusion dans `main`, tag `v0.1.0` | premier passage réel sous Windows (CI GitHub) : 1 test rouge, le code conforme (`preuves/d042/`) | nul | — |
 
-Les autres : `REGISTRE.md` (D-001 à D-041, O-001 à O-135, R-001 à R-007).
+Les autres : `REGISTRE.md` (D-001 à D-042, O-001 à O-135, R-001 à R-007).
 
 ## 3. Ce qui attend l'humain
 
 - **Accès GitHub (D-006, close le 2026-12-03)** : l'accès donné, la branche `claude/loving-einstein-ag5cc1` est poussée sur `TheDiRocco/BroTrading`. Le **bundle git** reste un repli (`brotrading.bundle` ; son empreinte SHA-256 est dans le message de livraison, puisqu'un fichier du bundle ne peut pas contenir l'empreinte du bundle).
 - **Gestes de prod** : `GESTES_PROD.md`, dans l'ordre A → G, ≈ 2 h 30 au total. Première action : A0, puis A1 (récupérer le code).
-- **Git** : 99+ commits sur `909eec5` (le commit initial de `main`). Pour fusionner, après le push :
-  ```
-  git checkout main
-  git merge --no-ff claude/loving-einstein-ag5cc1 -m "BroTrading 0.1.0"
-  git push origin main
-  ```
-  Ou ouvre une pull request de `claude/loving-einstein-ag5cc1` vers `main` sur GitHub. Le dossier du chantier (`.ahhh/chantiers/brotrading/`) part avec la branche, comme archive ; supprime-le de `main` si tu ne veux pas le garder.
+- **Git** : fait, à ta demande (D-042). La branche `claude/loving-einstein-ag5cc1` est fusionnée dans `main` par la PR 1 (commit de fusion, historique gardé), une fois la CI GitHub verte sous Linux et Windows ; le tag `v0.1.0` marque la fusion. Un `git clone https://github.com/TheDiRocco/BroTrading.git` suffit. Le dossier du chantier (`.ahhh/chantiers/brotrading/`) est dans `main`, comme archive ; supprime-le si tu ne veux pas le garder. **Le dépôt est public** : tout ce dossier, journaux compris, est lisible par tous (aucun secret : scan à chaque commit).
 - **Décisions en attente** : aucune.
 - **Commandes soumises à approbation non lancées** : aucune.
 
 ## 4. État des items
 
-Les 21 items (IT-00 à IT-20) sont `passing`, chacun avec sa preuve dans `FEATURES.json`. Non vérifiés en vrai, par construction : aucun appel n'a pu être fait vers une vraie plateforme, ni sur un vrai Windows (voir §5).
+Les 21 items (IT-00 à IT-20) sont `passing`, chacun avec sa preuve dans `FEATURES.json`. Non vérifiés en vrai, par construction : aucun appel n'a pu être fait vers une vraie plateforme (voir §5). Windows : la CI GitHub (`windows-latest`) passe la vérification rapide et le parcours papier de bout en bout (D-042) ; le reste (console, Ctrl+Pause, coffre Windows de ton poste) se vérifie aux gestes B.
 
 | Critère | Tenu | Preuve | Reste à prouver en vrai |
 |---|---|---|---|

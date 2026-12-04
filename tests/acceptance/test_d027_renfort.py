@@ -583,12 +583,14 @@ def test_m8_trace_and_kill_file_are_written_durably(tmp_path, monkeypatch):
         synced.append(stat.S_ISDIR(os.fstat(fd).st_mode))
         return real(fd)
 
+    # Le fichier, puis le dossier ; Windows ne synchronise pas un dossier (`risk.write_durably`, D-042).
+    dir_sync = hasattr(os, "O_DIRECTORY")
     monkeypatch.setattr(os, "fsync", spy)
     InflightTrace(tmp_path, "essai").write(order_pubkey="ordre")
-    assert False in synced and True in synced, synced  # le fichier, puis le dossier
+    assert False in synced and (True in synced) == dir_sync, synced
     synced.clear()
     KillSwitch(tmp_path).engage("essai D-027")
-    assert False in synced and True in synced, synced
+    assert False in synced and (True in synced) == dir_sync, synced
 
 
 def test_m11_untrusted_paper_pnl_halts_paper_orders_without_the_shared_kill(tmp_path):

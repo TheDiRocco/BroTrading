@@ -84,6 +84,8 @@
 | D-038 | D | Suites de la relecture du lot 7b : question de probe kalshi hors de la boucle asyncio et Ctrl+C traité, --deep plafonné à 10 USD et en un essai, pairs vide sans trace, ordre post_only, création ambiguë retrouvée, marché absent de la démo, virgule décimale, has_secret par l'environnement, sorties masquées, garde httpx en plus | acceptée par délégation ; oracle gelé | 2026-12-03 |
 | D-039 | D | Tests de D-032 : retrait des cas IT-20 `timeout_lost`/`500_lost` accepté (relecture isolée) ; oracle gelé faux `test_m1_signing_failure_is_rejected_at_once` corrigé par la version stricte du relecteur ; docstring d'IT-20 alignée sur D-032 | acceptée par délégation ; relecture isolée : acceptée avec réserves | 2026-12-03 |
 | D-040 | D | Suites de l'audit final : prix miroir Kalshi en Decimal (régression de D-036 D), délai d'arrêt 90 s, clés YAML en double refusées, Ctrl+C aux invites, messages du kill alignés, une seule liste de dollars, stratégie suspendue muette, ordres en vol annulés à l'arrêt, code mort retiré ; renforts dans les vérifications, CI 150 min, geste Polymarket, limites documentées | acceptée par délégation ; oracle gelé avant le code | 2026-12-03 |
+| D-041 | D | Arrêt papier : 1 s d'après-arrêt pour les accusés d'annulation ; banc de vérification (délai 1800 s, `UV_LOCKED`/`UV_FROZEN` hérités) | acceptée par délégation ; oracle gelé avant le code | 2026-12-03 |
+| D-042 | D | CI Windows : `test_m8` (D-027) exigeait la synchronisation d'un dossier, que Windows ne fait pas ; test corrigé (relecture isolée), journal détaillé de CI en cas d'échec ; fusion dans `main` par la PR 1 et tag `v0.1.0` (demande de l'humain) | acceptée par délégation | 2026-12-04 |
 | O-123 à O-133 | O | Pré-mortem du lot 6 (Polymarket) | accommodées (oracles IT-11, IT-19) | 2026-12-03 |
 | O-012 | O | relecteur B1 Kalshi bypass | accommodée | 2026-12-02 |
 | O-013 | O | relecteur M1 papier ≠ live | accommodée | 2026-12-02 |
@@ -1378,3 +1380,13 @@ Verdict : **aucun affaiblissement**.
   - m-4 : `verify.py` retire aussi `UV_FROZEN` hérité pour les commandes sans `--frozen`. Les deux cas ont été rejoués : rc=0 avec `UV_FROZEN=1 UV_LOCKED=1` hérités ;
   - m-5 (risque résiduel) : la marge de 1800 s n'est mesurée que sous Linux, et la CI Windows ne lance que `--fast`. Après un délai dépassé, seul `uv` est tué, et le pytest qu'il a lancé peut survivre (défaut antérieur) ;
   - m-6 : la vérification complète est rejouée sur un worktree propre du commit corrigé, avant que le rapport final ne la dise verte.
+
+### D-042 · CI Windows : test de durabilité corrigé ; fusion dans main · acceptée par délégation · 2026-12-04T16:10Z
+- **Origine** : l'humain demande de terminer le cycle git (« tout prêt pour un clone GitHub »). Avant fusion, la CI GitHub des deux pushs du 2026-12-03 (`c86b854`, `582966d`) : Linux **vert**, Windows **rouge** sur `verify --fast`, IT-10, `test_d027_renfort.py` : 58 passés, 1 échec, les deux fois. Premier passage réel du projet sous Windows.
+- **Cause** : `test_m8_trace_and_kill_file_are_written_durably` exige un `fsync` de dossier ; `risk.write_durably` ne le fait que si `os.O_DIRECTORY` existe (POSIX), par conception, Windows ne synchronisant pas un dossier. Le test ignorait Windows ; le code est conforme à D-027. Reproduit sous Linux en retirant `os.O_DIRECTORY` : même échec (`preuves/d042/rouge_d042_windows_simule.txt`).
+- **Décision** :
+  - **Test** : la synchronisation du dossier est exigée exactement quand `os.O_DIRECTORY` existe ; celle du fichier, toujours. Sous POSIX, l'exigence est inchangée : un mutant qui ne synchronise plus le dossier reste rouge (`preuves/d042/mutant_d042_posix_sans_dossier.txt`). Windows simulé : vert (`vert_d042_windows_simule.txt`).
+  - **CI** : une étape affiche le journal détaillé de `verify.py` quand une étape échoue (le résumé seul ne nommait pas le test).
+  - **Git** : PR 1 (`claude/loving-einstein-ag5cc1` → `main`), fusion par commit de fusion une fois la CI verte sur les deux systèmes, tag `v0.1.0` ; un `git clone` simple donne alors le projet.
+- **Oracle** : `test_d027_renfort.py` re-gelé (nouvelle empreinte dans FEATURES) après relecture isolée du seul diff des tests.
+- **Coût de retour** : nul (deux assertions, une étape de CI).
