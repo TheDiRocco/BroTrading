@@ -55,3 +55,29 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+*.bundle
+
+# --- Python / BroTrading ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+# Config locale de l'humain (l'exemple suivi est brotrading.example.yaml)
+brotrading.yaml
+# Données d'exécution (kill switch, état de risque, journaux, verrou)
+.brotrading/
+# Secrets : jamais dans le dépôt
+*.pem
+*.key
+.env.*
+
+# BroTrading : état d'exécution du chantier, et exemple d'environnement versionnable
+.ahhh/run/
+!.env.example
+
+# Worktrees temporaires des agents de Claude Code (état local, jamais versionné)
+.claude/worktrees/

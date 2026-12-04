@@ -1,0 +1,68 @@
+D-040 — oracle de renfort rouge sur e35fcb3 (preuve du « rouge pour la bonne raison »)
+==========================================================================================
+
+Oracle : tests/acceptance/test_d040_renfort.py (29 tests), doublures neuves
+tests/fixtures/kalshi/kalshi_d040.py et tests/fixtures/fake/fake_d040.py.
+Code testé : `git archive e35fcb3 src`, extrait hors du worktree (PYTHONPATH sur cette copie) ; aucun
+fichier de src/ du commit e35fcb3 n'est modifié par l'oracle.
+Commande (sérialisée par run_serial.sh, 2026-12-03 11:12:37Z → 11:15:35Z) :
+  PYTHONPATH=<copie e35fcb3>/src .venv/bin/python -m pytest tests/acceptance/test_d040_renfort.py \
+      -p no:cacheprovider -v --tb=short -rf
+Résultat : 25 failed, 4 passed in 177.63s (rc=1).
+
+Rouges, avec la raison lue dans la sortie (chaque échec est celui du défaut visé)
+---------------------------------------------------------------------------------
+1. M-1 (prix miroir Kalshi)
+  - test_1_flatten_of_an_unwatched_no_position_completes : « ordre refusé (ORDER_SHAPE) : prix
+    0.5800000000000001 hors de la grille » puis CRITICAL « liquidation impossible sur …-NO.KALSHI : 3 échecs
+    de suite … position 5.0 à solder à la main » ; aucun POST.
+  - test_1_take_no_without_watching_no_is_sent_on_the_grid : « ETAPE take_no ORDER_SHAPE prix
+    0.5900000000000001 hors de la grille ».
+  - test_1_computed_price_with_float_noise_is_sent_but_a_finer_price_is_refused : 0.30000000000000004 et
+    0.26999999999999996 refusés « hors de la grille » (0.30004 l'est aussi, à bon droit).
+  - test_1_every_cent_mirror_price_and_computed_price_reaches_the_order_on_the_grid : 135 écarts sur les
+    98 cotations au centime (ex. « OUI 0.07/0.08, take NON achat : prix 0.9299999999999999 hors de la
+    grille », « OUI 0.02/0.03, limit OUI p − 0,01 : prix 0.019999999999999997 hors de la grille »).
+2. M-4 (arrêt)
+  - test_2_duration_stop_with_polymarket_stop_delays_ends_cleanly : délais 30 s + 30 s, déconnexion de
+    28 s : « le nœud s'est arrêté sur une erreur : TimeoutError », « arrêt après erreur » (au lieu de
+    « arrêt propre », code 0).
+3. m-1 (clé YAML en double)
+  - test_3_config_duplicate_key_is_refused_with_key_and_line[racine|imbriquee|profonde|en_ligne|strategie] :
+    « configuration valide » (code 0) : doublon accepté en silence.
+  - test_3_run_refuses_a_duplicate_key_before_anything_starts : le bot démarre (« mode papier », code 0).
+4. m-2 (Ctrl+C, Ctrl+D)
+  - test_4_ctrl_c_or_eof_at_the_live_prompt_launches_nothing[ctrl_c|ctrl_d] : trace Python
+    `KeyboardInterrupt` / `EOFError` levée par `input()` dans `_confirm_live`.
+  - test_4_ctrl_c_or_eof_at_wallet_import_stores_nothing[solana|evm × ctrl_c|ctrl_d] : trace Python
+    `KeyboardInterrupt` / `EOFError` levée par `getpass` (rien n'est rangé : « COFFRE False False »).
+5. m-3 (messages)
+  - test_5_kill_and_unkill_commands_say_buys_refused_and_reducing_sells_allowed : « Le bot refuse tout
+    nouvel ordre et annule ses ordres ouverts. »
+  - test_5_kill_switch_log_messages_say_reducing_sells_stay_allowed : CRITICAL « kill switch posé (…) :
+    aucun nouvel ordre tant qu'il n'est pas retiré », alors que la vente réductrice passe (SOUS_KILL_VENTE
+    True).
+6. m-5 (dollars)
+  - test_6_one_usd_like_list_without_pyusd_or_usds : jupiter.USD_LIKE = {PYUSD, USD, USDC, USDS, USDT}.
+  - test_6_paper_jupiter_credits_no_dollar_balance_in_pyusd : solde papier {'USDC': 1000.0, 'PYUSD': 1000.0}.
+  - test_6_doctor_deep_does_not_sign_on_a_pair_quoted_in_pyusd : GET api.jup.ag/swap/v2/order avec taker
+    demandé pour SOL/PYUSD.
+7. m-6 (stratégie suspendue)
+  - test_7_suspended_strategy_sends_nothing_from_an_unwrapped_timer[kill_illisible|unkill] : « buy :
+    accepté d'une stratégie suspendue (['True', 'None']) » depuis une minuterie `self.clock.set_timer`.
+8. m-7 (ordre en vol à l'arrêt)
+  - test_8_order_in_flight_at_stop_is_canceled_too : aucune annulation reçue par la plateforme, ordre
+    resté « working » à la déconnexion ; Nautilus finit sur « Submission recovery incomplete at shutdown:
+    unresolved client order IDs » (code 1).
+
+Verts dès e35fcb3 (gardes, voulus)
+----------------------------------
+  - test_3_duplicate_key_that_looks_like_a_secret_is_not_shown : à e35fcb3 la clé en double est écrasée,
+    puis refusée comme « valeur masquée utilisée comme nom de clé » ; la garde vérifie qu'un nouveau message
+    de doublon ne l'affiche pas.
+  - test_3_config_without_duplicate_still_loads : pas de faux positif.
+  - test_5_readme_still_says_reducing_sells_pass_under_the_kill_switch : phrase de référence du README.
+  - test_7_flatten_still_liquidates_a_suspended_strategy : la liquidation d'une stratégie suspendue passe
+    aujourd'hui ; elle doit continuer de passer (une mise en œuvre de m-6 qui refuserait tout la casserait).
+
+Journal complet de la course : scratchpad/d040/rouge.log (hors dépôt).

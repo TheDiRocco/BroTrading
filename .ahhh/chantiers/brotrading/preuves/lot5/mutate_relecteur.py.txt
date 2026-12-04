@@ -1,0 +1,330 @@
+"""Mutants du code du lot 5 (copie de relecture). Usage : python mutate.py M01 M02 ...
+
+Chaque mutant : liste de (fichier, ancien, nouveau), fichiers de test, motif -k. Le fichier est rétabli
+après chaque course. Une seule course pytest à la fois.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+COPY = Path(__file__).resolve().parent / "copy"
+SRC = COPY / "src" / "brotrading"
+IT12 = "tests/acceptance/test_it12_kalshi_data.py"
+IT20 = "tests/acceptance/test_it20_kalshi_exec.py"
+REVIEW = "tests/review/test_review_lot5.py"
+EX = "venues/kalshi/execution.py"
+INS = "venues/kalshi/instruments.py"
+HTTP = "venues/kalshi/http.py"
+AUTH = "venues/kalshi/auth.py"
+DATA = "venues/kalshi/data.py"
+INIT = "venues/kalshi/__init__.py"
+BASE = "strategies/base.py"
+
+MUTANTS: dict[str, tuple[str, list[tuple[str, str, str]], list[str], str]] = {
+    "M01": (
+        "book_side inversé",
+        [(INS, 'return "bid" if is_yes == buying else "ask"', 'return "ask" if is_yes == buying else "bid"')],
+        [IT20], "test_take_on_yes",
+    ),
+    "M02": (
+        "NON envoyé sans 1 − q",
+        [(INS, "return price if is_yes else ONE - price", "return price")],
+        [IT20], "test_take_on_yes",
+    ),
+    "M03": (
+        "contrôle de grille retiré",
+        [(EX, "allowed, step = on_grid(market, yes_px)", 'allowed, step = True, ""')],
+        [IT20], "off_grid",
+    ),
+    "M04": (
+        "grille vérifiée sur le prix NON au lieu du prix OUI",
+        [(EX, "allowed, step = on_grid(market, yes_px)", "allowed, step = on_grid(market, price)")],
+        [IT20], "off_grid",
+    ),
+    "M05": (
+        "contrôles marché/grille après l'acceptation (dans la tâche)",
+        [
+            (
+                EX,
+                "        market = self._market_info.get(ticker)\n        if market is not None:\n"
+                "            self._check_market(market, prepared)\n        return prepared",
+                "        return prepared",
+            ),
+            (
+                EX,
+                "        if ticker not in self._market_info:  # lecture ratée à la connexion : relue maintenant\n"
+                "            self._check_market(await self._market(ticker), prepared)",
+                "        self._check_market(self._market_info.get(ticker) or await self._market(ticker), prepared)",
+            ),
+        ],
+        [IT20], "off_grid or closed_market",
+    ),
+    "M05b": (
+        "acceptation avant _prepare (synchrone)",
+        [
+            (
+                EX,
+                "        try:\n            prepared = self._prepare(order)\n        except Refused as exc:\n"
+                "            self._reject(order, str(exc))\n            return\n"
+                "        self._busy, self._current, self._inflight = True, order, None\n"
+                "        self._accept(order)  # visible tout de suite comme ouvert (O-091)\n",
+                "        self._accept(order)\n        try:\n            prepared = self._prepare(order)\n"
+                "        except Refused as exc:\n            self._reject(order, str(exc))\n            return\n"
+                "        self._busy, self._current, self._inflight = True, order, None\n",
+            )
+        ],
+        [IT20], "off_grid or closed_market",
+    ),
+    "M06": (
+        "POST renvoyé sur 5xx",
+        [
+            (
+                EX,
+                "        reply = await self._http.create_order(payload)\n        outcome = self._classify(reply)",
+                "        reply = await self._http.create_order(payload)\n"
+                "        if reply.status is not None and reply.status >= 500:\n"
+                "            reply = await self._http.create_order(payload)\n"
+                "        outcome = self._classify(reply)",
+            )
+        ],
+        [IT20], "500_found or 500_lost",
+    ),
+    "M07": (
+        "fill compté deux fois (pas de dédoublonnage fill_id)",
+        [(EX, "            if not fill_id or fill_id in track.fill_ids:\n", "            if not fill_id:\n")],
+        [IT20], "duplicated_fills",
+    ),
+    "M08": (
+        "signature avec la query",
+        [(AUTH, "        clean = urlsplit(path).path", "        clean = path")],
+        [IT12], "signature_covers",
+    ),
+    "M09": (
+        "/portfolio non signé",
+        [(HTTP, '        if not path.startswith("/portfolio"):\n            return {}', "        if True:\n            return {}")],
+        [IT12], "signs_only_portfolio",
+    ),
+    "M09b": (
+        "signature sans le préfixe /trade-api/v2",
+        [(HTTP, "return self._signer.headers(method, self._prefix + path)", "return self._signer.headers(method, path)")],
+        [IT12], "signs_only_portfolio",
+    ),
+    "M10": (
+        "HTTP 500 classé refus certain",
+        [(EX, "        if status is None or status >= 500:\n            return \"ambiguous\"",
+          "        if status == 500:\n            return \"definitive\"\n        if status is None or status >= 500:\n            return \"ambiguous\"")],
+        [IT20], "500_found",
+    ),
+    "M11": (
+        "une seule lecture absente suffit",
+        [(EX, "ABSENT_READS = 2", "ABSENT_READS = 1")],
+        [IT20], "timeout_lost or 500_lost",
+    ),
+    "M12": (
+        "issue irrésolue = rejet net (pas de kill)",
+        [(EX, "        except Unresolved as exc:\n            self._unknown(order, str(exc))",
+          "        except Unresolved as exc:\n            self._trace.clear()\n            self._reject(order, str(exc))")],
+        [IT20], "unresolvable",
+    ),
+    "M13": (
+        "résolution : premier ordre du ticker, sans comparer client_order_id",
+        [(EX, 'if isinstance(row, dict) and row.get("client_order_id") == coid and row.get("order_id"):',
+          'if isinstance(row, dict) and row.get("order_id"):')],
+        [IT20], "ambiguous",
+    ),
+    "M14": (
+        "annulation déclarée faite sans confirmation",
+        [(EX,
+          "        await self._sync(track, fills=True)\n        if not track.closed:\n"
+          "            self.generate_order_cancel_rejected(",
+          "        await self._sync(track, fills=True)\n        if not track.closed:\n"
+          "            self._close(track)\n"
+          "            self.generate_order_canceled(track.order, self._venue_id(track.order), "
+          "self.clock.timestamp_ns())\n            return\n        if False:\n"
+          "            self.generate_order_cancel_rejected(")],
+        [IT20], "limit_rests or kill_switch",
+    ),
+    "M15": (
+        "achats permis sous kill dans l'adaptateur",
+        [
+            (EX, "        if self._kill.engaged and buying:  # une vente réduit une position tenue : la liquidation passe\n"
+                 '            raise Refused("kill switch posé : aucun achat")', "        pass"),
+            (EX, "        if self._kill.engaged and buying:\n            raise Refused(\"kill switch posé : aucun achat\")",
+             "        pass"),
+        ],
+        [IT20], "kill_switch",
+    ),
+    "M16": (
+        "ventes refusées sous kill",
+        [(EX, "        if self._kill.engaged and buying:  # une vente", "        if self._kill.engaged:  # une vente")],
+        [IT20], "kill_switch",
+    ),
+    "M17": (
+        "attente du POST dans _submit_order (O-109)",
+        [(EX, '        self._order_task = self.create_task(self._run_order(order, prepared), name="kalshi-ordre")',
+          "        await self._run_order(order, prepared)")],
+        [IT20], "slow_post or stop_during",
+    ),
+    "M18": (
+        "pas de refus « un seul à la fois »",
+        [(EX, "        if self._busy:\n            self._reject(", "        if False:\n            self._reject(")],
+        [IT20], "slow_post",
+    ),
+    "M19": (
+        "arrêt pendant l'envoi = rejet (les deux chemins)",
+        [
+            (EX, "        if self._inflight is not None and self._current is not None:\n"
+                 "            self._unknown(self._current, \"arrêt du nœud pendant l'envoi de l'ordre\")",
+             "        if False:\n            pass"),
+            (EX, "        except asyncio.CancelledError:\n            if self._inflight is not None:\n"
+                 "                self._unknown(order, \"arrêt du nœud pendant l'envoi de l'ordre\")",
+             "        except asyncio.CancelledError:\n            if False:\n                pass"),
+        ],
+        [IT20], "stop_during",
+    ),
+    "M19b": (
+        "arrêt : _disconnect ne pose plus le statut inconnu (chemin de la tâche gardé)",
+        [(EX, "        if self._inflight is not None and self._current is not None:\n"
+              "            self._unknown(self._current, \"arrêt du nœud pendant l'envoi de l'ordre\")",
+          "        if False:\n            pass")],
+        [IT20], "stop_during",
+    ),
+    "M20": (
+        "trace inflight ignorée au démarrage",
+        [(EX, "        pending = self._trace.read()\n", "        pending = None\n")],
+        [IT20], "stop_during or unresolvable",
+    ),
+    "M20r": (
+        "M20 rejoué contre le test de relecture R7",
+        [(EX, "        pending = self._trace.read()\n", "        pending = None\n")],
+        [REVIEW], "r7",
+    ),
+    "M21": (
+        "après un statut inconnu, ordres encore permis (_halted ignoré)",
+        [(EX, "        if self._halted is not None:\n            raise Refused(", "        if False:\n            raise Refused(")],
+        [IT20], "unresolvable or stop_during",
+    ),
+    "M22": (
+        "reduce_only absent des ventes IOC",
+        [(BASE, "        reduce_only = (\n            order_side == OrderSide.SELL",
+          "        reduce_only = False and (\n            order_side == OrderSide.SELL")],
+        [IT20], "test_take_on_yes or with_flatten",
+    ),
+    "M23": (
+        "fill NON au prix OUI",
+        [(EX, '            px = yes_px if track.is_yes else dec(row.get("no_price_dollars"))', "            px = yes_px")],
+        [IT20], "test_take_on_yes",
+    ),
+    "M24": (
+        "« tenu » sans retirer les ventes en vol",
+        [(BASE, '        held = self._bro_pnl.position(iid) - self.pending(iid, "SELL")',
+          "        held = self._bro_pnl.position(iid)")],
+        [IT20], "opposite_side_and_oversell",
+    ),
+    "M25": (
+        "côté opposé sans les achats en vol",
+        [(BASE, '        opposite = self._bro_pnl.position(other) + self.pending(other, "BUY") if other else 0.0',
+          "        opposite = self._bro_pnl.position(other) if other else 0.0")],
+        [IT20], "opposite_side_and_oversell",
+    ),
+    "M26": (
+        "ordre clos avant que tous ses fills soient listés",
+        [(EX, "                if track.filled < count:  # fills pas encore listés : relus à l'intervalle suivant",
+          "                if False:")],
+        [IT20], "test_take_on_yes or limit_rests or duplicated_fills",
+    ),
+    "M27": (
+        "carnet : premier niveau au lieu du meilleur",
+        [(DATA, "        if best is None or price > best:", "        if best is None:")],
+        [IT12], "paper_quotes",
+    ),
+    "M28": (
+        "côté vide du carnet pris pour 0",
+        [(DATA, "    if yes is None or no is None:\n        return {}",
+          "    yes = yes or (Decimal(0), Decimal(1))\n    no = no or (Decimal(0), Decimal(1))")],
+        [IT12], "empty_book_side",
+    ),
+    "M29": (
+        "papier lu sur l'hôte de démo",
+        [(INIT, "        base = PROD_URL\n", "        base = base_url(cfg.environment)\n")],
+        [IT12], "paper_quotes",
+    ),
+    "M30": (
+        "en-têtes signés (signature) journalisés en DEBUG",
+        [(HTTP, "        return await self._client.request(method, path, params=params, json=payload, headers=headers)",
+          "        __import__('logging').getLogger('brotrading.kalshi').debug('requête %s %s %s', method, path, headers)\n"
+          "        return await self._client.request(method, path, params=params, json=payload, headers=headers)")],
+        [IT12, IT20], "signs_only_portfolio or test_take_on_yes",
+    ),
+    "M31": (
+        "identifiant de clé dans repr(KalshiSigner)",
+        [(AUTH, '        return f"KalshiSigner({kind})"', '        return f"KalshiSigner({kind}, {self._key_id})"')],
+        [IT12], "signature_covers",
+    ),
+    "M32": (
+        "annulation demandée pendant l'envoi oubliée",
+        [(EX, "            self._cancel_wanted.add(coid)  # annulé dès que l'envoi est résolu", "            pass")],
+        [IT20], "kill_switch or limit_rests",
+    ),
+    "M32r": (
+        "M32 rejoué contre le test de relecture R1",
+        [(EX, "            self._cancel_wanted.add(coid)  # annulé dès que l'envoi est résolu", "            pass")],
+        [REVIEW], "r1_",
+    ),
+    "M33": (
+        "statut du marché non vérifié",
+        [(EX, '        if status not in ("active", "open"):\n            raise Refused(f"marché {ticker} inactif',
+          '        if False:\n            raise Refused(f"marché {ticker} inactif')],
+        [IT20], "closed_market",
+    ),
+}
+
+
+def run(mid: str) -> dict:
+    label, edits, tests, expr = MUTANTS[mid]
+    originals: dict[Path, str] = {}
+    try:
+        for rel, old, new in edits:
+            path = SRC / rel
+            text = originals.setdefault(path, path.read_text(encoding="utf-8"))
+            current = path.read_text(encoding="utf-8")
+            assert current.count(old) == 1, (mid, rel, current.count(old), old[:60])
+            path.write_text(current.replace(old, new), encoding="utf-8")
+            del text
+        env = dict(os.environ, PYTHONPATH=str(COPY / "src"), BROTRADING_KEYRING="memory")
+        cmd = [str(COPY / ".venv/bin/python"), "-m", "pytest", *tests, "-q", "-p", "no:cacheprovider", "-x", "-k", expr]
+        started = time.monotonic()
+        proc = subprocess.run(cmd, cwd=COPY, env=env, capture_output=True, text=True, timeout=900)
+        tail = [line for line in proc.stdout.splitlines() if line.strip()][-3:]
+        failed = [line for line in proc.stdout.splitlines() if line.startswith(("FAILED", "ERROR"))]
+        summary = tail[-1] if tail else ""
+        if proc.returncode == 0:
+            verdict = "survivant"
+        elif proc.returncode == 1:
+            verdict = "tué"
+        else:
+            verdict = f"erreur ({proc.returncode})"
+        if "no tests ran" in summary or "deselected" in summary and " passed" not in summary and "failed" not in summary:
+            verdict = "aucun test sélectionné"
+        return {
+            "id": mid, "mutant": label, "tests": " ".join(Path(t).stem for t in tests), "k": expr,
+            "verdict": verdict, "summary": summary, "failed": failed[:2], "secs": round(time.monotonic() - started),
+        }
+    finally:
+        for path, text in originals.items():
+            path.write_text(text, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    out = Path(__file__).resolve().parent / "mutants.jsonl"
+    for mid in sys.argv[1:]:
+        result = run(mid)
+        with out.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(result, ensure_ascii=False) + "\n")
+        print(json.dumps(result, ensure_ascii=False), flush=True)

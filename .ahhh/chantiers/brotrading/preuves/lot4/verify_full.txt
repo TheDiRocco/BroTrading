@@ -1,0 +1,4 @@
+verify --full : 18 vert(s), 9 rouge(s) attendu(s), 0 échec(s), 0 suspect(s)
+journal complet : .ahhh/run/verify/20261203T014741Z-full.log
+verdict : VERT
+exit=0

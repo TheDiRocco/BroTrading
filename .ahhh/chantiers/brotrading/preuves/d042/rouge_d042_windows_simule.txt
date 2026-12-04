@@ -1,0 +1,8 @@
+E       AssertionError: [False]
+E       assert (False in [False] and True in [False])
+
+tests/acceptance/test_d027_renfort.py:588: AssertionError
+=========================== short test summary info ============================
+FAILED tests/acceptance/test_d027_renfort.py::test_m8_trace_and_kill_file_are_written_durably
+1 failed, 58 deselected in 0.46s
+# fin 16:05:15Z rc=1

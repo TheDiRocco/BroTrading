@@ -1,0 +1,20 @@
+== correctif, passe 1 04:14:28Z
+2 passed in 59.13s
+== correctif, passe 2 04:15:28Z
+2 passed in 59.07s
+== correctif, passe 3 04:16:27Z
+2 passed in 59.19s
+== 49ace89 (avant correctif) 04:17:27Z
+E   AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:794: AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+E   AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:794: AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_two_instruments_of_one_venue_one_after_the_other
+2 failed in 59.10s
+== mutants 04:18:26Z
+{"id": "F-M1-saut", "cible": {"rc": 1, "tail": "2 failed in 59.11s", "failed": ["test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute", "test_m1_flatten_two_instruments_of_one_venue_one_after_the_other"], "secs": 59}}
+{"id": "F-M1-ajout", "cible": {"rc": 1, "tail": "1 failed in 28.64s", "failed": ["test_m1_flatten_two_instruments_of_one_venue_one_after_the_other"], "secs": 29}}
+{"id": "F-M1-cache", "cible": {"rc": 1, "tail": "1 failed in 30.64s", "failed": ["test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute"], "secs": 31}}
+{"id": "F-M1-occupe", "cible": {"rc": 1, "tail": "1 failed in 30.64s", "failed": ["test_m1_busy_rejection_is_not_a_flatten_failure"], "secs": 31}}
+fin 04:20:56Z

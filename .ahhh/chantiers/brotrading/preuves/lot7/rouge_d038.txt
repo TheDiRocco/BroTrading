@@ -1,0 +1,32 @@
+# D-038 : oracle de renfort du lot 7b contre le code de la branche (avant tout code de D-038), 2026-12-03T08:51Z
+# run_serial.sh env BROTRADING_KEYRING=memory .venv/bin/python -m pytest tests/acceptance/test_d038_renfort.py -q -p no:cacheprovider -rA --tb=line
+# 14 échecs pour comportement absent ; 1 garde verte (Ctrl+C à la question : rien n'est envoyé, déjà vrai)
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:77: AssertionError: {'inputMint': 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'outputMint': 'So11111111111111111111111111111111111111112', 'amount': '500000000', 'taker': 'AKYT52rBChYRbwv7jDkLakud
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:88: AssertionError: [OK] config : /tmp/pytest-of-root/pytest-644/test_m1_deep_with_a_first_pair0/brotrading.yaml (mode papier, stratégie demo)
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:100: AssertionError: [OK] config : /tmp/pytest-of-root/pytest-644/test_m2_empty_jupiter_pairs_is0/brotrading.yaml (mode papier, stratégie demo)
+/home/user/BroTrading/src/brotrading/doctor.py:339: IndexError: list index out of range
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:117: AssertionError: 6 demandes d'ordre : un seul essai attendu
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:156: AssertionError: []
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:202: AssertionError: [{'t': 27700.288144391, 'method': 'POST', 'host': 'external-api.demo.kalshi.co', 'path': '/trade-api/v2/portfolio/events/orders', ...}]
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:209: AssertionError: Kalshi, démo (external-api.demo.kalshi.co) : trading ouvert.
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:221: AssertionError: Kalshi, démo (external-api.demo.kalshi.co) : trading ouvert.
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:229: AssertionError: erreur : lecture impossible sur la démo de Kalshi : /markets/KXNOPE-00JAN01-T1 : HTTP 404 : not_found : market not found
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:240: AssertionError: ['exchange_status', 'market', 'market', 'market', 'market', 'market', ...]
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:249: AssertionError: Kalshi, démo (external-api.demo.kalshi.co) : trading ouvert.
+/home/user/BroTrading/tests/acceptance/test_d038_renfort.py:263: AssertionError: assert False
+PASSED tests/acceptance/test_d038_renfort.py::test_m1_ctrl_c_at_the_question_sends_nothing
+FAILED tests/acceptance/test_d038_renfort.py::test_m1_deep_asks_for_at_most_ten_usd_whatever_probe_amount
+FAILED tests/acceptance/test_d038_renfort.py::test_m1_deep_with_a_first_pair_not_quoted_in_usd_is_a_todo_without_any_order
+FAILED tests/acceptance/test_d038_renfort.py::test_m2_empty_jupiter_pairs_is_a_todo_never_a_trace[sans_deep]
+FAILED tests/acceptance/test_d038_renfort.py::test_m2_empty_jupiter_pairs_is_a_todo_never_a_trace[deep]
+FAILED tests/acceptance/test_d038_renfort.py::test_m3_deep_reads_once_and_answers_fast_on_a_server_error
+FAILED tests/acceptance/test_d038_renfort.py::test_m1_question_is_asked_outside_any_event_loop
+FAILED tests/acceptance/test_d038_renfort.py::test_m1_ctrl_c_after_sending_still_cancels_the_order
+FAILED tests/acceptance/test_d038_renfort.py::test_m4_probe_order_is_post_only
+FAILED tests/acceptance/test_d038_renfort.py::test_m5_ambiguous_creation_found_by_its_client_id_is_cancelled
+FAILED tests/acceptance/test_d038_renfort.py::test_m5_ambiguous_creation_not_found_says_no_order_was_created
+FAILED tests/acceptance/test_d038_renfort.py::test_m6_market_absent_from_demo_points_to_ticker_without_any_order
+FAILED tests/acceptance/test_d038_renfort.py::test_m3_probe_kalshi_reads_once_on_a_server_error
+FAILED tests/acceptance/test_d038_renfort.py::test_m9_probe_amounts_use_a_decimal_comma
+FAILED tests/acceptance/test_d038_renfort.py::test_m10_has_secret_reads_the_environment_when_the_vault_is_missing
+14 failed, 1 passed in 41.32s

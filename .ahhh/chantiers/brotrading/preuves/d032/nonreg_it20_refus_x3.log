@@ -1,0 +1,10 @@
+# D-032 : IT-20, cas de refus certain (-k 'definitive_refusal or 409') relancés trois fois après l'échec [409-409] de nonreg_test_it20_kalshi_exec.log (ligne REJETE coupée par le journal de Nautilus) ; 3 × 5 réussites.
+.....                                                                    [100%]
+5 passed, 17 deselected in 104.14s (0:01:44)
+# début 08:24:05Z, fin 08:25:50Z, rc=0
+.....                                                                    [100%]
+5 passed, 17 deselected in 104.14s (0:01:44)
+# début 08:27:14Z, fin 08:28:59Z, rc=0
+.....                                                                    [100%]
+5 passed, 17 deselected in 104.23s (0:01:44)
+# début 08:38:23Z, fin 08:40:07Z, rc=0

@@ -1,0 +1,6 @@
+D-036 F G I : 13 passed, 11 deselected in 33.57s # fin 07:37:22Z rc=0 
+test_it19_polymarket_setup : 12 passed in 0.97s # fin 07:38:51Z rc=0 
+test_d027_renfort : 59 passed in 279.13s (0:04:39) # fin 07:45:00Z rc=0 
+test_it10_jupiter_predict_exec : 18 passed in 359.03s (0:05:59) # fin 08:08:12Z rc=0 
+
+[exited with code 0]

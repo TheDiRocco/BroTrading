@@ -1,0 +1,67 @@
+# Lot 7a : oracles IT-13, IT-14, IT-15 contre le code de 607eb10 (avant tout code du lot), 2026-12-03T04:47Z
+# BROTRADING_KEYRING=memory .venv/bin/python -m pytest tests/acceptance/test_it13_tv_webhook.py tests/acceptance/test_it14_tv_ta.py tests/acceptance/test_it15_research.py -q -p no:cacheprovider -rfE
+# Résultat : 48 rouges sur 48 (19 échecs, 29 erreurs de fixture) ; raisons ci-dessous, toutes « fonction absente »
+
+FAILED tests/acceptance/test_it13_tv_webhook.py::test_secret_comparison_is_constant_time
+FAILED tests/acceptance/test_it13_tv_webhook.py::test_stop_frees_the_port - M...
+FAILED tests/acceptance/test_it13_tv_webhook.py::test_webhook_on_a_paper_node_delivers_signals_on_the_node_thread
+FAILED tests/acceptance/test_it13_tv_webhook.py::test_webhook_without_a_valid_secret_is_not_started_and_the_bot_runs[absent]
+FAILED tests/acceptance/test_it13_tv_webhook.py::test_webhook_without_a_valid_secret_is_not_started_and_the_bot_runs[trop-court]
+FAILED tests/acceptance/test_it14_tv_ta.py::test_ta_config_defaults_and_bounds
+FAILED tests/acceptance/test_it14_tv_ta.py::test_blocked_ta_does_not_delay_strategy_timers
+FAILED tests/acceptance/test_it15_research.py::test_health_scrape_and_search_use_the_v2_routes
+FAILED tests/acceptance/test_it15_research.py::test_search_accepts_the_grouped_form
+FAILED tests/acceptance/test_it15_research.py::test_firecrawl_errors_are_named[402]
+FAILED tests/acceptance/test_it15_research.py::test_firecrawl_errors_are_named[500]
+FAILED tests/acceptance/test_it15_research.py::test_firecrawl_errors_are_named[success-false]
+FAILED tests/acceptance/test_it15_research.py::test_firecrawl_switched_off_is_unavailable
+FAILED tests/acceptance/test_it15_research.py::test_api_key_is_sent_as_bearer_and_never_logged
+FAILED tests/acceptance/test_it15_research.py::test_research_config_default_url_and_validation
+FAILED tests/acceptance/test_it15_research.py::test_facade_never_waits_and_delivers_through_the_queue
+FAILED tests/acceptance/test_it15_research.py::test_facade_failure_is_a_result_not_an_exception
+FAILED tests/acceptance/test_it15_research.py::test_research_results_reach_on_research_on_the_node_thread
+FAILED tests/acceptance/test_it15_research.py::test_firecrawl_switched_off_is_unavailable_and_the_bot_runs
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_good_secret_is_accepted_and_the_signal_is_queued
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_symbol_alone_is_enough
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_wrong_or_missing_secret_is_401_and_queues_nothing[absent]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_wrong_or_missing_secret_is_401_and_queues_nothing[trop-long]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_wrong_or_missing_secret_is_401_and_queues_nothing[tronque]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_wrong_or_missing_secret_is_401_and_queues_nothing[nombre]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_wrong_or_missing_secret_is_401_and_queues_nothing[vide]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_secret_is_checked_before_the_other_fields
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[get]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[autre-chemin]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[racine]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[json-invalide]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[liste]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[pas-utf8]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[action-vide]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[sans-instrument]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[action-nombre]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_bad_requests_are_refused[instrument-vide]
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_missing_content_length_is_411
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_oversized_body_is_413_without_reading_it
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_full_queue_is_503 - Modu...
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_slow_client_gets_408_and_does_not_block_others
+ERROR tests/acceptance/test_it13_tv_webhook.py::test_errors_never_echo_input_and_logs_never_show_secret_or_body
+ERROR tests/acceptance/test_it14_tv_ta.py::test_latest_never_waits_and_a_blocked_source_becomes_unavailable
+ERROR tests/acceptance/test_it14_tv_ta.py::test_successful_reading_is_cached_until_ttl
+ERROR tests/acceptance/test_it14_tv_ta.py::test_fetch_error_is_unavailable_with_its_reason
+ERROR tests/acceptance/test_it14_tv_ta.py::test_late_result_after_the_timeout_is_accepted
+ERROR tests/acceptance/test_it14_tv_ta.py::test_exchange_prefix_interval_and_timeout_reach_the_source
+ERROR tests/acceptance/test_it14_tv_ta.py::test_default_source_calls_tradingview_ta_with_an_explicit_timeout
+
+## Raisons (comptées)
+     25 E       ModuleNotFoundError: No module named 'brotrading.signals.webhook'
+      9 E       ModuleNotFoundError: No module named 'brotrading.research'
+      6 E       ModuleNotFoundError: No module named 'brotrading.signals.ta'
+      2 E       AssertionError: assert 'tradingview_webhook_secret' in <sortie du run>
+      2 E        +  where 2 = CliResult(code=2, out='', err='erreur : configuration invalide (brotrading.yaml) :\n  - research.timeout_secs : clé inconnue\n').code
+      2 E           - research.timeout_secs : clé inconnue
+      1 E        +  where 2 = CliResult(code=2, out='', err='erreur : configuration invalide (brotrading.yaml) :\n  - tradingview.ta : clé inconnue\n').code
+      1 E           AssertionError: webhook jamais à l'écoute
+      1 E           - tradingview.ta : clé inconnue
+      1 E                   AttributeError: 'TradingViewConfig' object has no attribute 'ta'
+      1 E                   AttributeError: 'ResearchConfig' object has no attribute 'timeout_secs'
+19 failed, 29 errors in 77.77s (0:01:17)
+# Après cette course, avant le gel : assertion « 16 » resserrée en « 16 caractères » dans test_webhook_without_a_valid_secret… (toujours rouge : 2 failed, rejoué à 04:49Z)

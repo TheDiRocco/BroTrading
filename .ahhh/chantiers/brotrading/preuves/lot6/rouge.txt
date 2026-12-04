@@ -1,0 +1,40 @@
+(Identifiant de condition de test abrégé dans les noms de cas pour le scan de secrets ; sortie sinon telle quelle.)
+2026-12-03T04:17:07Z
+4464ecf
+__________ test_live_node_builds_from_the_values_passed_by_brotrading __________
+    def test_live_node_builds_from_the_values_passed_by_brotrading(bro_home, run_py):
+FAILED tests/acceptance/test_it11_polymarket.py::test_bad_polymarket_config_is_refused[    instruments: ["0xc0de-1.POLYMARKET"]\n-0xc0de-1.POLYMARKET]
+FAILED tests/acceptance/test_it11_polymarket.py::test_bad_polymarket_config_is_refused[section1-12a.POLYMARKET]
+FAILED tests/acceptance/test_it11_polymarket.py::test_bad_polymarket_config_is_refused[    instruments: ["<MAIN_COND = 0x + c0de×16>-1.KALSHI"]\n-1.KALSHI]
+FAILED tests/acceptance/test_it11_polymarket.py::test_bad_polymarket_config_is_refused[section3-doublon]
+FAILED tests/acceptance/test_it11_polymarket.py::test_good_polymarket_config_passes_and_instrument_ids_are_not_taken_for_secrets
+FAILED tests/acceptance/test_it11_polymarket.py::test_polymarket_prerequisites_by_mode
+FAILED tests/acceptance/test_it11_polymarket.py::test_live_configs_are_explicit_and_foreign_polymarket_variables_are_dropped
+FAILED tests/acceptance/test_it11_polymarket.py::test_live_node_builds_from_the_values_passed_by_brotrading
+FAILED tests/acceptance/test_it11_polymarket.py::test_signature_types_map_to_nautilus[eoa-Eoa]
+FAILED tests/acceptance/test_it11_polymarket.py::test_signature_types_map_to_nautilus[proxy-PolyProxy]
+FAILED tests/acceptance/test_it11_polymarket.py::test_signature_types_map_to_nautilus[safe-PolyGnosisSafe]
+FAILED tests/acceptance/test_it11_polymarket.py::test_paper_install_uses_the_nautilus_data_client_and_the_sandbox
+FAILED tests/acceptance/test_it11_polymarket.py::test_paper_quotes_and_instruments_come_from_the_nautilus_client
+FAILED tests/acceptance/test_it11_polymarket.py::test_paper_limit_cancel_take_and_sell_on_the_sandbox
+FAILED tests/acceptance/test_it11_polymarket.py::test_order_shape_follows_the_instrument_in_paper
+FAILED tests/acceptance/test_it11_polymarket.py::test_missing_instrument_is_flagged_and_the_rest_runs
+FAILED tests/acceptance/test_it11_polymarket.py::test_instrument_ids_survive_masking_but_keys_do_not
+FAILED tests/acceptance/test_it11_polymarket.py::test_markets_search_lists_copyable_instrument_ids_of_open_markets
+FAILED tests/acceptance/test_it11_polymarket.py::test_markets_search_reports_empty_results_and_errors[empty-True-aucun march]
+FAILED tests/acceptance/test_it11_polymarket.py::test_markets_search_reports_empty_results_and_errors[500-False-500]
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_setup_without_an_evm_key_stops_before_any_request
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_declining_the_confirmation_sends_nothing[non\n]
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_declining_the_confirmation_sends_nothing[\n]
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_declining_the_confirmation_sends_nothing[]
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_confirmed_setup_stores_l2_credentials_and_prints_the_config_snippet
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_existing_key_is_derived_after_a_400
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_undeployed_deposit_wallet_points_to_polymarket_and_deploys_nothing
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_blocked_region_is_reported_and_nothing_is_stored
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_missing_approvals_are_listed_and_never_sent
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_unreadable_approvals_do_not_lose_the_credentials
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_eoa_uses_the_signer_as_funder_without_wallet_lookups
+FAILED tests/acceptance/test_it19_polymarket_setup.py::test_proxy_or_safe_without_a_funder_stops_before_any_request
+PASSED tests/acceptance/test_it11_polymarket.py::test_bad_polymarket_config_is_refused[section4-funder]
+PASSED tests/acceptance/test_it11_polymarket.py::test_bad_polymarket_config_is_refused[section5-signature_type]
+32 failed, 2 passed in 2.39s

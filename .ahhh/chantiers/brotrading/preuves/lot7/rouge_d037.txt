@@ -1,0 +1,90 @@
+# D-037 : oracles du renfort (relecture du lot 7a) contre le code de la branche (HEAD f417f4c, oracles D-036 commités par une autre session à 07:34Z ; modules touchés par D-037 identiques à 2cf9cc3, src des plateformes en cours de modification par D-036, hors du champ de ces tests), avant tout code de D-037, course du 2026-12-03 07:45:00Z à 07:46:19Z
+# Commande (depuis /home/user/BroTrading, par scratchpad/run_serial.sh, O-122) :
+#   env BROTRADING_KEYRING=memory timeout 900 .venv/bin/python -m pytest tests/acceptance/test_d037_renfort.py -q -p no:cacheprovider -rA --tb=short
+# Fichier : tests/acceptance/test_d037_renfort.py, sha256 fa4b76869229e9dc0755480e88e03c141a10e6274c357131e08604ca066cd70b
+# Aucune erreur de collecte, d'import ni de fixture (0 ERROR). Une première course (07:30:18Z) donnait les mêmes statuts, sauf test_06 (POSIX), vert par erreur de méthode (le client fermait le premier) : corrigé, rouge depuis.
+# 60 FAILED pour la bonne raison (comportement absent) ; 19 PASSED = gardes qui fixent un comportement déjà juste (mutants de la relecture tués, voir le rapport) ; 1 SKIPPED (Windows seulement).
+# Contre-épreuve : les 80 tests passent (79 + 1 sauté) sur un prototype jetable de D-037 (scratchpad, hors dépôt), 4 courses complètes sans échec (3 sur cette version du fichier, 07:34Z, 07:37Z et 07:38Z ; la première sur la version d'avant la correction de test_06).
+# Résumé pytest : 60 failed, 19 passed, 1 skipped in 78.56s (0:01:18)
+
+FAILED test_01_beyond_16_connections_an_immediate_503_then_the_slots_come_back — 17e connexion servie (HTTP 200) : aucune borne de 16 connexions
+FAILED test_01_thread_count_stays_bounded_with_100_open_connections — 100 threads de plus pour 100 connexions ouvertes : un thread par connexion, sans borne
+FAILED test_02_request_line_and_headers_share_one_total_read_timeout — en-têtes au goutte-à-goutte (une ligne / 0,6 s) : ni 408 ni fermeture en 5 s (délai par recv, pas total)
+FAILED test_03_headers_over_16_kib_are_refused_with_431_without_waiting — 20 Kio d'en-têtes non terminés : aucune réponse, fermeture au bout de 5 s (ni budget ni 431)
+FAILED test_03_complete_request_with_18_kib_of_headers_is_431 — 18 Kio d'en-têtes puis un corps valide : HTTP 200 au lieu de 431
+PASSED test_03_guard_12_kib_of_headers_are_still_served — garde : 12 Kio d'en-têtes servis (200), la borne n'est pas trop basse
+PASSED test_04_body_one_byte_every_0_6_s_gets_408_in_under_1_5_s — garde (M04) : le délai du corps est déjà total, 408 en ~1 s
+PASSED test_05_secret_is_compared_by_hmac_compare_digest_on_200_and_401 — garde (M01) : l'espion de hmac.compare_digest voit le secret attendu sur 200 et 401
+FAILED test_06_a_new_server_starts_at_once_on_the_same_port_after_a_served_post — redémarrage sur le même port juste après un POST servi : OSError [Errno 98] Address already in use
+FAILED test_07_lone_surrogate_secret_is_a_clean_401 — secret \ud800 : aucune réponse HTTP (UnicodeEncodeError dans le thread, trace sur stderr)
+FAILED test_08_malformed_requests_get_a_json_error_that_never_echoes_the_input[methode-inconnue] — 501 en HTML qui recopie la méthode (« Unsupported method ('FOO<script>MARQUEUR') »)
+FAILED test_08_malformed_requests_get_a_json_error_that_never_echoes_the_input[syntaxe-invalide] — 400 en HTML qui recopie la ligne de requête
+FAILED test_08_malformed_requests_get_a_json_error_that_never_echoes_the_input[uri-trop-longue] — 414 en HTML (page de http.server), pas de JSON
+FAILED test_08_malformed_requests_get_a_json_error_that_never_echoes_the_input[version-invalide] — 400 en HTML qui recopie la version, jusque dans la ligne de statut
+FAILED test_09_expect_100_continue_is_never_sent_before_a_refusal[autre-chemin] — « 100 Continue » envoyé avant le 404
+FAILED test_09_expect_100_continue_is_never_sent_before_a_refusal[corps-trop-grand] — « 100 Continue » envoyé avant le 413
+PASSED test_09_guard_expect_100_continue_still_delivers_a_valid_alert — garde : une alerte valide avec Expect: 100-continue reçoit 200
+FAILED test_10_one_non_empty_target_is_enough[instrument-vide] — HTTP 422 : le champ vide fait refuser l'alerte alors que l'autre est valide
+FAILED test_10_one_non_empty_target_is_enough[symbol-vide] — HTTP 422 : le champ vide fait refuser l'alerte alors que l'autre est valide
+FAILED test_11_nan_and_infinity_are_400[-Infinity] — HTTP 200 : la constante JSON est acceptée et part à la stratégie
+FAILED test_11_nan_and_infinity_are_400[Infinity] — HTTP 200 : la constante JSON est acceptée et part à la stratégie
+FAILED test_11_nan_and_infinity_are_400[NaN] — HTTP 200 : la constante JSON est acceptée et part à la stratégie
+FAILED test_11_control_characters_in_routing_fields_are_422[action-del] — HTTP 200 : caractère de contrôle accepté dans le champ
+FAILED test_11_control_characters_in_routing_fields_are_422[action-lf] — HTTP 200 : caractère de contrôle accepté dans le champ
+FAILED test_11_control_characters_in_routing_fields_are_422[instrument-cr] — HTTP 200 : caractère de contrôle accepté dans le champ
+FAILED test_11_control_characters_in_routing_fields_are_422[instrument-nul] — HTTP 200 : caractère de contrôle accepté dans le champ
+FAILED test_11_control_characters_in_routing_fields_are_422[strategy-esc] — HTTP 200 : caractère de contrôle accepté dans le champ
+FAILED test_11_control_characters_in_routing_fields_are_422[symbol-tab] — HTTP 200 : caractère de contrôle accepté dans le champ
+FAILED test_12_a_flood_of_401_gives_one_warn_per_10_s_window_with_the_count — 50 WARN pour 50 refus en moins de 5 s (aucun regroupement)
+FAILED test_13_short_or_blank_secret_is_refused_by_the_server_itself[15-car-entoure] — DID NOT RAISE ValueError : WebhookServer accepte un secret de moins de 16 caractères utiles
+FAILED test_13_short_or_blank_secret_is_refused_by_the_server_itself[15-car] — DID NOT RAISE ValueError : WebhookServer accepte un secret de moins de 16 caractères utiles
+FAILED test_13_short_or_blank_secret_is_refused_by_the_server_itself[espaces] — DID NOT RAISE ValueError : WebhookServer accepte un secret de moins de 16 caractères utiles
+FAILED test_13_empty_host_is_refused[espaces] — DID NOT RAISE ValueError : hôte vide accepté
+FAILED test_13_empty_host_is_refused[vide] — DID NOT RAISE ValueError : hôte vide accepté
+PASSED test_13_guard_a_16_character_secret_is_accepted — garde : un secret de 16 caractères est accepté
+FAILED test_14_unexpected_exception_is_a_warn_with_its_type_only_never_a_trace — trace « Exception occurred during processing of request » sur stderr, aucun WARN avec le type
+FAILED test_15_webhook_stops_accepting_before_the_node_stops_and_counts_undelivered_alerts — alerte reçue pendant on_stop : HTTP 200 (webhook encore ouvert pendant l'arrêt du nœud), alerte perdue
+PASSED test_16_disabled_webhook_opens_no_port_and_the_bot_runs — garde (M16) : enabled: false, aucun port ouvert pendant la course, le bot tourne
+PASSED test_16_port_already_taken_is_an_error_and_the_bot_runs — garde (M24) : port pris, ligne ERROR sur le webhook, le bot tourne, code 0
+PASSED test_16_31_exposed_host_warns_and_webhook_and_pools_stop_with_the_node — garde (M15, M22, M25) : WARN « exposé au réseau », port fermé et aucun thread de la course vivant après main()
+FAILED test_17_strategy_without_name_receives_alerts_addressed_to_its_registry_name — alerte « strategy: ma_strat » non livrée (INFO « ignorée : destinée à la stratégie ma_strat »)
+FAILED test_18_strategy_without_services_never_loses_a_research_result_silently — demande health-1 partie, ni on_research ni refus : résultat perdu en silence
+PASSED test_19_failing_source_is_read_at_most_once_per_minimal_ttl — garde (M10) : 1 appel à la source en 1 s avec le ttl minimal (5 s), un seul WARN
+PASSED test_19_warn_once_per_outage_and_info_on_recovery — garde (M27, M28) : journal WARN, INFO, WARN sur panne, retour, panne
+FAILED test_20_rate_limit_or_5xx_pauses_every_key_with_backoff[429] — 60 appels en 3 ttl pour 20 symboles en erreur : aucune pause commune
+FAILED test_20_rate_limit_or_5xx_pauses_every_key_with_backoff[503] — 60 appels en 3 ttl pour 20 symboles en erreur : aucune pause commune
+FAILED test_21_a_reading_waiting_for_a_worker_is_not_declared_late — lecture en file (threads pris) déclarée « indisponible » (délai dépassé) avant d'avoir commencé
+FAILED test_21_after_a_timeout_one_retry_after_ttl_and_the_abandoned_result_is_ignored — aucun nouvel essai après le délai dépassé : « indisponible » pendant 6 s, une seule lecture
+FAILED test_22_thread_start_failure_makes_latest_unavailable_and_not_stuck — latest lève RuntimeError: can't start new thread
+FAILED test_22_close_does_not_raise_after_a_thread_start_failure — close() lève RuntimeError: cannot join thread before it is started
+FAILED test_23_reading_dicts_cannot_alter_the_next_reading — modifier reading.indicators change la lecture suivante (dict du cache partagé)
+FAILED test_24_exchange_and_symbol_case_does_not_split_the_key — 5 lectures pour le même marché écrit avec des casses différentes
+PASSED test_25_an_error_after_an_ok_reading_is_not_masked — garde (M17) : l'erreur qui suit une lecture ok est rendue « indisponible »
+FAILED test_26_local_firecrawl_goes_direct_never_through_the_system_proxy[127.0.0.1] — le faux proxy reçoit GET http://<hôte local>/health/liveness avec la clé (trust_env)
+FAILED test_26_local_firecrawl_goes_direct_never_through_the_system_proxy[localhost] — le faux proxy reçoit GET http://<hôte local>/health/liveness avec la clé (trust_env)
+PASSED test_26_guard_external_firecrawl_still_uses_the_system_proxy[http] — garde (D-021) : hôte externe, le faux proxy reçoit la requête (GET absolu ou CONNECT)
+PASSED test_26_guard_external_firecrawl_still_uses_the_system_proxy[https] — garde (D-021) : hôte externe, le faux proxy reçoit la requête (GET absolu ou CONNECT)
+FAILED test_27_redirect_or_503_with_a_json_object_is_a_research_error[health-302] — DID NOT RAISE ResearchError : le 3xx avec un corps JSON objet passe pour un succès
+FAILED test_27_redirect_or_503_with_a_json_object_is_a_research_error[health-307] — DID NOT RAISE ResearchError : le 3xx avec un corps JSON objet passe pour un succès
+PASSED test_27_redirect_or_503_with_a_json_object_is_a_research_error[health-503] — garde (M26) : 503 {"status": "down"} lève ResearchError
+FAILED test_27_redirect_or_503_with_a_json_object_is_a_research_error[scrape-302] — DID NOT RAISE ResearchError : le 3xx avec un corps JSON objet passe pour un succès
+FAILED test_27_redirect_or_503_with_a_json_object_is_a_research_error[scrape-307] — DID NOT RAISE ResearchError : le 3xx avec un corps JSON objet passe pour un succès
+PASSED test_27_redirect_or_503_with_a_json_object_is_a_research_error[scrape-503] — garde (M26) : 503 lève ResearchError
+FAILED test_27_redirect_or_503_with_a_json_object_is_a_research_error[search-302] — DID NOT RAISE ResearchError : le 3xx avec un corps JSON objet passe pour un succès
+FAILED test_27_redirect_or_503_with_a_json_object_is_a_research_error[search-307] — DID NOT RAISE ResearchError : le 3xx avec un corps JSON objet passe pour un succès
+PASSED test_27_redirect_or_503_with_a_json_object_is_a_research_error[search-503] — garde (M26) : 503 lève ResearchError
+FAILED test_28_firecrawl_url_with_credentials_is_refused_by_config_validation[jeton-seul] — DID NOT RAISE ValidationError : URL avec identifiants acceptée par BroConfig
+FAILED test_28_firecrawl_url_with_credentials_is_refused_by_config_validation[utilisateur-et-mot-de-passe] — DID NOT RAISE ValidationError : URL avec identifiants acceptée par BroConfig
+FAILED test_28_config_check_names_the_field_and_never_echoes_the_password[jeton-seul] — config check : « configuration valide » pour http://<jeton>@localhost:3002
+PASSED test_28_config_check_names_the_field_and_never_echoes_the_password[utilisateur-et-mot-de-passe] — garde : déjà refusée par load_config (motif « URL avec identifiants » de la détection de secrets), sans recopie
+FAILED test_29_firecrawl_key_with_a_control_character_is_never_sent_nor_echoed[echappement] — clé avec \x1b envoyée telle quelle à Firecrawl (en-tête Authorization)
+FAILED test_29_firecrawl_key_with_a_control_character_is_never_sent_nor_echoed[saut-de-ligne] — ResearchError qui recopie la clé (« Illegal header value b'Bearer fc-…' »)
+FAILED test_29_node_refuses_a_firecrawl_key_with_a_control_character_at_load — clé recopiée dans le WARN « recherche health en échec », aucun message au chargement
+FAILED test_30_at_most_32_pending_research_requests_beyond_that_an_immediate_failure — 0 refus immédiat sur 50 demandes : file des recherches sans borne
+PASSED test_31_full_hub_warns_that_a_research_result_is_lost — garde (M18) : WARN « résultat de recherche perdu (file pleine) »
+FAILED test_32_env_secret_is_masked_when_the_vault_cannot_be_opened — clé lue dans l'environnement en clair dans le journal (coffre absent : jamais enregistrée au masque)
+FAILED test_32_env_secret_is_masked_and_the_bot_runs_when_the_vault_fails — brotrading run plante : SecretStoreError non rattrapée (node.py:64), code 1
+PASSED test_33_guard_config_and_ta_accept_the_same_intervals — garde : mêmes intervalles acceptés par la config et par TaProvider
+FAILED test_33_ta_intervals_are_written_in_one_place_only — liste des intervalles écrite 2 fois : config.py:299 et signals/ta.py:35
+SKIPPED test_06_windows_listening_socket_cannot_be_hijacked_with_so_reuseaddr — SO_EXCLUSIVEADDRUSE : Windows seulement (non lancé ici)
+# Après la retouche de l'auteur (test_16_31 : 127.0.0.2 sous Windows, pour éviter l'invite du pare-feu ; 0.0.0.0 ailleurs), course de contrôle 2026-12-03T08:10Z : 60 failed, 19 passed, 1 skipped in 79.03s (mêmes statuts).

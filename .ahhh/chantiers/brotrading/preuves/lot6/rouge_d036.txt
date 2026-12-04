@@ -1,0 +1,45 @@
+Rouge des oracles D-036 (écrits avant le code), 2026-12-03 07:14Z
+Code : branche claude/loving-einstein-ag5cc1, HEAD 2cf9cc3 (src/ identique à 0a9af0e : aucune ligne de D-036).
+Fichiers : tests/acceptance/test_d036_renfort.py, tests/fixtures/polymarket/polymarket_d036.py,
+tests/fixtures/jupiter_predict/jupiter_predict_d036.py (neufs ; aucune doublure ni aucun test gelé modifié).
+
+Commande (sérialisée, O-122) :
+  <scratchpad>/run_serial.sh uv run pytest tests/acceptance/test_d036_renfort.py -q -p no:cacheprovider --tb=line --junitxml=<scratchpad>/d036/red.xml
+
+Résumé pytest :
+  21 failed, 3 passed in 68.80s (0:01:08)
+
+Par test (raison en une ligne) :
+A
+- test_a_modify_and_order_lists_send_nothing_in_paper : échoue : `modify_order(id, quantity=40)` rend None (pas de verdict) ; dans la Sandbox, l'ordre passe à 40 puis 0.25 (FAKE à 51.00), et les listes partent (ordres acceptés, entrée du bracket remplie).
+- test_a_modify_and_order_lists_are_refused_whatever_the_arguments_in_live[sans_kill] : échoue : `modify_order` n'est pas redéfini ; celui de Nautilus lève RuntimeError au lieu de rendre un refus ORDER_SHAPE.
+- test_a_modify_and_order_lists_are_refused_whatever_the_arguments_in_live[sous_kill] : échoue : même cause, kill switch posé.
+B
+- test_b_open_orders_are_canceled_at_the_end_of_duration_on_every_platform : échoue : aucun INFO « arrêt : annulation de 3 ordre(s) ouvert(s) » ; les 3 GTC (Polymarket, FAKE) restent ouverts à l'arrêt.
+- test_b_open_orders_are_canceled_on_ctrl_c : échoue : même cause après SIGINT (Ctrl+C).
+C
+- test_c_kill_switch_cancels_open_orders_of_every_strategy : échoue : O-EXTERNE-1 (EXTERNAL) et O-AUTRE-1 (AUTRE-001) restent ACCEPTED après le kill ; la liquidation ne part pas (position 10).
+D
+- test_d_finer_price_than_the_grid_is_refused_on_polymarket : échoue : limit(YES, BUY, 10, 0.30004) accepté, arrondi en silence à 0.3000 et envoyé.
+- test_d_finer_price_than_the_precision_is_refused_on_fake_too : échoue : limit(FAKE, BUY, 0.02, 50.004) accepté, arrondi en silence à 50.00.
+E
+- test_e_marketable_polymarket_buy_of_any_duration_commits_at_least_one_pusd : échoue : limit(FINE_YES, BUY, 5, 0.127, "GTC") (0,635 pUSD au prix vendeur) accepté.
+F
+- test_f_setup_stops_when_the_sdk_sees_a_session_key[proxy] : échoue : code 0, identifiants rangés et extrait « signature_type: deposit » affiché pour un funder non dérivé (clé de session).
+- test_f_setup_stops_when_the_sdk_sees_a_session_key[safe] : échoue : même cause en safe.
+- test_f_setup_still_works_for_a_funder_derived_from_the_signer : passe : témoin (funder proxy dérivé du signataire : setup normal), il doit rester vert.
+G
+- test_g_setup_stores_and_names_the_variable_that_masks_the_vault[BROTRADING_POLYMARKET_API_KEY] : échoue : identifiants rangés, mais aucun avertissement ne nomme la variable.
+- test_g_setup_stores_and_names_the_variable_that_masks_the_vault[BROTRADING_POLYMARKET_API_SECRET] : échoue : même cause.
+- test_g_setup_stores_and_names_the_variable_that_masks_the_vault[BROTRADING_POLYMARKET_PASSPHRASE] : échoue : même cause.
+H (gardes)
+- test_h_paper_fees_are_charged_and_the_pnl_is_net_of_fees : passe (garde) : frais 0,2 et 0,19968 pUSD, PnL −0,59968, solde 999,40032.
+- test_h_two_chained_ioc_sells_beyond_the_position_refuse_the_second : passe (garde) : seconde vente IOC refusée « position longue ».
+I
+- test_i_absent_status_at_exactly_the_margin_is_not_an_expiry : échoue : rejet net à la 1re lecture (hauteur 2003 > 2000, pas de marge) alors que la transaction atterrit.
+- test_i_one_absent_read_past_the_margin_then_landed_is_landed : échoue : rejet net sur une seule lecture absente (3006).
+- test_i_status_is_read_after_the_height_race : échoue : rejet net à 4004 (> 4000, pas de marge) avant que la transaction ne devienne visible.
+- test_i_processed_then_landed_is_neither_absent_nor_expired : échoue : rejet net à la 1re lecture absente à 5001 (dans la marge).
+- test_i_processed_then_absent_expires_only_after_two_absent_reads : échoue : rejet après une seule lecture absente (6008) au lieu de deux.
+- test_i_expiry_after_fill_timeout_is_a_rejection_only_past_the_height : échoue : rejet à 7001 (> 7000) au lieu d'après deux lectures absentes au-delà de 7005.
+- test_i_no_outcome_within_the_injectable_time_limit_is_an_unknown_status : échoue : rejet net à 8002 au lieu d'un statut inconnu (kill switch, CRITICAL) à la limite injectée.

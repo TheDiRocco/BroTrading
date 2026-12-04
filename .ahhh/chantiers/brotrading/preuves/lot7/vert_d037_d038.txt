@@ -1,0 +1,10 @@
+test_d038_renfort : 15 passed in 6.33s
+test_it16_doctor : 55 passed in 7.21s
+test_it17_docs : 25 passed in 5.38s
+test_d037_renfort : 79 passed, 1 skipped in 76.55s (0:01:16)
+test_it07_jupiter_data : 11 passed in 13.19s
+test_it13_tv_webhook : 28 passed in 32.37s
+test_it15_research : 12 passed in 13.05s
+test_it08_jupiter_exec : 10 passed in 184.27s (0:03:04)
+
+[exited with code 0]

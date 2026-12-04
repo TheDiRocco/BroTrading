@@ -1,0 +1,74 @@
+# D-032 non-régression : tests/acceptance/test_it20_kalshi_exec.py sur le code corrigé, début 08:11:15Z, rc=1 ; chaînes d'allure secrète abrégées.
+...............F......                                                   [100%]
+=================================== FAILURES ===================================
+__________ test_definitive_refusal_is_rejected_without_kill[409-409] ___________
+
+kalshi_live = <function kalshi_live.<locals>._run at 0x7fd5a999ee80>
+outcome = '409', marker = '409'
+
+    @pytest.mark.parametrize(
+        "outcome, marker",
+        [
+            ("400:insufficient_balance", "insufficient_balance"),
+            ("401", "401"),
+            ("403", "403"),
+            ("409", "409"),
+            ("429", "429"),
+        ],
+    )
+    def test_definitive_refusal_is_rejected_without_kill(kalshi_live, outcome, marker):
+        run = kalshi_live(
+            [("take", "YES", "BUY", 10), ("take", "YES", "BUY", 5)], {"posts": [outcome]}, duration=10
+        )
+        assert run.result.code == 0, run.text[-4000:]
+        assert len(run.posts()) == 2, run.text[-4000:]  # le second ordre part : le bot continue
+        rejects = run.lines("REJETE")
+>       assert len(rejects) == 1 and rejects[0].split()[1] == "0", run.text[-4000:]
+E       AssertionError: 2026-12-03 08:16:38 WARNING  ================================================================
+E         2026-12-03 08:16:38 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E         2026-12-03 08:16:38 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E         2026-12-03 08:16:38 WARNING  Plateformes : kalshi ; stratégie : suite ; plafond par ordre : 40.0 USD
+E         2026-12-03 08:16:38 WARNING  ================================================================
+E         2026-12-03 08:16:38 INFO     stratégie : suite (maison)
+E         2026-12-03 08:16:38 INFO     plateformes actives : kalshi
+E         2026-12-03 08:16:38 INFO     Kalshi en démo (https://external-api.demo.kalshi.co/trade-api/v2) : ordres sur le compte de démonstration
+E         2026-12-03 08:16:38 INFO     solde Kalshi (external-api.demo.kalshi.co) : USD 250
+E         2026-12-03 08:16:38 INFO     aucune position Kalshi
+E         2026-12-03 08:16:38 INFO     ordre envoyé : LIMIT BUY 10.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (4.40 USD)
+E         ETAPE 0 take YES BUY 10 ok
+E         2026-12-03 08:16:38 INFO     refus à vérifier de l'envoi Kalshi (HTTP 409 : conflict : conflicting order) : pas de nouvel envoi, recherche de l'ordre par son client_order_id O-20261203-081638-001-001-1
+E         SOLDES [('USD', 250.0)]
+E         SOLDES [('USD', 250.0)]
+E         2026-12-03 08:16:41 INFO     ordre Kalshi rejeté : ordre refusé par Kalshi (HTTP 409 : conflict : conflicting order) ; absent de 2 lectures de ses ordres : rien n'a été créé
+E         2026-12-03 08:16:41 WARNING  ordre O-20261203-081638-001-001-1 rejeté par la plateforme : ordre refusé par Kalshi (HTTP 409 : conflict : conflicting order) ; absent de 2 lectures de ses ordres : rien n'a été créé
+E         REJETE 2026-12-03T08:16:41.378233625Z [WARN] BROTRADING-001.nautilus_trading::strategy: suite-001 <--[EVT] OrderRejected(instrument_id=KXDEMO-26DEC31-T50-YES.KALSHI, client_order_id=O-20261203-081638-001-001-1, account_id=KALSHI-001, reason='ordre refusé par Kalshi (HTTP 409 : conflict : conflicting order) ; absent de 2 lectures de ses ordres : rien n'a été créé', due_post_only=false, ts_event=1796285801377934076)
+E         0 ordre refusé par Kalshi (HTTP 409 : conflict : conflicting order) ; absent de 2 lectures de ses ordres : rien n'a été créé
+E         2026-12-03 08:16:41 INFO     ordre envoyé : LIMIT BUY 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (2.20 USD)
+E         ETAPE 1 take YES BUY 5 ok
+E         2026-12-03 08:16:41 INFO     ordre Kalshi ord-0001 pris en compte : achat 5.00 contrats de KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400
+E         2026-12-03 08:16:41 INFO     ordre Kalshi ord-0001 exécuté en entier : 5 contrats de KXDEMO-26DEC31-T50-YES.KALSHI
+E         2026-12-03 08:16:41 INFO     ordre rempli : BUY 5.00 KXDEMO-26DEC31-T50-YES.KALSHI à 0.4400 (frais 0.09 USD)
+E         REMPLI 1 KXDEMO-26DEC31-T50-YES.KALSHI BUY 5.0 0.44 0.09 USD
+E         FIN 5.0 0.0
+E         SOLDES [('USD', 250.0)]
+E         SOLDES [('USD', 250.0)]
+E         SOLDES [('USD', 250.0)]
+E         SOLDES [('USD', 250.0)]
+E         SOLDES [('USD', 250.0)]
+E         SOLDES [('USD', 250.0)]
+E         SOLDES [('USD', 250.0)]
+E         2026-12-03 08:16:48 INFO     durée atteinte (10 s) : arrêt du nœud
+E         2026-12-03 08:16:48 INFO     bilan de la stratégie : PnL du jour -0.17 USD (réalisé -0.09, latent -0.08)
+E         2026-12-03T08:16:58.830993118Z [WARN] BROTRADING-001.nautilus_common::cache: Residual Position(LONG 5.00 KXDEMO-26DEC31-T50-YES.KALSHI, id=KXDEMO-26DEC31-T50-YES.KALSHI-suite-001)
+E         2026-12-03 08:16:58 INFO     arrêt propre
+E         
+E       assert (1 == 1 and '2026-12-03T0...41.378233625Z' == '0'
+E        +  where 1 = len(["REJETE 2026-12-03T08:16:41.378233625Z [WARN] BROTRADING-001.nautilus_trading::strategy: suite-001 <--[EVT] OrderReje... order) ; absent de 2 lectures de ses ordres : rien n'a été créé', due_post_only=false, ts_event=1796285801377934076)"])
+E         
+E         - 0
+E         + 2026-12-03T08:16:41.378233625Z)
+
+/home/user/BroTrading/.claude/worktrees/agent-a31b399a5be5c2b1b/tests/acceptance/test_it20_kalshi_exec.py:508: AssertionError
+=========================== short test summary info ============================
+FAILED tests/acceptance/test_it20_kalshi_exec.py::test_definitive_refusal_is_rejected_without_kill[409-409]
+1 failed, 21 passed in 474.70s (0:07:54)

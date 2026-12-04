@@ -1,0 +1,882 @@
+# D-027 : oracle de renfort lancé sur le code d'avant correctif (commit 49ace89), 2026-12-03 03:32:32Z → 03:37:13Z.
+# Commande : BROTRADING_KEYRING=memory PYTHONPATH=src python -m pytest tests/acceptance/test_d027_renfort.py -q -p no:cacheprovider -rA --tb=short
+# Résultat : 39 échecs (rouges attendus), 20 réussites (cas gardes : bornes pile, comportements déjà justes).
+# Copie du journal brut .ahhh/run/tmp/d027/rouge_brut.log ; signatures et blobs base64 de la doublure remplacés.
+
+.FF.FF...FFF.F......F.FFFFFFFFFF.....FFFFFFFFFFFFFFF..FFFFF              [100%]
+=================================== FAILURES ===================================
+_____ test_predict_transaction_is_bounded_to_the_lamport[lamports:9995001] _____
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'lamports:9995001', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet 5Ha9SG7c8Br3VoroH4UrMfra7SQQCXXrU7zyp74xGwuk pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet 5Ha9SG7c8Br3VoroH4UrMfra7SQQCXXrU7zyp74xGwuk', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : EjTrWpE67qEUhG1K4UdrZf92i2mFWocg8xGj3Hi5y7Fu']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 5Ha9SG7c8Br3VoroH4UrMfra7SQQCXXrU7zyp74xGwuk pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 5Ha9SG7c8Br3VoroH4UrMfra7SQQCXXrU7zyp74xGwuk
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : 11111111111111111111111111111111, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : EjTrWpE67qEUhG1K4UdrZf92i2mFWocg8xGj3Hi5y7Fu
+______ test_predict_transaction_is_bounded_to_the_lamport[create:9990001] ______
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:306: in _assert_refused
+    assert fragment in reasons[0], f"refus pour une autre raison : {reasons[0]!r}\n{run.summary()}"
+E   AssertionError: refus pour une autre raison : 'exécution refusée : transaction simulation failed'
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'exécution refusée : Transaction simulation failed'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'create:9990001', None), ('execute', 'success', None)]
+E     logs=['INFO solde du wallet ifnCsdL8GnwHNEcv2uovFoKfNtTkMpyxCKRuisvzwPM pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet ifnCsdL8GnwHNEcv2uovFoKfNtTkMpyxCKRuisvzwPM', 'WARNING ordre Jupiter Prediction rejeté : exécution refusée : Transaction simulation failed']
+E   assert 'lamports' in 'exécution refusée : transaction simulation failed'
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet ifnCsdL8GnwHNEcv2uovFoKfNtTkMpyxCKRuisvzwPM pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet ifnCsdL8GnwHNEcv2uovFoKfNtTkMpyxCKRuisvzwPM
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : 11111111111111111111111111111111, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : exécution refusée : Transaction simulation failed
+____ test_predict_transaction_is_bounded_to_the_lamport[cu:1000000:9995001] ____
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'cu:1000000:9995001', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet E9GqfEa8VjZutf2fWt7xmL57uB1vXdAAMHyLV7uHFpQv pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet E9GqfEa8VjZutf2fWt7xmL57uB1vXdAAMHyLV7uHFpQv', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : 3fWi2USBThLmfmeB5epnAWq4deYqzPayRpXfYHEsyFte']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet E9GqfEa8VjZutf2fWt7xmL57uB1vXdAAMHyLV7uHFpQv pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet E9GqfEa8VjZutf2fWt7xmL57uB1vXdAAMHyLV7uHFpQv
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : ComputeBudget111111111111111111111111111111, ComputeBudget111111111111111111111111111111, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 3fWi2USBThLmfmeB5epnAWq4deYqzPayRpXfYHEsyFte
+____ test_predict_transaction_is_bounded_to_the_lamport[cu:500000:19990001] ____
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'cu:500000:19990001', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet AP6i1JA6gk3vPgcuBsEdj1BkkeAVjXWnJ1zX3cQKTG1z pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet AP6i1JA6gk3vPgcuBsEdj1BkkeAVjXWnJ1zX3cQKTG1z', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : GMqE6vHWopbsNrFzxco9xhTh3vG8auLx2r5aozzVjtMd']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet AP6i1JA6gk3vPgcuBsEdj1BkkeAVjXWnJ1zX3cQKTG1z pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet AP6i1JA6gk3vPgcuBsEdj1BkkeAVjXWnJ1zX3cQKTG1z
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : ComputeBudget111111111111111111111111111111, ComputeBudget111111111111111111111111111111, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : GMqE6vHWopbsNrFzxco9xhTh3vG8auLx2r5aozzVjtMd
+_ test_predict_transaction_is_bounded_to_the_lamport[token:other_source:1000000] _
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'token:other_source:1000000', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet 8tv8bNdjLxPZTqugdiLnJCkQEsJTVnpeAxDv1C3kZQnV pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet 8tv8bNdjLxPZTqugdiLnJCkQEsJTVnpeAxDv1C3kZQnV', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : 4iiFZmyafFCCBKTuQ7q16CMCzaKQQhJGDxAeowTgbZff']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 8tv8bNdjLxPZTqugdiLnJCkQEsJTVnpeAxDv1C3kZQnV pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 8tv8bNdjLxPZTqugdiLnJCkQEsJTVnpeAxDv1C3kZQnV
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 4iiFZmyafFCCBKTuQ7q16CMCzaKQQhJGDxAeowTgbZff
+_ test_predict_transaction_is_bounded_to_the_lamport[token:other_mint:1000000] _
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'token:other_mint:1000000', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet EhBHAJdFHkfAbPRPX47Mi1zTwdM3obajKJBdQ1FRvrPw pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet EhBHAJdFHkfAbPRPX47Mi1zTwdM3obajKJBdQ1FRvrPw', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : 7g7hB3bAQ6YXcxY3VrnihEuT3stdQRJrjaZfxWCXXV7e']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet EhBHAJdFHkfAbPRPX47Mi1zTwdM3obajKJBdQ1FRvrPw pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet EhBHAJdFHkfAbPRPX47Mi1zTwdM3obajKJBdQ1FRvrPw
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 7g7hB3bAQ6YXcxY3VrnihEuT3stdQRJrjaZfxWCXXV7e
+_ test_predict_transaction_is_bounded_to_the_lamport[token:third_party:1000000] _
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'token:third_party:1000000', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet G67WgHfB59jGq1mw3zCrQU3ePuPErh2PUpnKe27xLYQe pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet G67WgHfB59jGq1mw3zCrQU3ePuPErh2PUpnKe27xLYQe', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : BK7Ed8edpUJEJSbMnP8jS6ChqswGDmasohLsoQuNqP8d']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet G67WgHfB59jGq1mw3zCrQU3ePuPErh2PUpnKe27xLYQe pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet G67WgHfB59jGq1mw3zCrQU3ePuPErh2PUpnKe27xLYQe
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : BK7Ed8edpUJEJSbMnP8jS6ChqswGDmasohLsoQuNqP8d
+_______ test_predict_transaction_is_bounded_to_the_lamport[cost:6000001] _______
+tests/acceptance/test_d027_renfort.py:349: in test_predict_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-ACHAT-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'cost:6000001', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet 53FrSBsQVtemP1wfjfzCtU6w1jLnnHmvr3meD8P8quHu pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet 53FrSBsQVtemP1wfjfzCtU6w1jLnnHmvr3meD8P8quHu', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : DHu44rwJrDiTVM1LDDRutXhV6LPqCRxQdNQquMxPkNsB']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 53FrSBsQVtemP1wfjfzCtU6w1jLnnHmvr3meD8P8quHu pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 53FrSBsQVtemP1wfjfzCtU6w1jLnnHmvr3meD8P8quHu
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : DHu44rwJrDiTVM1LDDRutXhV6LPqCRxQdNQquMxPkNsB
+_ test_swap_transaction_is_bounded_to_the_lamport[payer_cu:200000:50000:9999] __
+tests/acceptance/test_d027_renfort.py:376: in test_swap_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-SWAP-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-SWAP-1', {}), ('accepted', 'O-SWAP-1', {}), ('updated', 'O-SWAP-1', {'qty': '0.013293334'}), ('filled', 'O-SWAP-1', {'qty': '0.013293334', 'px': '150.4513465170'}), ('account', '', {})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('order', 'payer_cu:200000:50000:9999', None), ('execute', 'success', None), ('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner')]
+E     logs=['INFO soldes du wallet 34HaDKDJEectqBkR2pt2897Uan6S7EfRaTcNuQGykpvr : SOL 2.5, USDC 42.5', 'INFO swap Jupiter confirmé : requestId req-1, signature <signature-doublure>']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 34HaDKDJEectqBkR2pt2897Uan6S7EfRaTcNuQGykpvr : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : ComputeBudget111111111111111111111111111111, ComputeBudget111111111111111111111111111111, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+__ test_swap_transaction_is_bounded_to_the_lamport[payer_cu:1000000:9995001] ___
+tests/acceptance/test_d027_renfort.py:376: in test_swap_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-SWAP-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-SWAP-1', {}), ('accepted', 'O-SWAP-1', {}), ('updated', 'O-SWAP-1', {'qty': '0.013293334'}), ('filled', 'O-SWAP-1', {'qty': '0.013293334', 'px': '150.4513465170'}), ('account', '', {})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('order', 'payer_cu:1000000:9995001', None), ('execute', 'success', None), ('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner')]
+E     logs=['INFO soldes du wallet 4EucdnpPoV19AGyNQHpnRJj8TYZ9TXjjGpFZwR5o4pN3 : SOL 2.5, USDC 42.5', 'INFO swap Jupiter confirmé : requestId req-1, signature <signature-doublure>']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 4EucdnpPoV19AGyNQHpnRJj8TYZ9TXjjGpFZwR5o4pN3 : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : ComputeBudget111111111111111111111111111111, ComputeBudget111111111111111111111111111111, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+_ test_swap_transaction_is_bounded_to_the_lamport[token:other_source:1000000] __
+tests/acceptance/test_d027_renfort.py:376: in test_swap_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-SWAP-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-SWAP-1', {}), ('accepted', 'O-SWAP-1', {}), ('updated', 'O-SWAP-1', {'qty': '0.013293334'}), ('filled', 'O-SWAP-1', {'qty': '0.013293334', 'px': '150.4513465170'}), ('account', '', {})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('order', 'token:other_source:1000000', None), ('execute', 'success', None), ('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner')]
+E     logs=['INFO soldes du wallet 56CCZd6XJe253B6VR1jZ45AwRNfJpVYX94ZHFL2o5632 : SOL 2.5, USDC 42.5', 'INFO swap Jupiter confirmé : requestId req-1, signature <signature-doublure>']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 56CCZd6XJe253B6VR1jZ45AwRNfJpVYX94ZHFL2o5632 : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr, TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+__ test_swap_transaction_is_bounded_to_the_lamport[token:other_mint:1000000] ___
+tests/acceptance/test_d027_renfort.py:376: in test_swap_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-SWAP-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-SWAP-1', {}), ('accepted', 'O-SWAP-1', {}), ('updated', 'O-SWAP-1', {'qty': '0.013293334'}), ('filled', 'O-SWAP-1', {'qty': '0.013293334', 'px': '150.4513465170'}), ('account', '', {})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('order', 'token:other_mint:1000000', None), ('execute', 'success', None), ('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner')]
+E     logs=['INFO soldes du wallet GRtCogjFA283RvBjqdpSjKxcCyHGdP9PDS4Ryg1JLAtH : SOL 2.5, USDC 42.5', 'INFO swap Jupiter confirmé : requestId req-1, signature <signature-doublure>']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet GRtCogjFA283RvBjqdpSjKxcCyHGdP9PDS4Ryg1JLAtH : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr, TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+__ test_swap_transaction_is_bounded_to_the_lamport[token:third_party:1000000] __
+tests/acceptance/test_d027_renfort.py:376: in test_swap_transaction_is_bounded_to_the_lamport
+    _assert_refused(run, refusal, "O-SWAP-1")
+tests/acceptance/test_d027_renfort.py:305: in _assert_refused
+    assert reasons, f"aucun refus\n{run.summary()}"
+E   AssertionError: aucun refus
+E     événements=[('account', '', {}), ('submitted', 'O-SWAP-1', {}), ('accepted', 'O-SWAP-1', {}), ('updated', 'O-SWAP-1', {'qty': '0.013293334'}), ('filled', 'O-SWAP-1', {'qty': '0.013293334', 'px': '150.4513465170'}), ('account', '', {})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('order', 'token:third_party:1000000', None), ('execute', 'success', None), ('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner')]
+E     logs=['INFO soldes du wallet 6QV7euAHPrRwDjusUtn3v3T4pPuQY9TpjXzt4BdkQhwz : SOL 2.5, USDC 42.5', 'INFO swap Jupiter confirmé : requestId req-1, signature <signature-doublure>']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 6QV7euAHPrRwDjusUtn3v3T4pPuQY9TpjXzt4BdkQhwz : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr, TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+____ test_predict_failed_execute_that_landed_in_error_is_a_clean_rejection _____
+tests/acceptance/test_d027_renfort.py:389: in test_predict_failed_execute_that_landed_in_error_is_a_clean_rejection
+    assert statuses, f"statut on-chain jamais lu\n{run.summary()}"
+E   AssertionError: statut on-chain jamais lu
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'exécution refusée : Transaction not confirmed'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'failed_onchain_err', None)]
+E     logs=['INFO solde du wallet CzPA8TF6AFSnGoWA6j6YVQxe71REJ7RutBeHm9DUGHZ6 pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet CzPA8TF6AFSnGoWA6j6YVQxe71REJ7RutBeHm9DUGHZ6', 'WARNING ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed']
+E   assert []
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet CzPA8TF6AFSnGoWA6j6YVQxe71REJ7RutBeHm9DUGHZ6 pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet CzPA8TF6AFSnGoWA6j6YVQxe71REJ7RutBeHm9DUGHZ6
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed
+_____ test_predict_unreadable_chain_after_failed_execute_is_unknown[error] _____
+tests/acceptance/test_d027_renfort.py:401: in test_predict_unreadable_chain_after_failed_execute_is_unknown
+    assert run.rpc("getSignatureStatuses") or chain == "neterr", run.summary()
+E   AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'exécution refusée : Transaction not confirmed'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'failed_landed', None)]
+E     logs=['INFO solde du wallet 8eSP1ys2ZUJ5kTChaKUp9esyxZUkbVgNFNwpXWLtQbAx pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet 8eSP1ys2ZUJ5kTChaKUp9esyxZUkbVgNFNwpXWLtQbAx', 'WARNING ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed']
+E   assert ([] or 'error' == 'neterr'
+E    +  where [] = rpc('getSignatureStatuses')
+E    +    where rpc = <test_d027_renfort.Bench object at 0x7f67321f40f0>.rpc
+E     
+E     - neterr
+E     + error)
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 8eSP1ys2ZUJ5kTChaKUp9esyxZUkbVgNFNwpXWLtQbAx pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 8eSP1ys2ZUJ5kTChaKUp9esyxZUkbVgNFNwpXWLtQbAx
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed
+____ test_predict_unreadable_chain_after_failed_execute_is_unknown[neterr] _____
+tests/acceptance/test_d027_renfort.py:402: in test_predict_unreadable_chain_after_failed_execute_is_unknown
+    assert run.rejections() == [], f"rejet net sans issue connue\n{run.summary()}"
+E   AssertionError: rejet net sans issue connue
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'exécution refusée : Transaction not confirmed'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'failed_landed', None)]
+E     logs=['INFO solde du wallet 5r5sRdwm7G779oETUBRpoqscYiMNYbWwaLCDDHz5F4SR pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet 5r5sRdwm7G779oETUBRpoqscYiMNYbWwaLCDDHz5F4SR', 'WARNING ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed']
+E   assert ['exécution r...ot confirmed'] == []
+E     
+E     Left contains one more item: 'exécution refusée : transaction not confirmed'
+E     Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 5r5sRdwm7G779oETUBRpoqscYiMNYbWwaLCDDHz5F4SR pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 5r5sRdwm7G779oETUBRpoqscYiMNYbWwaLCDDHz5F4SR
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed
+______ test_predict_failed_execute_landing_after_a_few_reads_is_followed _______
+tests/acceptance/test_d027_renfort.py:412: in test_predict_failed_execute_landing_after_a_few_reads_is_followed
+    assert run.rejections() == [], f"rejet net avant l'expiration du blockhash\n{run.summary()}"
+E   AssertionError: rejet net avant l'expiration du blockhash
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'exécution refusée : Transaction not confirmed'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'failed_landed', None)]
+E     logs=['INFO solde du wallet GPsjhAhJk52szRyLwvdhSFX4rcj4ZXPMoKmEFMH6Xs2g pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet GPsjhAhJk52szRyLwvdhSFX4rcj4ZXPMoKmEFMH6Xs2g', 'WARNING ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed']
+E   assert ['exécution r...ot confirmed'] == []
+E     
+E     Left contains one more item: 'exécution refusée : transaction not confirmed'
+E     Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet GPsjhAhJk52szRyLwvdhSFX4rcj4ZXPMoKmEFMH6Xs2g pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet GPsjhAhJk52szRyLwvdhSFX4rcj4ZXPMoKmEFMH6Xs2g
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : exécution refusée : Transaction not confirmed
+________ test_predict_partial_fill_then_failed_fills_what_history_shows ________
+tests/acceptance/test_d027_renfort.py:428: in test_predict_partial_fill_then_failed_fills_what_history_shows
+    assert len(fills) == 1, run.summary()
+E   AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'ordre non exécuté par le keeper (statut `failed`)'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('status', 'ok', None)]
+E     logs=['INFO solde du wallet 8SRoPUV5x1Axjo13RmUVTmuteUWoTsAYAoFqA4iRebbD pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet 8SRoPUV5x1Axjo13RmUVTmuteUWoTsAYAoFqA4iRebbD', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'WARNING ordre Jupiter Prediction rejeté : ordre non exécuté par le keeper (statut `failed`)']
+E   assert 0 == 1
+E    +  where 0 = len([])
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 8SRoPUV5x1Axjo13RmUVTmuteUWoTsAYAoFqA4iRebbD pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 8SRoPUV5x1Axjo13RmUVTmuteUWoTsAYAoFqA4iRebbD
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : ordre non exécuté par le keeper (statut `failed`)
+_________ test_predict_partial_then_failed_without_history_is_unknown __________
+tests/acceptance/test_d027_renfort.py:439: in test_predict_partial_then_failed_without_history_is_unknown
+    assert run.rejections() == [], f"rejet net alors qu'une partie a été exécutée\n{run.summary()}"
+E   AssertionError: rejet net alors qu'une partie a été exécutée
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'ordre non exécuté par le keeper (statut `failed`)'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('status', 'ok', None)]
+E     logs=['INFO solde du wallet AS63wa8RsNuet4P7NRsPLhcxpJXX4NzfxE5RgXmafbhM pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet AS63wa8RsNuet4P7NRsPLhcxpJXX4NzfxE5RgXmafbhM', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'WARNING ordre Jupiter Prediction rejeté : ordre non exécuté par le keeper (statut `failed`)']
+E   assert ['ordre non e...ut `failed`)'] == []
+E     
+E     Left contains one more item: 'ordre non exécuté par le keeper (statut `failed`)'
+E     Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet AS63wa8RsNuet4P7NRsPLhcxpJXX4NzfxE5RgXmafbhM pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet AS63wa8RsNuet4P7NRsPLhcxpJXX4NzfxE5RgXmafbhM
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : ordre non exécuté par le keeper (statut `failed`)
+_ test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute[predict] _
+tests/acceptance/test_d027_renfort.py:506: in test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute
+    assert run.kind("execute") == [], f"achat envoyé sous kill switch\n{run.summary()}"
+E   AssertionError: achat envoyé sous kill switch
+E     événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet BUBSXPxcd75spn72Ed5zHbbaAUVwckEf1jTfW6n8SwKV pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet BUBSXPxcd75spn72Ed5zHbbaAUVwckEf1jTfW6n8SwKV', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : 9ruhSHPfbFJqhsKdDYtbNVUqii7S4vw9TWZCkticDycL']
+E   assert [{'t': 8652.9...xecute', ...}] == []
+E     
+E     Left contains one more item: {'t': 8652.933739076, 'method': 'POST', 'host': 'api.jup.ag', 'path': '/prediction/v1/execute', ...}
+E     Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet BUBSXPxcd75spn72Ed5zHbbaAUVwckEf1jTfW6n8SwKV pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet BUBSXPxcd75spn72Ed5zHbbaAUVwckEf1jTfW6n8SwKV
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 9ruhSHPfbFJqhsKdDYtbNVUqii7S4vw9TWZCkticDycL
+_ test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute[swap] _
+tests/acceptance/test_d027_renfort.py:506: in test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute
+    assert run.kind("execute") == [], f"achat envoyé sous kill switch\n{run.summary()}"
+E   AssertionError: achat envoyé sous kill switch
+E     événements=[('account', '', {}), ('submitted', 'O-SWAP-1', {}), ('accepted', 'O-SWAP-1', {}), ('updated', 'O-SWAP-1', {'qty': '0.013293334'}), ('filled', 'O-SWAP-1', {'qty': '0.013293334', 'px': '150.4513465170'}), ('account', '', {})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('order', 'ok', None), ('execute', 'success', None), ('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner')]
+E     logs=['INFO soldes du wallet CwEiFx4jN797Fd9MXFFZQPDtBF3BitbYHeZSeFHdGT1G : SOL 2.5, USDC 42.5', 'INFO swap Jupiter confirmé : requestId req-1, signature <signature-doublure>']
+E   assert [{'t': 8653.9...xecute', ...}] == []
+E     
+E     Left contains one more item: {'t': 8653.995941537, 'method': 'POST', 'host': 'api.jup.ag', 'path': '/swap/v2/execute', ...}
+E     Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet CwEiFx4jN797Fd9MXFFZQPDtBF3BitbYHeZSeFHdGT1G : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+___________________ test_m2_unreadable_fill_keeps_the_trace ____________________
+tests/acceptance/test_d027_renfort.py:515: in test_m2_unreadable_fill_keeps_the_trace
+    assert run.trace_path.exists(), "trace effacée alors que l'issue de l'ordre n'est pas connue"
+E   AssertionError: trace effacée alors que l'issue de l'ordre n'est pas connue
+E   assert False
+E    +  where False = exists()
+E    +    where exists = PosixPath('/tmp/pytest-of-root/pytest-292/test_m2_unreadable_fill_keeps_0/donnees-0/inflight/jupiter_predict.json').exists
+E    +      where PosixPath('/tmp/pytest-of-root/pytest-292/test_m2_unreadable_fill_keeps_0/donnees-0/inflight/jupiter_predict.json') = <test_d027_renfort.Bench object at 0x7f6732037390>.trace_path
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 39NFeGEkiLCQe72J3f8ry6ux2PgXWQzh12ugW64BE4jU pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 39NFeGEkiLCQe72J3f8ry6ux2PgXWQzh12ugW64BE4jU
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+WARNING  brotrading.jupiter_predict:execution.py:579 fill absent de l'historique : montants estimés de /orders utilisés pour HDyR8L7RhU97zNHYrLQpt1qVF9EELz889R6hFjofJCgv
+CRITICAL brotrading.jupiter_predict:execution.py:627 statut inconnu au bout de 6 s (ordre rempli sans quantité ni prix lisibles) : kill switch posé, aucun nouvel ordre Jupiter Prediction. Vérifiez l'ordre HDyR8L7RhU97zNHYrLQpt1qVF9EELz889R6hFjofJCgv du wallet 39NFeGEkiLCQe72J3f8ry6ux2PgXWQzh12ugW64BE4jU sur jup.ag ou un explorateur, puis `brotrading unkill`.
+______________ test_m3_order_shape_is_checked_before_any_request _______________
+tests/acceptance/test_d027_renfort.py:522: in test_m3_order_shape_is_checked_before_any_request
+    assert run.kind("trading_status", "create_order") == [], run.summary()
+E   AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('rejected', 'O-ACHAT-1', {'reason': 'un achat engage au moins 5 USD'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None)]
+E     logs=['INFO solde du wallet FZjSqQ8TNeof8ar7PtbVT7Ha5xeE6eSHLt8JXojkJKT6 pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet FZjSqQ8TNeof8ar7PtbVT7Ha5xeE6eSHLt8JXojkJKT6', 'WARNING ordre Jupiter Prediction rejeté : un achat engage au moins 5 USD']
+E   assert [{'t': 8655.1...status', ...}] == []
+E     
+E     Left contains one more item: {'t': 8655.153416731, 'method': 'GET', 'host': 'api.jup.ag', 'path': '/prediction/v1/trading-status', ...}
+E     Use -v to get more diff
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet FZjSqQ8TNeof8ar7PtbVT7Ha5xeE6eSHLt8JXojkJKT6 pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet FZjSqQ8TNeof8ar7PtbVT7Ha5xeE6eSHLt8JXojkJKT6
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : un achat engage au moins 5 USD
+______________ test_m6_trace_carries_the_signature_before_execute ______________
+tests/acceptance/test_d027_renfort.py:530: in test_m6_trace_carries_the_signature_before_execute
+    assert trace.get("signature") == run.signature(), trace
+E   AssertionError: {'order_pubkey': '6LDaPyv11StaP1dhGEGnZ7HYMyUb8UAQyz5WUp4WnkxZ', 'client_order_id': 'O-ACHAT-1', 'market_id': 'POLY-601826', 'side': 'BUY', ...}
+E   assert None == '<signature-doublure>'
+E    +  where None = <built-in method get of dict object at 0x7f673223c900>('signature')
+E    +    where <built-in method get of dict object at 0x7f673223c900> = {'order_pubkey': '6LDaPyv11StaP1dhGEGnZ7HYMyUb8UAQyz5WUp4WnkxZ', 'client_order_id': 'O-ACHAT-1', 'market_id': 'POLY-601826', 'side': 'BUY', ...}.get
+E    +  and   '<signature-doublure>' = signature()
+E    +    where signature = <test_d027_renfort.Bench object at 0x7f6731e80af0>.signature
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 3Y6QW5LkbBQU7YF17EJ2hvf1ainXrMAMZzgpqzJua5JH pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 3Y6QW5LkbBQU7YF17EJ2hvf1ainXrMAMZzgpqzJua5JH
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 6LDaPyv11StaP1dhGEGnZ7HYMyUb8UAQyz5WUp4WnkxZ
+______ test_m6_unknown_status_critical_names_the_trace_and_the_signature _______
+tests/acceptance/test_d027_renfort.py:537: in test_m6_unknown_status_critical_names_the_trace_and_the_signature
+    assert any(str(run.trace_path) in m and run.signature() in m for m in critical), critical
+E   AssertionError: ['statut inconnu au bout de 1.5 s (ordre introuvable (HTTP 404)) : kill switch posé, aucun nouvel ordre Jupiter Predic...sWmQ98 du wallet AJfp2NTjhxS2PDpe29wSFAGPrwcs8e9EeqgVC12vZyzq sur jup.ag ou un explorateur, puis `brotrading unkill`.']
+E   assert False
+E    +  where False = any(<generator object test_m6_unknown_status_critical_names_the_trace_and_the_signature.<locals>.<genexpr> at 0x7f67320f6260>)
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet AJfp2NTjhxS2PDpe29wSFAGPrwcs8e9EeqgVC12vZyzq pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet AJfp2NTjhxS2PDpe29wSFAGPrwcs8e9EeqgVC12vZyzq
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+WARNING  brotrading.jupiter_predict:execution.py:420 issue ambiguë de /execute (erreur réseau (ReadTimeout)) : pas de nouvel envoi, suivi du statut de l'ordre 7GamfFMurmufR9QqR1WitpYTdUkdp47STvSdMjsWmQ98
+CRITICAL brotrading.jupiter_predict:execution.py:627 statut inconnu au bout de 1.5 s (ordre introuvable (HTTP 404)) : kill switch posé, aucun nouvel ordre Jupiter Prediction. Vérifiez l'ordre 7GamfFMurmufR9QqR1WitpYTdUkdp47STvSdMjsWmQ98 du wallet AJfp2NTjhxS2PDpe29wSFAGPrwcs8e9EeqgVC12vZyzq sur jup.ag ou un explorateur, puis `brotrading unkill`.
+___________ test_m7_programs_are_logged_and_a_new_program_warns_once ___________
+tests/acceptance/test_d027_renfort.py:545: in test_m7_programs_are_logged_and_a_new_program_warns_once
+    assert len(infos) >= 2, run.summary()
+E   AssertionError: événements=[('account', '', {}), ('submitted', 'O-1', {}), ('accepted', 'O-1', {}), ('updated', 'O-1', {'qty': '9.110429'}), ('filled', 'O-1', {'qty': '9.110429', 'px': '0.652000'}), ('submitted', 'O-2', {}), ('accepted', 'O-2', {}), ('updated', 'O-2', {'qty': '9.110429'}), ('filled', 'O-2', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'program', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None), ('trading_status', 'on', None), ('create_order', 'program', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet 4Eic1NVWW4ewchajgwGgkKtqtWsLrZtP6AF6pGSyC6W2 pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet 4Eic1NVWW4ewchajgwGgkKtqtWsLrZtP6AF6pGSyC6W2', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : D7t8XUGnvnHmE9vBN2bbPY4XV83VGUsZ6UJAvEZvJGZj', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : BnhqgswKJjYhpMY5vwNPBKE6r5bb9iAhRymayAEGiYC6']
+E   assert 0 >= 2
+E    +  where 0 = len([])
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 4Eic1NVWW4ewchajgwGgkKtqtWsLrZtP6AF6pGSyC6W2 pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 4Eic1NVWW4ewchajgwGgkKtqtWsLrZtP6AF6pGSyC6W2
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : E5Q2wGpwUc2oBbnbjU5aSJRyu4W2U8bwqUdfH5UamGod, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : D7t8XUGnvnHmE9vBN2bbPY4XV83VGUsZ6UJAvEZvJGZj
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : E5Q2wGpwUc2oBbnbjU5aSJRyu4W2U8bwqUdfH5UamGod, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : BnhqgswKJjYhpMY5vwNPBKE6r5bb9iAhRymayAEGiYC6
+___________________ test_m7_swap_programs_are_logged_at_info ___________________
+tests/acceptance/test_d027_renfort.py:551: in test_m7_swap_programs_are_logged_at_info
+    assert any("programmes" in m for m in run.messages(logging.INFO)), run.summary()
+E   AssertionError: événements=[('account', '', {}), ('submitted', 'O-SWAP-1', {}), ('accepted', 'O-SWAP-1', {}), ('updated', 'O-SWAP-1', {'qty': '0.013293334'}), ('filled', 'O-SWAP-1', {'qty': '0.013293334', 'px': '150.4513465170'}), ('account', '', {})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('order', 'ok', None), ('execute', 'success', None), ('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner')]
+E     logs=['INFO soldes du wallet 2zo7PAwZkneEYtnoiqJ4yoMKcrdwn2Jmvr8TpKbbBKRr : SOL 2.5, USDC 42.5', 'INFO swap Jupiter confirmé : requestId req-1, signature <signature-doublure>']
+E   assert False
+E    +  where False = any(<generator object test_m7_swap_programs_are_logged_at_info.<locals>.<genexpr> at 0x7f6731fd58a0>)
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 2zo7PAwZkneEYtnoiqJ4yoMKcrdwn2Jmvr8TpKbbBKRr : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+____________________ test_m9_stale_quote_is_not_a_reference ____________________
+tests/acceptance/test_d027_renfort.py:557: in test_m9_stale_quote_is_not_a_reference
+    assert reasons and "cotation" in reasons[0] and "ancienne" in reasons[0], run.summary()
+E   AssertionError: événements=[('account', '', {}), ('submitted', 'O-ACHAT-1', {}), ('accepted', 'O-ACHAT-1', {}), ('updated', 'O-ACHAT-1', {'qty': '9.110429'}), ('filled', 'O-ACHAT-1', {'qty': '9.110429', 'px': '0.652000'})]
+E     journal=[('rpc', None, 'getBalance'), ('rpc', None, 'getTokenAccountsByOwner'), ('rpc', None, 'getTokenAccountsByOwner'), ('positions', None, None), ('trading_status', 'on', None), ('create_order', 'ok', None), ('execute', 'success', None), ('status', 'ok', None), ('status', 'ok', None), ('history', None, None)]
+E     logs=['INFO solde du wallet E2Z2LpjTPLtyCKu8t1BBbGmQooQiHvmshzDABXM4dy3T pour Jupiter Prediction : USDC 42.5', 'INFO aucune position Jupiter Prediction pour le wallet E2Z2LpjTPLtyCKu8t1BBbGmQooQiHvmshzDABXM4dy3T', 'INFO ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper', 'INFO ordre Jupiter Prediction exécuté : J5kkWHDRX9zfezbheFuywfKrcVPoGGswRZHYxeWdSZ2r']
+E   assert ([])
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet E2Z2LpjTPLtyCKu8t1BBbGmQooQiHvmshzDABXM4dy3T pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet E2Z2LpjTPLtyCKu8t1BBbGmQooQiHvmshzDABXM4dy3T
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : J5kkWHDRX9zfezbheFuywfKrcVPoGGswRZHYxeWdSZ2r
+_______________ test_m5_malformed_log_call_never_shows_a_secret ________________
+tests/acceptance/test_d027_renfort.py:570: in test_m5_malformed_log_call_never_shows_a_secret
+    assert secret not in str(record.msg) and secret not in repr(record.args)
+E   assert ('cle-d027-7ebbbc8915f2f3ff' not in 'valeur %s puis %s'
+E     
+E     'cle-d027-7ebbbc8915f2f3ff' is contained here:
+E       valeur %s puis %s
+E     ?                 + and 'cle-d027-7ebbbc8915f2f3ff' not in "('cle-d027-...915f2f3ff',)"
+E     
+E     'cle-d027-7ebbbc8915f2f3ff' is contained here:
+E       ('cle-d027-7ebbbc8915f2f3ff',))
+_______________ test_m8_trace_and_kill_file_are_written_durably ________________
+tests/acceptance/test_d027_renfort.py:588: in test_m8_trace_and_kill_file_are_written_durably
+    assert False in synced and True in synced, synced  # le fichier, puis le dossier
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: [False]
+E   assert (False in [False] and True in [False])
+___ test_m11_untrusted_paper_pnl_halts_paper_orders_without_the_shared_kill ____
+tests/acceptance/test_d027_renfort.py:603: in test_m11_untrusted_paper_pnl_halts_paper_orders_without_the_shared_kill
+    assert not KillSwitch(tmp_path).engaged, "un registre papier douteux arrête aussi le live"
+E   AssertionError: un registre papier douteux arrête aussi le live
+E   assert not True
+E    +  where True = <brotrading.risk.KillSwitch object at 0x7f673217caa0>.engaged
+E    +    where <brotrading.risk.KillSwitch object at 0x7f673217caa0> = <class 'brotrading.risk.KillSwitch'>(PosixPath('/tmp/pytest-of-root/pytest-292/test_m11_untrusted_paper_pnl_h0'))
+------------------------------ Captured log call -------------------------------
+CRITICAL brotrading.risk:risk.py:262 réalisé du jour non fini dans 2026-12-03.json : registre du PnL vide, kill switch posé ; vérifiez le wallet avant brotrading unkill
+_________ test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute __________
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:795: in test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute
+    assert "liquidation impossible" not in run.low, run.tail()
+E   AssertionError: d par ordre : 2.0 USD
+E     2026-12-03 03:33:04 WARNING  ================================================================
+E     2026-12-03 03:33:04 INFO     stratégie : attente (maison)
+E     2026-12-03 03:33:04 INFO     wallet solana : 4dt8xozZXC33wMNSgDLoXsssetgsTQR2LVKQEbU5owV6
+E     2026-12-03 03:33:04 INFO     plateformes actives : jupiter
+E     2026-12-03 03:33:04 WARNING  Jupiter : 50 requêtes/s demandées ; la clé gratuite en donne 1/s, au-delà il faut un forfait payant, sinon attendez-vous à des refus (429)
+E     2026-12-03 03:33:04 INFO     soldes du wallet 4dt8xozZXC33wMNSgDLoXsssetgsTQR2LVKQEbU5owV6 : SOL 2.5, USDC 42.5
+E     2026-12-03 03:33:04 CRITICAL kill switch posé (essai D-027 : liquidation) : aucun nouvel ordre tant qu'il n'est pas retiré (brotrading unkill)
+E     2026-12-03 03:33:04 WARNING  liquidation des positions demandée par le kill switch
+E     2026-12-03 03:33:05 INFO     ordre envoyé : MARKET SELL 0.012692051 SOL/USDC.JUPITER (1.90 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.02)]
+E     2026-12-03 03:33:06 INFO     ordre envoyé : MARKET SELL 0.007307949 SOL/USDC.JUPITER (1.09 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.02)]
+E     2026-12-03 03:33:06 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:33:06.551558371Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDC.JUPITER, client_order_id=O-20261203-033306-001-001-2, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268786550665053)
+E     2026-12-03 03:33:06 WARNING  ordre O-20261203-033306-001-001-2 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:07 INFO     ordre envoyé : MARKET SELL 0.007307949 SOL/USDC.JUPITER (1.09 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.02)]
+E     2026-12-03 03:33:07 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:33:07.550626774Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDC.JUPITER, client_order_id=O-20261203-033307-001-001-3, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268787550431458)
+E     2026-12-03 03:33:07 WARNING  ordre O-20261203-033307-001-001-3 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:08 INFO     ordre envoyé : MARKET SELL 0.007307949 SOL/USDC.JUPITER (1.09 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.02)]
+E     2026-12-03 03:33:08 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:33:08.550316619Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDC.JUPITER, client_order_id=O-20261203-033308-001-001-4, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268788550111791)
+E     2026-12-03 03:33:08 WARNING  ordre O-20261203-033308-001-001-4 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:08 CRITICAL liquidation impossible sur SOL/USDC.JUPITER : 3 ordres refusés de suite (dernier : un ordre Jupiter est déjà en cours : un seul à la fois) ; position 0.02 à solder à la main
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:09 CRITICAL liquidation arrêtée : positions à solder à la main sur SOL/USDC.JUPITER
+E     POSITIONS [('SOL/USDC.JUPITER', 0.02)]
+E     2026-12-03 03:33:09 INFO     swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+E     2026-12-03 03:33:09 INFO     ordre rempli : SELL 0.012692051 SOL/USDC.JUPITER à 149.2508972742 (frais 0.000000 USDC)
+E     REMPLI SELL 0.012692051 SOL/USDC.JUPITER
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     2026-12-03 03:33:24 INFO     durée atteinte (20 s) : arrêt du nœud
+E     2026-12-03 03:33:24 INFO     bilan de la stratégie : PnL du jour -0.01 USD (réalisé -0.01, latent 0.00)
+E     2026-12-03T03:33:34.551018176Z [WARN] BROTRADING-001.nautilus_common::cache: Residual Position(SHORT 0.012692051 SOL/USDC.JUPITER, id=SOL/USDC.JUPITER-attente-001)
+E     2026-12-03 03:33:34 INFO     arrêt propre
+E     
+E   assert 'liquidation impossible' not in '2026-12-03 ...rêt propre\n'
+E     
+E     'liquidation impossible' is contained here:
+E        critical liquidation impossible sur sol/usdc.jupiter : 3 ordres refusés de suite (dernier : un ordre jupiter est déjà en cours : un seul à la fois) ; position 0.02 à solder à la main
+E     ?           ++++++++++++++++++++++
+E       rejete un ordre jupiter est déjà en cours : un seul à la fois
+E       2026-12-03 03:33:09 critical liquidation arrêtée : positions à solder à la main sur sol/usdc.jupiter
+E       positions [('sol/usdc.jupiter', 0.02)]...
+E     
+E     ...Full output truncated, use '-vv' to show
+_______ test_m1_flatten_two_instruments_of_one_venue_one_after_the_other _______
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:814: in test_m1_flatten_two_instruments_of_one_venue_one_after_the_other
+    assert "liquidation impossible" not in run.low, run.tail()
+E   AssertionError: eformes actives : jupiter
+E     2026-12-03 03:33:34 WARNING  Jupiter : 50 requêtes/s demandées ; la clé gratuite en donne 1/s, au-delà il faut un forfait payant, sinon attendez-vous à des refus (429)
+E     2026-12-03 03:33:34 INFO     soldes du wallet EPvZN6eHqd83WMuiwNQgNUg1TSwrS9weMQPAj4wR2oBJ : SOL 2.5, USDC 42.5, USDT 0
+E     2026-12-03 03:33:34 CRITICAL kill switch posé (essai D-027 : liquidation) : aucun nouvel ordre tant qu'il n'est pas retiré (brotrading unkill)
+E     2026-12-03 03:33:34 WARNING  liquidation des positions demandée par le kill switch
+E     2026-12-03 03:33:35 INFO     ordre envoyé : MARKET SELL 0.010000000 SOL/USDC.JUPITER (1.50 USD)
+E     2026-12-03 03:33:35 INFO     ordre envoyé : MARKET SELL 0.010000000 SOL/USDT.JUPITER (1.50 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.01), ('SOL/USDT.JUPITER', 0.01)]
+E     2026-12-03 03:33:35 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:35 WARNING  ordre O-20261203-033335-001-001-2 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:33:35.960952457Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDT.JUPITER, client_order_id=O-20261203-033335-001-001-2, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268815960725074)
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:36 INFO     ordre envoyé : MARKET SELL 0.010000000 SOL/USDT.JUPITER (1.50 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.01), ('SOL/USDT.JUPITER', 0.01)]
+E     2026-12-03 03:33:36 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:33:36.959568508Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDT.JUPITER, client_order_id=O-20261203-033336-001-001-3, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268816959428520)
+E     2026-12-03 03:33:36 WARNING  ordre O-20261203-033336-001-001-3 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:37 INFO     ordre envoyé : MARKET SELL 0.010000000 SOL/USDT.JUPITER (1.50 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.01), ('SOL/USDT.JUPITER', 0.01)]
+E     2026-12-03 03:33:37 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:33:37.960065360Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDT.JUPITER, client_order_id=O-20261203-033337-001-001-4, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268817959899133)
+E     2026-12-03 03:33:37 WARNING  ordre O-20261203-033337-001-001-4 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:33:37 CRITICAL liquidation impossible sur SOL/USDT.JUPITER : 3 ordres refusés de suite (dernier : un ordre Jupiter est déjà en cours : un seul à la fois) ; position 0.01 à solder à la main
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     POSITIONS [('SOL/USDC.JUPITER', 0.01), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.01), ('SOL/USDT.JUPITER', 0.01)]
+E     2026-12-03 03:33:40 INFO     swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+E     2026-12-03 03:33:40 INFO     ordre rempli : SELL 0.010000000 SOL/USDC.JUPITER à 149.2509000000 (frais 0.000000 USDC)
+E     REMPLI SELL 0.010000000 SOL/USDC.JUPITER
+E     2026-12-03 03:33:40 CRITICAL liquidation arrêtée : positions à solder à la main sur SOL/USDT.JUPITER
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.0), ('SOL/USDT.JUPITER', 0.01)]
+E     2026-12-03 03:33:52 INFO     durée atteinte (18 s) : arrêt du nœud
+E     2026-12-03 03:33:52 INFO     bilan de la stratégie : PnL du jour -0.01 USD (réalisé -0.01, latent 0.00)
+E     2026-12-03T03:34:02.960170918Z [WARN] BROTRADING-001.nautilus_common::cache: Residual Position(SHORT 0.010000000 SOL/USDC.JUPITER, id=SOL/USDC.JUPITER-attente-001)
+E     2026-12-03 03:34:02 INFO     arrêt propre
+E     
+E   assert 'liquidation impossible' not in '2026-12-03 ...rêt propre\n'
+E     
+E     'liquidation impossible' is contained here:
+E        critical liquidation impossible sur sol/usdt.jupiter : 3 ordres refusés de suite (dernier : un ordre jupiter est déjà en cours : un seul à la fois) ; position 0.01 à solder à la main
+E     ?           ++++++++++++++++++++++
+E       rejete un ordre jupiter est déjà en cours : un seul à la fois
+E       positions [('sol/usdc.jupiter', 0.01), ('sol/usdt.jupiter', 0.01)]
+E       positions [('sol/usdc.jupiter', 0.01), ('sol/usdt.jupiter', 0.01)]...
+E     
+E     ...Full output truncated, use '-vv' to show
+_______________ test_m1_busy_rejection_is_not_a_flatten_failure ________________
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:834: in test_m1_busy_rejection_is_not_a_flatten_failure
+    assert "liquidation impossible" not in run.low, run.tail()
+E   AssertionError: :34:03 WARNING  ================================================================
+E     2026-12-03 03:34:03 INFO     stratégie : attente (maison)
+E     2026-12-03 03:34:03 INFO     wallet solana : 6vCJ2sdQ5fwfFw2gCxxc4YqYyMrx1KTCWmy8yaii4vyT
+E     2026-12-03 03:34:03 INFO     plateformes actives : jupiter
+E     2026-12-03 03:34:03 WARNING  Jupiter : 50 requêtes/s demandées ; la clé gratuite en donne 1/s, au-delà il faut un forfait payant, sinon attendez-vous à des refus (429)
+E     2026-12-03 03:34:03 INFO     soldes du wallet 6vCJ2sdQ5fwfFw2gCxxc4YqYyMrx1KTCWmy8yaii4vyT : SOL 2.5, USDC 42.5
+E     2026-12-03 03:34:03 CRITICAL kill switch posé (essai D-027 : liquidation) : aucun nouvel ordre tant qu'il n'est pas retiré (brotrading unkill)
+E     2026-12-03 03:34:03 WARNING  liquidation des positions demandée par le kill switch
+E     2026-12-03 03:34:04 INFO     ordre envoyé : MARKET SELL 0.012692051 SOL/USDC.JUPITER (1.90 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.02)]
+E     2026-12-03 03:34:04 INFO     swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+E     2026-12-03 03:34:04 INFO     ordre rempli : SELL 0.012692051 SOL/USDC.JUPITER à 149.2508972742 (frais 0.000000 USDC)
+E     REMPLI SELL 0.012692051 SOL/USDC.JUPITER
+E     2026-12-03 03:34:05 INFO     ordre envoyé : MARKET SELL 0.007307949 SOL/USDC.JUPITER (1.09 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     2026-12-03 03:34:05 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:34:05.379835824Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDC.JUPITER, client_order_id=O-20261203-033405-001-001-2, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268845379588554)
+E     2026-12-03 03:34:05 WARNING  ordre O-20261203-033405-001-001-2 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:34:06 INFO     ordre envoyé : MARKET SELL 0.007307949 SOL/USDC.JUPITER (1.09 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     2026-12-03 03:34:06 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:34:06.379411545Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDC.JUPITER, client_order_id=O-20261203-033406-001-001-3, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268846379281741)
+E     2026-12-03 03:34:06 WARNING  ordre O-20261203-033406-001-001-3 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:34:07 INFO     ordre envoyé : MARKET SELL 0.007307949 SOL/USDC.JUPITER (1.09 USD)
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     2026-12-03 03:34:07 WARNING  ordre Jupiter rejeté : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03T03:34:07.378954369Z [WARN] BROTRADING-001.nautilus_trading::strategy: attente-001 <--[EVT] OrderRejected(instrument_id=SOL/USDC.JUPITER, client_order_id=O-20261203-033407-001-001-4, account_id=JUPITER-001, reason='un ordre Jupiter est déjà en cours : un seul à la fois', due_post_only=false, ts_event=1796268847378864453)
+E     2026-12-03 03:34:07 WARNING  ordre O-20261203-033407-001-001-4 rejeté par la plateforme : un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:34:07 CRITICAL liquidation impossible sur SOL/USDC.JUPITER : 3 ordres refusés de suite (dernier : un ordre Jupiter est déjà en cours : un seul à la fois) ; position 0.007307949 à solder à la main
+E     REJETE un ordre Jupiter est déjà en cours : un seul à la fois
+E     2026-12-03 03:34:08 CRITICAL liquidation arrêtée : positions à solder à la main sur SOL/USDC.JUPITER
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     POSITIONS [('SOL/USDC.JUPITER', 0.007307949)]
+E     2026-12-03 03:34:23 INFO     durée atteinte (20 s) : arrêt du nœud
+E     2026-12-03 03:34:23 INFO     bilan de la stratégie : PnL du jour -0.01 USD (réalisé -0.01, latent 0.00)
+E     2026-12-03T03:34:33.379672222Z [WARN] BROTRADING-001.nautilus_common::cache: Residual Position(SHORT 0.012692051 SOL/USDC.JUPITER, id=SOL/USDC.JUPITER-attente-001)
+E     2026-12-03 03:34:33 INFO     arrêt propre
+E     
+E   assert 'liquidation impossible' not in '2026-12-03 ...rêt propre\n'
+E     
+E     'liquidation impossible' is contained here:
+E        critical liquidation impossible sur sol/usdc.jupiter : 3 ordres refusés de suite (dernier : un ordre jupiter est déjà en cours : un seul à la fois) ; position 0.007307949 à solder à la main
+E     ?           ++++++++++++++++++++++
+E       rejete un ordre jupiter est déjà en cours : un seul à la fois
+E       2026-12-03 03:34:08 critical liquidation arrêtée : positions à solder à la main sur sol/usdc.jupiter
+E       positions [('sol/usdc.jupiter', 0.007307949)]...
+E     
+E     ...Full output truncated, use '-vv' to show
+_ test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled[failed_landed] _
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:895: in test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled
+    assert not run.lines("REJETE"), run.lines("REJETE")  # la transaction a atterri : pas de rejet net
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: ['REJETE exécution refusée : Transaction not confirmed']
+E   assert not ['REJETE exécution refusée : Transaction not confirmed']
+E    +  where ['REJETE exécution refusée : Transaction not confirmed'] = lines('REJETE')
+E    +    where lines = <test_d027_renfort.NodeRun object at 0x7f67321fe570>.lines
+_ test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled[400_landed] _
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:895: in test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled
+    assert not run.lines("REJETE"), run.lines("REJETE")  # la transaction a atterri : pas de rejet net
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: ['REJETE exécution refusée : Execution failed']
+E   assert not ['REJETE exécution refusée : Execution failed']
+E    +  where ['REJETE exécution refusée : Execution failed'] = lines('REJETE')
+E    +    where lines = <test_d027_renfort.NodeRun object at 0x7f673221c160>.lines
+_ test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry[failed_lost] _
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:916: in test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry
+    assert statuses, "rejet sans avoir lu la chaîne : la transaction signée a pu atterrir"
+E   AssertionError: rejet sans avoir lu la chaîne : la transaction signée a pu atterrir
+E   assert []
+_ test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry[400_lost] _
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:916: in test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry
+    assert statuses, "rejet sans avoir lu la chaîne : la transaction signée a pu atterrir"
+E   AssertionError: rejet sans avoir lu la chaîne : la transaction signée a pu atterrir
+E   assert []
+____________ test_m2_partial_fill_then_failed_reaches_the_strategy _____________
+/home/user/BroTrading/.claude/worktrees/agent-a3b7b0e3db0a86f90/tests/acceptance/test_d027_renfort.py:934: in test_m2_partial_fill_then_failed_reaches_the_strategy
+    assert filled and expected in filled[0], run.tail()
+E   AssertionError: 2026-12-03 03:36:51 WARNING  ================================================================
+E     2026-12-03 03:36:51 WARNING  ATTENTION : MODE LIVE, ARGENT RÉEL.
+E     2026-12-03 03:36:51 WARNING  Les ordres seront envoyés aux plateformes avec vos clés.
+E     2026-12-03 03:36:51 WARNING  Plateformes : jupiter_predict ; stratégie : achat ; plafond par ordre : 40.0 USD
+E     2026-12-03 03:36:51 WARNING  ================================================================
+E     2026-12-03 03:36:51 INFO     stratégie : achat (maison)
+E     2026-12-03 03:36:51 INFO     wallet solana : 3dbpQH1sTZXdWbREoEruzXkwyvGu9nrq9TRMjT4BvBsG
+E     2026-12-03 03:36:51 INFO     plateformes actives : jupiter_predict
+E     2026-12-03 03:36:51 INFO     solde du wallet 3dbpQH1sTZXdWbREoEruzXkwyvGu9nrq9TRMjT4BvBsG pour Jupiter Prediction : USDC 42.5
+E     2026-12-03 03:36:51 INFO     aucune position Jupiter Prediction pour le wallet 3dbpQH1sTZXdWbREoEruzXkwyvGu9nrq9TRMjT4BvBsG
+E     2026-12-03 03:36:51 INFO     ordre envoyé : MARKET BUY 6.000000 (en monnaie de cotation) POLY-601826-YES.JUPPRED (6.00 USD)
+E     ETAPE ok
+E     2026-12-03 03:36:51 INFO     ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+E     2026-12-03 03:36:53 WARNING  ordre Jupiter Prediction rejeté : ordre non exécuté par le keeper (statut `failed`)
+E     2026-12-03 03:36:53 WARNING  ordre O-20261203-033651-001-001-1 rejeté par la plateforme : ordre non exécuté par le keeper (statut `failed`)
+E     2026-12-03T03:36:53.621173040Z [WARN] BROTRADING-001.nautilus_trading::strategy: achat-001 <--[EVT] OrderRejected(instrument_id=POLY-601826-YES.JUPPRED, client_order_id=O-20261203-033651-001-001-1, account_id=JUPPRED-001, reason='ordre non exécuté par le keeper (statut `failed`)', due_post_only=false, ts_event=1796269013620904723)
+E     REJETE ordre non exécuté par le keeper (statut `failed`)
+E     2026-12-03 03:37:03 INFO     durée atteinte (12 s) : arrêt du nœud
+E     2026-12-03 03:37:03 INFO     bilan de la stratégie : PnL du jour 0.00 USD (réalisé 0.00, latent 0.00)
+E     2026-12-03 03:37:13 INFO     arrêt propre
+E     
+E   assert ([])
+==================================== PASSES ====================================
+_____ test_predict_transaction_is_bounded_to_the_lamport[lamports:9995000] _____
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 929EpSMFgezusqhj1ArAJWAbTK2U3v1FeozDRYFVs4gm pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 929EpSMFgezusqhj1ArAJWAbTK2U3v1FeozDRYFVs4gm
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : 11111111111111111111111111111111, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 5LzaVfUJDXdCcQhFThVLnvanNg8C1h6UFMiUtZSWvimv
+____ test_predict_transaction_is_bounded_to_the_lamport[cu:1000000:9995000] ____
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet J7C8KA7qnpCEhjmGRL7UvsH31GfNQCjvDJosqEf2vrQh pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet J7C8KA7qnpCEhjmGRL7UvsH31GfNQCjvDJosqEf2vrQh
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : ComputeBudget111111111111111111111111111111, ComputeBudget111111111111111111111111111111, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 2acTYDXzAcuqb7u9REAc2WsQpZePAoHtNEfRuYnycBTm
+___ test_predict_transaction_is_bounded_to_the_lamport[token:escrow:6000000] ___
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 7KK8BxCftb2Y4Tj3nPbzaXjtXgishdVjN5ACuxzhcsyT pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 7KK8BxCftb2Y4Tj3nPbzaXjtXgishdVjN5ACuxzhcsyT
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : BFM1Rg3S6V9Y2qQDiiNUuiZNsb1hRp5NiUekgXRBESU4
+_ test_predict_transaction_is_bounded_to_the_lamport[token:escrow_checked:6000000] _
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet J5YZsxDsLWzWAFc8pRvdkY7yuk2hsXjV1fn1WKgCYUjK pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet J5YZsxDsLWzWAFc8pRvdkY7yuk2hsXjV1fn1WKgCYUjK
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 327eXAneSBLTdqdJEfoSo7AYkz4R2Zp7ssdk3UmVARw7
+___ test_predict_transaction_is_bounded_to_the_lamport[token:escrow:6000001] ___
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 46z9LpvaPMUA4yZcwNth13xojx7ncvHMw7hMcjuyok5L pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 46z9LpvaPMUA4yZcwNth13xojx7ncvHMw7hMcjuyok5L
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : la transaction ferait virer 6000001 unités de jeton par le wallet (au plus 6000000 attendues) : refus de signer
+_______ test_predict_transaction_is_bounded_to_the_lamport[cost:6000000] _______
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 5GfBmgQYbJU78mngQXkx1L4NdAJwJSF75d7AEboiZrZb pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 5GfBmgQYbJU78mngQXkx1L4NdAJwJSF75d7AEboiZrZb
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 3ocmKZcG7G2BGZb17rBSxcjYXyuCtuMJcLavJZFHBEGN
+_______ test_predict_transaction_is_bounded_to_the_lamport[price:654875] _______
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 48sLbsVEvf2TZoWBVHSphqcncxcSkjDzncFF9HfqWSaP pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 48sLbsVEvf2TZoWBVHSphqcncxcSkjDzncFF9HfqWSaP
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 2NAUtQ1ad4K2bp9HuCrBskkAyQw8znF6YTSZJEfTQT98
+_______ test_predict_transaction_is_bounded_to_the_lamport[price:654876] _______
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 7DDzWWN9VQXZB7Uv1MNPrCA8Cy1jBEm4GnoiCi63dhEh pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 7DDzWWN9VQXZB7Uv1MNPrCA8Cy1jBEm4GnoiCi63dhEh
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : prix plafond 0.654876 trop loin de la cotation 0.65 (plus de 75 bps)
+______ test_swap_transaction_is_bounded_to_the_lamport[lamports:10000000] ______
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet CGCipGrAYjuPBVYVbbB7jYvaGuGgtvw7WsxvPohxqLHb : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr, 11111111111111111111111111111111, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+______ test_swap_transaction_is_bounded_to_the_lamport[lamports:10000001] ______
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet CmuPrESpgjDYFsbrJWWcXP357osxUmeuXFp62jm5E69g : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr, 11111111111111111111111111111111, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+WARNING  brotrading.jupiter:execution.py:302 ordre Jupiter rejeté : la transaction ferait sortir 10000001 lamports du wallet (au plus 10000000 attendus) : refus de signer
+_______ test_swap_transaction_is_bounded_to_the_lamport[create:10000001] _______
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 25XiDpgJDAkojz14knbvpxwTPeJv3LsS4563QYXA129d : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr, 11111111111111111111111111111111, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+WARNING  brotrading.jupiter:execution.py:302 ordre Jupiter rejeté : la transaction ferait sortir 10000001 lamports du wallet (au plus 10000000 attendus) : refus de signer
+_ test_swap_transaction_is_bounded_to_the_lamport[payer_cu:200000:50000:10000] _
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 7b8semT8AxS4nLCbFyMDdE5SaxapMb6ZP4di16RkSoZ8 : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : ComputeBudget111111111111111111111111111111, ComputeBudget111111111111111111111111111111, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+__ test_swap_transaction_is_bounded_to_the_lamport[payer_cu:1000000:9995000] ___
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet AXisruG2yGHRmXTtjdeW941uj6YbFQquEC1Xep4H6o2N : SOL 2.5, USDC 42.5
+DEBUG    brotrading.jupiter:execution.py:460 programmes de la transaction req-1 : ComputeBudget111111111111111111111111111111, ComputeBudget111111111111111111111111111111, JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4
+INFO     brotrading.jupiter:execution.py:504 swap Jupiter confirmé : requestId req-1, signature <signature-doublure>
+_______________________ test_predict_one_order_at_a_time _______________________
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 84qL98Y9gQajkWvpH5fwpEG6QrR4ZDXqPAwJFgyUwJfX pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 84qL98Y9gQajkWvpH5fwpEG6QrR4ZDXqPAwJFgyUwJfX
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : un ordre Jupiter Prediction est déjà en cours : un seul à la fois
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : 8tHaNbAS72UNeZgKGtm55G8DRxUT7ydzEKF5x4MJUtKs
+_________ test_predict_kill_switch_refuses_buys_and_lets_sells_through _________
+------------------------------ Captured log call -------------------------------
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 6924oXyGbsBjo9tGHJuAqrxxezTn32oKpCJtcFaY3qqe pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:178 position Jupiter Prediction : POLY-601826 OUI, 20 contrats, prix moyen 0.6 USD
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : kill switch posé : aucun achat
+DEBUG    brotrading.jupiter_predict:execution.py:517 programmes de la transaction Jupiter Prediction : MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr
+INFO     brotrading.jupiter_predict:execution.py:426 ordre Jupiter Prediction envoyé (signature <signature-doublure>) : en attente du keeper
+INFO     brotrading.jupiter_predict:execution.py:608 ordre Jupiter Prediction exécuté : CGWUStsiqoGbPcfLHM6opsoyADqvbqtXAJ2EvCNC9sSy
+____________ test_predict_trace_left_before_a_restart_blocks_orders ____________
+------------------------------ Captured log call -------------------------------
+CRITICAL brotrading.jupiter_predict:execution.py:204 un ordre Jupiter Prediction remis avant le dernier arrêt n'a pas d'issue connue (ordre-d027-77) : kill switch posé, aucun ordre. Vérifiez le wallet DTtBnFyHU4cPUK6dhg7M97gtBURCycCMDg1Qf7xzEbLa sur jup.ag, supprimez /tmp/pytest-of-root/pytest-292/test_predict_trace_left_before0/donnees-0/inflight/jupiter_predict.json, puis `brotrading unkill`.
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet DTtBnFyHU4cPUK6dhg7M97gtBURCycCMDg1Qf7xzEbLa pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet DTtBnFyHU4cPUK6dhg7M97gtBURCycCMDg1Qf7xzEbLa
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : exécution Jupiter Prediction arrêtée : ordre ordre-d027-77 non résolu avant le dernier arrêt
+_________________ test_unreadable_trace_blocks_orders[predict] _________________
+------------------------------ Captured log call -------------------------------
+CRITICAL brotrading.jupiter_predict:execution.py:204 un ordre Jupiter Prediction remis avant le dernier arrêt n'a pas d'issue connue (?) : kill switch posé, aucun ordre. Vérifiez le wallet 2SFaRKPVweb5isBhrbV9hrRQKktBBiFt6tvBgRR6AqoE sur jup.ag, supprimez /tmp/pytest-of-root/pytest-292/test_unreadable_trace_blocks_o0/donnees-0/inflight/jupiter_predict.json, puis `brotrading unkill`.
+INFO     brotrading.jupiter_predict:execution.py:154 solde du wallet 2SFaRKPVweb5isBhrbV9hrRQKktBBiFt6tvBgRR6AqoE pour Jupiter Prediction : USDC 42.5
+INFO     brotrading.jupiter_predict:execution.py:171 aucune position Jupiter Prediction pour le wallet 2SFaRKPVweb5isBhrbV9hrRQKktBBiFt6tvBgRR6AqoE
+WARNING  brotrading.jupiter_predict:execution.py:262 ordre Jupiter Prediction rejeté : exécution Jupiter Prediction arrêtée : ordre ? non résolu avant le dernier arrêt
+__________________ test_unreadable_trace_blocks_orders[swap] ___________________
+------------------------------ Captured log call -------------------------------
+CRITICAL brotrading.jupiter:execution.py:236 un swap Jupiter remis avant le dernier arrêt n'a pas d'issue connue (requestId ?, signature inconnue) : kill switch posé, aucun ordre Jupiter. Vérifiez le wallet 7SYC2tx16mfxhU4bvTmCdonGDQcJGBTj4NAKpnfS699W dans Phantom ou sur un explorateur, supprimez /tmp/pytest-of-root/pytest-292/test_unreadable_trace_blocks_o1/donnees-0/inflight/jupiter.json, puis `brotrading unkill`.
+INFO     brotrading.jupiter:execution.py:210 soldes du wallet 7SYC2tx16mfxhU4bvTmCdonGDQcJGBTj4NAKpnfS699W : SOL 2.5, USDC 42.5
+WARNING  brotrading.jupiter:execution.py:302 ordre Jupiter rejeté : exécution Jupiter arrêtée : swap ? non résolu avant le dernier arrêt
+=========================== short test summary info ============================
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[lamports:9995000]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[cu:1000000:9995000]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[token:escrow:6000000]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[token:escrow_checked:6000000]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[token:escrow:6000001]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[cost:6000000]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[price:654875]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[price:654876]
+PASSED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[lamports:10000000]
+PASSED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[lamports:10000001]
+PASSED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[create:10000001]
+PASSED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[payer_cu:200000:50000:10000]
+PASSED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[payer_cu:1000000:9995000]
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_one_order_at_a_time
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_kill_switch_refuses_buys_and_lets_sells_through
+PASSED tests/acceptance/test_d027_renfort.py::test_predict_trace_left_before_a_restart_blocks_orders
+PASSED tests/acceptance/test_d027_renfort.py::test_unreadable_trace_blocks_orders[predict]
+PASSED tests/acceptance/test_d027_renfort.py::test_unreadable_trace_blocks_orders[swap]
+PASSED tests/acceptance/test_d027_renfort.py::test_ml2_a_fill_resets_the_flatten_failure_count
+PASSED tests/acceptance/test_d027_renfort.py::test_ml5_flatten_sells_a_float_artefact_position_exactly
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[lamports:9995001]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[create:9990001]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[cu:1000000:9995001]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[cu:500000:19990001]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[token:other_source:1000000]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[token:other_mint:1000000]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[token:third_party:1000000]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_transaction_is_bounded_to_the_lamport[cost:6000001]
+FAILED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[payer_cu:200000:50000:9999]
+FAILED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[payer_cu:1000000:9995001]
+FAILED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[token:other_source:1000000]
+FAILED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[token:other_mint:1000000]
+FAILED tests/acceptance/test_d027_renfort.py::test_swap_transaction_is_bounded_to_the_lamport[token:third_party:1000000]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_failed_execute_that_landed_in_error_is_a_clean_rejection
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_unreadable_chain_after_failed_execute_is_unknown[error]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_unreadable_chain_after_failed_execute_is_unknown[neterr]
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_failed_execute_landing_after_a_few_reads_is_followed
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_partial_fill_then_failed_fills_what_history_shows
+FAILED tests/acceptance/test_d027_renfort.py::test_predict_partial_then_failed_without_history_is_unknown
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute[predict]
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_kill_switch_posed_while_preparing_a_buy_stops_it_before_execute[swap]
+FAILED tests/acceptance/test_d027_renfort.py::test_m2_unreadable_fill_keeps_the_trace
+FAILED tests/acceptance/test_d027_renfort.py::test_m3_order_shape_is_checked_before_any_request
+FAILED tests/acceptance/test_d027_renfort.py::test_m6_trace_carries_the_signature_before_execute
+FAILED tests/acceptance/test_d027_renfort.py::test_m6_unknown_status_critical_names_the_trace_and_the_signature
+FAILED tests/acceptance/test_d027_renfort.py::test_m7_programs_are_logged_and_a_new_program_warns_once
+FAILED tests/acceptance/test_d027_renfort.py::test_m7_swap_programs_are_logged_at_info
+FAILED tests/acceptance/test_d027_renfort.py::test_m9_stale_quote_is_not_a_reference
+FAILED tests/acceptance/test_d027_renfort.py::test_m5_malformed_log_call_never_shows_a_secret
+FAILED tests/acceptance/test_d027_renfort.py::test_m8_trace_and_kill_file_are_written_durably
+FAILED tests/acceptance/test_d027_renfort.py::test_m11_untrusted_paper_pnl_halts_paper_orders_without_the_shared_kill
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_two_instruments_of_one_venue_one_after_the_other
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_busy_rejection_is_not_a_flatten_failure
+FAILED tests/acceptance/test_d027_renfort.py::test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled[failed_landed]
+FAILED tests/acceptance/test_d027_renfort.py::test_m2_failed_or_4xx_execute_that_landed_is_followed_and_filled[400_landed]
+FAILED tests/acceptance/test_d027_renfort.py::test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry[failed_lost]
+FAILED tests/acceptance/test_d027_renfort.py::test_m2_failed_or_4xx_execute_that_never_landed_is_rejected_after_expiry[400_lost]
+FAILED tests/acceptance/test_d027_renfort.py::test_m2_partial_fill_then_failed_reaches_the_strategy
+39 failed, 20 passed in 280.82s (0:04:40)
+
+# --- Renfort M1 après le commit des correctifs (2026-12-03 04:17:27Z → 04:18:26Z) -------------------
+# Trois mutants du correctif M1 survivaient (saut de la plateforme occupée retiré, plateforme non
+# marquée occupée après une tranche, cache des ordres ignoré) : le rejet « déjà en cours » n'étant plus
+# compté, la liquidation finissait quand même. Assertion ajoutée à M1-a et M1-b : un rejet « déjà en
+# cours » ne peut suivre qu'un fill, au plus un par fill. Lancée sur le code d'avant correctif (49ace89) :
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_sends_one_chunk_at_a_time_on_a_slow_execute
+E   AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+FAILED tests/acceptance/test_d027_renfort.py::test_m1_flatten_two_instruments_of_one_venue_one_after_the_other
+E   AssertionError: tranche soumise pendant un ordre en vol (1 rejets, 0 fills)
+2 failed in 59.10s

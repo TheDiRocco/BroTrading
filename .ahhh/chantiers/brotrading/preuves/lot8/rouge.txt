@@ -1,0 +1,9 @@
+# IT-17 (lot 8) : oracle rouge avant la documentation, 2026-12-03T05:07Z
+# BROTRADING_KEYRING=memory .venv/bin/python -m pytest tests/acceptance/test_it17_docs.py -q -p no:cacheprovider
+# sha256 test_it17_docs.py : 46a469e4ebb310db331ba7cfd6179651f4a37c5f0121150ddf54c4354f41253f
+24 failed, 1 passed in 0.39s
+# Raison commune des 24 échecs : README.md réduit à son titre (« README.md trop court pour guider une
+# installation », assertion de _readme()) ; scripts/install.ps1 absent.
+# Test vert dès maintenant (garde de non-régression, attendu) : test_example_config_written_by_init_is_paper_and_valid.
+# Après le README, deviennent dépendants du lot 7b : test_every_documented_command_exists (doctor, probe kalshi,
+# probe polymarket doivent exister).

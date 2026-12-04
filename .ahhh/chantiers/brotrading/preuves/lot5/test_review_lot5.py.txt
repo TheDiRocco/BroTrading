@@ -1,0 +1,222 @@
+"""Tests de relecture du lot 5 (hors oracles gelés). Chaque test affirme le comportement VOULU :
+un échec confirme le défaut décrit dans sa docstring."""
+
+from __future__ import annotations
+
+import json
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "acceptance"))
+sys.path.insert(0, str(HERE.parent / "fixtures" / "kalshi"))
+
+import test_it20_kalshi_exec as it20  # noqa: E402
+from kalshi_double import OTHER, TICKER, read_journal  # noqa: E402
+
+YES = f"{TICKER}-YES.KALSHI"
+OTHER_YES = f"{OTHER}-YES.KALSHI"
+
+CONFIG = """\
+mode: {mode}
+strategy: {name}
+risk:
+  max_order_usd: 40
+venues:
+  kalshi:
+    enabled: true
+    markets: [{markets}]
+    poll_secs: 0.5
+    max_requests_per_sec: 50
+{key_line}"""
+
+FLAT = """\
+import os
+from pathlib import Path
+
+from brotrading.risk import KillSwitch
+from brotrading.strategies import BroStrategy
+
+A = "__A__"
+B = "__B__"
+
+
+class Flat(BroStrategy):
+    name = "flat"
+
+    def on_start(self):
+        self._state = 0
+        self.watch(A)
+        self.watch(B)
+        self.every(1, "tic")
+
+    def on_timer(self, name):
+        print("POS", self._state, self.position(A), self.position(B), flush=True)
+        if self._state == 0:
+            v = self.take(A, "BUY", 10)
+            print("ACHAT A", v.ok, getattr(v, "reason", ""), flush=True)
+            if v.ok:
+                self._state = 1
+        elif self._state == 1 and self.position(A) >= 10:
+            v = self.take(B, "BUY", 10)
+            print("ACHAT B", v.ok, getattr(v, "reason", ""), flush=True)
+            if v.ok:
+                self._state = 2
+        elif self._state == 2 and self.position(B) >= 10:
+            KillSwitch(Path(os.environ["BROTRADING_HOME"])).engage("revue", flatten=True)
+            print("KILL", flush=True)
+            self._state = 3
+
+    def on_stop(self):
+        print("FIN", self.position(A), self.position(B), flush=True)
+"""
+
+
+@pytest.fixture
+def review_run(bro_home, run_py, tmp_path):
+    def _run(
+        steps=None,
+        plan=None,
+        duration=12,
+        mode="live",
+        code=None,
+        name="suite",
+        markets=TICKER,
+    ):
+        (tmp_path / "strategies").mkdir(exist_ok=True)
+        if code is None:
+            code = (
+                it20.SUITE_STRATEGY.replace("__STEPS__", repr(steps or []))
+                .replace("__YES__", YES)
+                .replace("__NO__", f"{TICKER}-NO.KALSHI")
+            )
+        (tmp_path / "strategies" / f"{name}.py").write_text(code, encoding="utf-8")
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pem = key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+        ).decode()
+        public = (
+            key.public_key()
+            .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+            .decode()
+        )
+        key_path = tmp_path / "kalshi-demo.pem"
+        key_path.write_text(pem, encoding="utf-8")
+        key_id = str(uuid.uuid4())
+        key_line = f"    private_key_path: {key_path}\n" if mode == "live" else ""
+        cfg = tmp_path / "brotrading.yaml"
+        cfg.write_text(
+            CONFIG.format(mode=mode, name=name, markets=markets, key_line=key_line), encoding="utf-8"
+        )
+        journal = tmp_path / "kalshi.jsonl"
+        argv = ["run", "--config", str(cfg), "--duration", str(duration)]
+        env = {}
+        if mode == "live":
+            argv.append("--live")
+            env = {"BROTRADING_KALSHI_API_KEY_ID": key_id, "BROTRADING_I_UNDERSTAND_LIVE": "yes"}
+        full_plan = dict(plan or {})
+        full_plan["public_pem"] = public
+        script = (
+            "import sys\n"
+            f"sys.path.insert(0, {str(HERE)!r})\n"
+            "from review_double import install\n"
+            f"install({str(journal)!r}, {full_plan!r})\n"
+            "from brotrading.cli import main\n"
+            f"sys.exit(main({argv!r}))\n"
+        )
+        result = run_py(script, env=env, timeout=180)
+        run = it20.KalshiRun(result, read_journal(journal), key_id, pem, bro_home)
+        print(run.text[-6000:])
+        return run
+
+    return _run
+
+
+def test_r1_kill_during_a_slow_gtc_post_cancels_the_order(review_run):
+    """R1 : kill pendant le POST d'un GTC : `_cancel_all_orders` ne voit que `_tracked`, l'ordre en vol
+    reste au repos chez Kalshi sous kill switch."""
+    steps = [("limit", "YES", "BUY", 5, 0.30), ("wait", 1), ("kill", False), ("wait", 8)]
+    run = review_run(steps, {"posts": ["slow:3"]}, duration=14)
+    assert run.result.code == 0
+    assert len(run.posts()) == 1
+    assert run.kind("cancel_order"), "aucune annulation : le GTC reste au repos sous kill switch"
+
+
+def test_r2_flatten_is_not_starved_by_an_illiquid_first_instrument(review_run):
+    """R2 : liquidation de deux positions Kalshi ; la première (ordre alphabétique) ne trouve pas de
+    contrepartie. La seconde, liquide, doit être vendue, pas abandonnée sur des rejets « déjà en cours »."""
+    code = FLAT.replace("__A__", OTHER_YES).replace("__B__", YES)
+    plan = {"fill_caps": ["10", "10"] + ["0"] * 40}
+    run = review_run(code=code, name="flat", plan=plan, markets=f"{TICKER}, {OTHER}", duration=16)
+    assert run.result.code == 0
+    sells_b = [b for b in run.bodies() if b["ticker"] == TICKER and b["side"] == "ask"]
+    abandoned = [line for line in run.text.splitlines() if "liquidation impossible" in line and YES in line]
+    assert sells_b and not abandoned, (len(sells_b), abandoned)
+
+
+def test_r3_409_duplicate_is_not_a_net_rejection(review_run):
+    """R3 : 409 `duplicate_client_order_id` (requête rejouée en amont) : l'ordre existe, mais l'adaptateur
+    le rejette net, sans kill switch ; le registre ignore la position prise."""
+    run = review_run([("take", "YES", "BUY", 10), ("wait", 3)], {"posts": ["409_found"]}, duration=10)
+    assert run.result.code == 0
+    created = run.kind("review_created")
+    assert created, run.entries
+    yes, _ = run.final()
+    assert yes == 10.0 or run.kill_engaged, ("rejet net d'un ordre existant", run.lines("REJETE"))
+
+
+def test_r4_late_order_after_two_absent_reads_is_not_doubled(review_run):
+    """R4 : POST en délai dépassé, ordre visible chez Kalshi 4 s plus tard (après les deux lectures).
+    L'adaptateur conclut « rien n'a été créé » ; la stratégie relance : deux ordres pour une intention."""
+    steps = [("take", "YES", "BUY", 10), ("take", "YES", "BUY", 10), ("wait", 4)]
+    run = review_run(steps, {"posts": ["late:4"]}, duration=16)
+    assert run.result.code == 0
+    created_late = run.kind("review_created")
+    rejected_first = [line for line in run.lines("REJETE") if line.split()[1] == "0"]
+    print("POSTS", len(run.posts()), "LATE", created_late, "REJ", rejected_first, "FIN", run.final())
+    assert not (created_late and rejected_first and not run.kill_engaged), "ordre tardif non détecté"
+
+
+def test_r5_resting_gtc_at_stop_is_cancelled_or_reported(review_run):
+    """R5 : un GTC au repos à l'arrêt reste chez Kalshi ; ses fills ultérieurs ne seront jamais comptés."""
+    run = review_run([("limit", "YES", "BUY", 5, 0.30), ("wait", 2)], duration=8)
+    assert run.result.code == 0
+    stop_warn = [
+        line for line in run.text.splitlines() if "WARN" in line.upper() and ("repos" in line or "ouvert" in line)
+    ]
+    assert run.kind("cancel_order") or stop_warn, "GTC laissé au repos sans annulation ni avertissement"
+
+
+def test_r6_paper_accepts_an_off_grid_price_that_live_refuses(review_run):
+    """R6 : papier ≠ live : 0,445 hors grille est rempli en papier (sans frais), refusé en live."""
+    run = review_run([("limit", "YES", "BUY", 5, 0.445), ("wait", 2)], mode="paper", duration=9)
+    assert run.result.code == 0
+    print("FILLS", run.fills())
+    assert not run.fills(), "rempli en papier alors que le live le refuse (grille)"
+
+
+def test_r7_trace_at_start_engages_the_kill_switch(review_run, bro_home):
+    """R7 (contrôle) : trace `inflight/kalshi.json` présente au démarrage : kill switch, aucun POST."""
+    trace = bro_home / "inflight" / "kalshi.json"
+    trace.parent.mkdir(parents=True, exist_ok=True)
+    trace.write_text(json.dumps({"client_order_id": "O-ancien"}), encoding="utf-8")
+    run = review_run([("take", "YES", "BUY", 10)], duration=8)
+    assert run.posts() == []
+    assert run.kill_engaged
+    assert "CRITICAL" in run.text
+
+
+def test_r2b_flatten_two_liquid_positions(review_run):
+    """R2b : même chose, les deux positions liquides."""
+    code = FLAT.replace("__A__", OTHER_YES).replace("__B__", YES)
+    run = review_run(code=code, name="flat", markets=f"{TICKER}, {OTHER}", duration=14)
+    assert run.result.code == 0
+    abandoned = [line for line in run.text.splitlines() if "liquidation impossible" in line]
+    print("FIN", run.lines("FIN"), "ABANDON", abandoned)
+    assert not abandoned

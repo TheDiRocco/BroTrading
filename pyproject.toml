@@ -1,0 +1,63 @@
+[project]
+name = "brotrading"
+version = "0.1.0"
+description = "Bot de trading multi-plateformes (Jupiter, Jupiter Prediction, Polymarket, Kalshi) sur NautilusTrader"
+readme = "README.md"
+requires-python = ">=3.13,<3.16"
+dependencies = [
+  "nautilus_trader==2.0.0rc10",
+  "solders>=0.29,<0.30",
+  "httpx>=0.28,<0.30",
+  "keyring>=25,<26",
+  "pydantic>=2.11,<3",
+  "pyyaml>=6,<7",
+  "eth-account>=0.13,<0.15",
+  "tradingview-ta==3.3.0",
+  "polymarket-client==0.20.0",
+  "cryptography>=44,<47",
+]
+
+[project.scripts]
+brotrading = "brotrading.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=9,<10",
+  "ruff>=0.17,<0.18",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/brotrading"]
+
+[tool.uv]
+# Délai de carence de 14 jours (D-011), sauf Nautilus épinglé et spiké (D-004).
+exclude-newer = "2026-11-18T00:00:00Z"
+exclude-newer-package = { nautilus-trader = "2026-12-01T00:00:00Z" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.isort]
+# Les oracles gelés avant le code importent des modules encore absents : sans ceci, ruff les classe
+# comme tiers et le tri change une fois le code écrit (D-033).
+known-first-party = ["brotrading"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S311", "S603", "S607"]
+"scripts/**" = ["S603", "S607"]
+# Oracles gelés (sha256 dans FEATURES) : tri des imports non conforme, laissé tel quel (D-016).
+"tests/acceptance/test_it03_modes.py" = ["I001"]
+"tests/acceptance/test_it07_jupiter_data.py" = ["I001"]

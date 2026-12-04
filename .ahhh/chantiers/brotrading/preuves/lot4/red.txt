@@ -1,0 +1,46 @@
+E       AssertionError: erreur : configuration invalide (brotrading.yaml) :
+E           - venues.jupiter_predict.markets : clé inconnue
+E           - venues.jupiter_predict.poll_secs : clé inconnue
+E           - venues.jupiter_predict.max_requests_per_sec : clé inconnue
+E           - venues.jupiter_predict.rpc_url : clé inconnue
+E           - venues.jupiter_predict.fill_timeout_secs : clé inconnue
+E         
+E       assert 2 == 0
+E        +  where 2 = CliResult(code=2, out='', err='erreur : configuration invalide (brotrading.yaml) :\n  - venues.jupiter_predict.markets...nue\n  - venues.jupiter_predict.rpc_url : clé inconnue\n  - venues.jupiter_predict.fill_timeout_secs : clé inconnue\n').code
+E        +    where CliResult(code=2, out='', err='erreur : configuration invalide (brotrading.yaml) :\n  - venues.jupiter_predict.markets...nue\n  - venues.jupiter_predict.rpc_url : clé inconnue\n  - venues.jupiter_predict.fill_timeout_secs : clé inconnue\n') = <test_it10_jupiter_predict_exec.LiveRun object at 0x7f6c48948190>.result
+
+/home/user/BroTrading/tests/acceptance/test_it10_jupiter_predict_exec.py:336: AssertionError
+=========================== short test summary info ============================
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_bad_prediction_markets_are_refused[    markets: ['POLY 601826']\n-POLY 601826]
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_bad_prediction_markets_are_refused[    markets: ['POLY/601826']\n-POLY/601826]
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_bad_prediction_markets_are_refused[    markets: [POLY-601826, POLY-601826]\n-doublon]
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_prediction_needs_the_api_key_markets_and_a_wallet_in_live
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_quotes_come_from_pricing_and_sizes_from_the_orderbook
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_missing_orderbook_gives_a_nominal_size_and_missing_market_is_skipped
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_429_retry_after_is_honoured_without_burst
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_paper_demo_buys_in_usd_at_the_ask_and_sells_at_the_bid
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_paper_buy_under_five_dollars_is_refused
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_markets_search_lists_markets_prices_and_config
+FAILED tests/acceptance/test_it09_jupiter_predict_data.py::test_markets_search_without_key_says_how_and_calls_nothing
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_live_buy_in_usd_partial_sell_then_close_at_real_amounts
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_buy_under_five_dollars_is_refused_without_any_order
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_order_not_safe_to_sign_is_rejected_before_execute[slippage:120]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_order_not_safe_to_sign_is_rejected_before_execute[price:700000]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_order_not_safe_to_sign_is_rejected_before_execute[foreign]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_order_not_safe_to_sign_is_rejected_before_execute[wrong_market]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_order_not_safe_to_sign_is_rejected_before_execute[no_order_pubkey]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_trading_paused_refuses_the_order_before_building_it
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_sell_is_judged_on_the_platform_position
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_ambiguous_execute_that_landed_fills_once_without_resubmission
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_unknown_outcome_at_timeout_engages_the_kill_switch[timeout-perdu]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_unknown_outcome_at_timeout_engages_the_kill_switch[500-perdu]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_unknown_outcome_at_timeout_engages_the_kill_switch[statut-illisible]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_unknown_outcome_at_timeout_engages_the_kill_switch[statut-injoignable]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_unknown_outcome_at_timeout_engages_the_kill_switch[jamais-rempli]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_definitive_failure_is_rejected_without_resubmission[plan0]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_definitive_failure_is_rejected_without_resubmission[plan1]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_definitive_failure_is_rejected_without_resubmission[plan2]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_definitive_failure_is_rejected_without_resubmission[plan3]
+FAILED tests/acceptance/test_it10_jupiter_predict_exec.py::test_account_state_comes_from_solana_rpc_and_positions_are_logged
+31 failed, 1 passed in 10.68s
+exit=1

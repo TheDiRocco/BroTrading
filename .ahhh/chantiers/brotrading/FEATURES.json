@@ -1,0 +1,663 @@
+{
+  "_lisez_moi": "Liste figée des items du chantier, v2 gelée à G4 (D-013). En P6, seuls 'statut', 'preuve', 'bloque_par' et 'maj' changent. Ajouter, retirer ou réécrire un item demande une décision au registre (D-…).",
+  "_vert": "VERT = (1) aucune régression par rapport au T0 ; (2) les oracles des items 'passing' passent. Les oracles des items 'failing' et 'blocked' sont ATTENDUS rouges. Un oracle passe quand pytest rapporte N passés, 0 échec, N > 0 (le code 5, aucun test, est un échec).",
+  "chantier": "brotrading",
+  "version": "v2",
+  "base": "909eec5 (green field : README + .gitignore)",
+  "echecs_connus_T0": [],
+  "oracles": [
+    {
+      "item": "commun",
+      "chemin": "tests/conftest.py",
+      "sha256": "6008327e8bde7433bd76f95ef301ad3422df89a3a6294fdbf58504b6cef6e008",
+      "gele": "2026-12-02 (P5) ; re-gelé le 2026-12-03 par D-034 (sous-processus sans PYTHONUNBUFFERED), relecture isolée : accepté"
+    },
+    {
+      "item": "IT-00",
+      "chemin": "tests/acceptance/test_it00_socle.py",
+      "sha256": "76c9fbac87fb8daa7dcb0a5c282d481e5da315c3f8f1c253d73e4351a9a4ba96",
+      "gele": "2026-12-02 (P5, corrigé par D-018)"
+    },
+    {
+      "item": "IT-18",
+      "chemin": "tests/acceptance/test_it18_windows.py",
+      "sha256": "178f2a4cfff61bfe89fc1dafbbc87a7871619b057067fcae6e18d3ca03175637",
+      "gele": "2026-12-02 (P5, renforcé par D-019)"
+    },
+    {
+      "item": "IT-01",
+      "chemin": "tests/acceptance/test_it01_config.py",
+      "sha256": "4b1dcd4b02e110a8619fe087938e0518158f8ddbb02a29a8362e72932120eea2",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-02",
+      "chemin": "tests/acceptance/test_it02_wallet.py",
+      "sha256": "6974d0b0dd7b71c4a021c005983142761985681cb0712d5bf06668bf8dbca8d3",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-03",
+      "chemin": "tests/acceptance/test_it03_modes.py",
+      "sha256": "5e009cb7f82fef732e76b87ef563f465faacb030fd6693682f49021e115d6d46",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-04",
+      "chemin": "tests/acceptance/test_it04_strategies.py",
+      "sha256": "f477afce04c4cddd4fb34c8633f1a847875af3170067002744fc9e43ce0fd031",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-05",
+      "chemin": "tests/acceptance/test_it05_risk.py",
+      "sha256": "8a56486a7fae644095a55d7f45582ad6f42db4678dc9c7b852cf904b854b82be",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-06",
+      "chemin": "tests/acceptance/test_it06_paper_e2e.py",
+      "sha256": "5821f5eda74731a26b4c5c7c8787a2991f276a99ce38d3e96ba03df19e8ca283",
+      "gele": "2026-12-02 (P5)"
+    },
+    {
+      "item": "IT-07",
+      "chemin": "tests/acceptance/test_it07_jupiter_data.py",
+      "sha256": "edaa30a6488e7ee0a9d2b0824343c8e73204d46f825ed064cc669c23eb4becd9",
+      "gele": "2026-12-02 (lot 3, avant le code)"
+    },
+    {
+      "item": "IT-08",
+      "chemin": "tests/acceptance/test_it08_jupiter_exec.py",
+      "sha256": "1d6644348f4d362a6d9feefd163f0b335b8695784813d8f4c8b3f0869298331e",
+      "gele": "2026-12-02 (lot 3, avant le code)"
+    },
+    {
+      "item": "IT-07, IT-08",
+      "chemin": "tests/fixtures/jupiter/jupiter_double.py",
+      "sha256": "32f30b05e19ee9bd185d49cb987ef0f9943ac38d11d9f925d5646d4b6543d6b2",
+      "gele": "2026-12-02 (lot 3, avant le code)"
+    },
+    {
+      "item": "IT-09",
+      "chemin": "tests/acceptance/test_it09_jupiter_predict_data.py",
+      "sha256": "a5dd5d6bdd2422fcd94d161806c9373519af10cf1091efa4985537533e40912d",
+      "gele": "2026-12-03 (lot 4, avant le code ; 31 rouges sur 32)"
+    },
+    {
+      "item": "IT-10",
+      "chemin": "tests/acceptance/test_it10_jupiter_predict_exec.py",
+      "sha256": "0e8b2fc3eae10224dfd69810a3d436506b28b5f39fc8f4240dd2309f91a4bac4",
+      "gele": "2026-12-03 (lot 4, avant le code ; D-027 : cas [failed] et [400] retirés, remplacés par test_d027_renfort.py ; relecture isolée D-030)"
+    },
+    {
+      "item": "IT-09, IT-10",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_double.py",
+      "sha256": "16707a2d0bc6062e9c71e496649f95348b104a9d617af69998e4ee59c96a624b",
+      "gele": "2026-12-03 (lot 4, avant le code)"
+    },
+    {
+      "item": "D-027",
+      "chemin": "tests/acceptance/test_d027_renfort.py",
+      "sha256": "9e3d224e64fae1c32899ddcaaad7fbb83beb7cbf1a109e1c1bc7e40cf6b55960",
+      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030) ; re-gelé le 2026-12-04 (D-042 : test_m8 juste sous Windows et ordre exact fichier, remplacement, dossier ; relecture isolée)"
+    },
+    {
+      "item": "D-027",
+      "chemin": "tests/fixtures/jupiter/jupiter_d027.py",
+      "sha256": "681a54f773821c1a3b2649b472546d386dec47ec508bab847e7140d61000d306",
+      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030)"
+    },
+    {
+      "item": "D-027",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_d027.py",
+      "sha256": "e5cb99d119555ee0e678aa706bd953f1bfda968ba960929e5d6d35951fb25e2f",
+      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030)"
+    },
+    {
+      "item": "IT-11",
+      "chemin": "tests/acceptance/test_it11_polymarket.py",
+      "sha256": "92bb59c985d78fd2dd7fddc6db1f8468691789133b5a7b834de24bfd1605b832",
+      "gele": "2026-12-03 (lot 6, avant le code, D-029 ; 32 rouges sur 34)"
+    },
+    {
+      "item": "IT-12",
+      "chemin": "tests/acceptance/test_it12_kalshi_data.py",
+      "sha256": "a0a81b67d9ce3456629d815ee373b9a0d3fbfa2f5a361494c7604d51b7a2cd12",
+      "gele": "2026-12-03 (lot 5, avant le code, D-026)"
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/acceptance/test_it20_kalshi_exec.py",
+      "sha256": "3bd14dec4296972064e3e67354179851f66174607f7d9501e5d549a8d16050a0",
+      "gele": "2026-12-03 (lot 5, avant le code, D-026) ; re-gelé par D-032 (cas timeout_lost et 500_lost retirés, cafdc04), relecture isolée en cours ; re-gelé par D-039 après relecture isolée (acceptée avec réserves)"
+    },
+    {
+      "item": "IT-12, IT-20",
+      "chemin": "tests/fixtures/kalshi/kalshi_double.py",
+      "sha256": "5712d281eabeddbbc9848b1e925d3a4c2896a7fcf5116233965f2c03bb81177a",
+      "gele": "2026-12-03 (lot 5, avant le code, D-026)"
+    },
+    {
+      "item": "IT-19",
+      "chemin": "tests/acceptance/test_it19_polymarket_setup.py",
+      "sha256": "c2cb0f1f25d4f9d7eb961a596f98bbd5b79d0db0c7a9810db3389349ec0efb03",
+      "gele": "2026-12-03 (lot 6, avant le code, D-029 ; 32 rouges sur 34)"
+    },
+    {
+      "item": "IT-11, IT-19",
+      "chemin": "tests/fixtures/polymarket/polymarket_double.py",
+      "sha256": "63a1a86fa85eeccbed726333ba4827542de2681421db113446475d6f9097a45f",
+      "gele": "2026-12-03 (lot 6, avant le code, D-029 ; 32 rouges sur 34)"
+    },
+    {
+      "item": "IT-13",
+      "chemin": "tests/acceptance/test_it13_tv_webhook.py",
+      "sha256": "f4d0f6ef4cf93d6323c92260a994d47fbf6aa88eaf84cc738cb1fee054ef3bae",
+      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
+    },
+    {
+      "item": "IT-14",
+      "chemin": "tests/acceptance/test_it14_tv_ta.py",
+      "sha256": "8ec822e2b73afea855090ba68007b83e1c894895e10068c0ceedf69099a92560",
+      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
+    },
+    {
+      "item": "IT-15",
+      "chemin": "tests/acceptance/test_it15_research.py",
+      "sha256": "ebbb625e9566c6411df569cc850d3c9213cec70e7197248ea6d39e9254ee3191",
+      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
+    },
+    {
+      "item": "IT-16",
+      "chemin": "tests/acceptance/test_it16_doctor.py",
+      "sha256": "af133fae7bccccf72c08bf98da8a9a9ec0b0409af9e5881b7d16a30f0c450dda",
+      "gele": "2026-12-03 (lot 7b, avant le code, D-033 et D-035 ; 55 rouges sur 55, « commande inconnue »)"
+    },
+    {
+      "item": "IT-17",
+      "chemin": "tests/acceptance/test_it17_docs.py",
+      "sha256": "46a469e4ebb310db331ba7cfd6179651f4a37c5f0121150ddf54c4354f41253f",
+      "gele": "2026-12-03T05:07Z"
+    },
+    {
+      "item": "IT-01, IT-02, IT-03, IT-18",
+      "chemin": "tests/acceptance/test_d020_renfort_lot1.py",
+      "sha256": "d33fbfa1ee686963b6c1279c202cf1942a8b852f0645656aaa821c3687f27f57",
+      "gele": "2026-12-02 (lot 2, ajouté par D-020)"
+    },
+    {
+      "item": "IT-04, IT-05, IT-06, IT-01, IT-03, IT-18",
+      "chemin": "tests/acceptance/test_d022_renfort_lot2.py",
+      "sha256": "20a4fa6921d6e38e72f160272968063d59f118829e11ec6046f5c867764de68b",
+      "gele": "2026-12-03 (lot 2, ajouté par D-022 ; 20 rouges sur l'ancien code)"
+    },
+    {
+      "item": "IT-04, IT-05, IT-06",
+      "chemin": "tests/acceptance/test_d024_renfort_lot2.py",
+      "sha256": "ffea6f9d63bedc89140ba19a6a0a29a8f82cd038ae83e97ad2e45cb52fa0314b",
+      "gele": "2026-12-03 (D-024, avant les correctifs ; 16 rouges, 11 gardes contre les mutants)"
+    },
+    {
+      "item": "IT-07, IT-08, IT-10",
+      "chemin": "tests/acceptance/test_d024_renfort_lot3.py",
+      "sha256": "f287dfc5183a291c2656e34946c777d0d526307d6d5d46cebeff1b9c51b1c851",
+      "gele": "2026-12-03 (D-024, avant les correctifs ; 28 rouges, 13 gardes contre les mutants)"
+    },
+    {
+      "item": "IT-07, IT-08",
+      "chemin": "tests/fixtures/jupiter/jupiter_hostile.py",
+      "sha256": "42e5706451a7e30c14cee2162189f28a3dec4ac7075a368748100bdd705f0fe8",
+      "gele": "2026-12-03 (D-024, doublure hostile, avant les correctifs)"
+    },
+    {
+      "item": "IT-10",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_hostile.py",
+      "sha256": "3b204baaaf40a2754433e06d2705db649d4daf57939278f0a2b779f5b27b5028",
+      "gele": "2026-12-03 (D-024, doublure hostile, avant les correctifs)"
+    },
+    {
+      "item": "IT-16",
+      "chemin": "tests/fixtures/doctor/doctor_it16.py",
+      "sha256": "949d7d14e05b1a005d8d6a0b1b3d8b42e5259e25059f6354719eae0e76401b5e",
+      "gele": "2026-12-03 (lot 7b, doublure neuve de l'oracle IT-16, avant le code)"
+    },
+    {
+      "item": "IT-16",
+      "chemin": "tests/fixtures/polymarket/polymarket_it16.py",
+      "sha256": "555190df4e17210e3af8711c71e2b12bc60738675bb81f9eb0129921a81de27e",
+      "gele": "2026-12-03 (lot 7b, doublure neuve de l'oracle IT-16, avant le code)"
+    },
+    {
+      "item": "IT-10, IT-11, IT-19",
+      "chemin": "tests/acceptance/test_d036_renfort.py",
+      "sha256": "1c3c524aa0bf9b7e6844784881f8079674fdf5600bcc3c6ea64c2dd71ae75e72",
+      "gele": "2026-12-03 (D-036, avant le code ; 21 rouges, 3 gardes vertes ; 31 mutants sur 31 tués)"
+    },
+    {
+      "item": "IT-11",
+      "chemin": "tests/fixtures/polymarket/polymarket_d036.py",
+      "sha256": "d59d48af7f3f79d1a36d3bfebf9ceec7828d9a3ecdbc5980bf541ff14ad9df2f",
+      "gele": "2026-12-03 (D-036, doublure neuve : marché à frais, grille de 0,0001)"
+    },
+    {
+      "item": "IT-10",
+      "chemin": "tests/fixtures/jupiter_predict/jupiter_predict_d036.py",
+      "sha256": "220550a349e408e77a7676f7e2b210b28bd6b289ccbbed5d35898ffd2c76bd3c",
+      "gele": "2026-12-03 (D-036, doublure neuve : hauteurs et statuts de chaîne par ordre)"
+    },
+    {
+      "item": "IT-13, IT-14, IT-15",
+      "chemin": "tests/acceptance/test_d037_renfort.py",
+      "sha256": "875cad8055c2386426f496d7893869d922528d045dcaac1cffd2fd58e4bbf5ed",
+      "gele": "2026-12-03 (D-037, avant le code ; 60 rouges, 19 gardes vertes, 1 sauté hors Windows)"
+    },
+    {
+      "item": "IT-16",
+      "chemin": "tests/acceptance/test_d038_renfort.py",
+      "sha256": "75346925cd96a070adce3170528775c0dcab4a90b204aa7a8e8c153e911c5b1d",
+      "gele": "2026-12-03 (D-038, avant le code ; 14 rouges, 1 garde verte)"
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/acceptance/test_d032_renfort.py",
+      "sha256": "cc37c14f61359f7705017e14fcc1f2f23dd44e17229c58b410764209c3ec2904",
+      "gele": "2026-12-03 (D-032, cafdc04, avant le code ; 45 tests ; un oracle faux signalé, correction en relecture isolée) ; re-gelé par D-039 après relecture isolée (acceptée avec réserves)"
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/fixtures/kalshi/kalshi_d032.py",
+      "sha256": "4e5036289f6abcd4f0c117fc2fe74dba340fcd408e907171b32ee58978900bc7",
+      "gele": "2026-12-03 (D-032, doublure neuve, cafdc04)"
+    },
+    {
+      "item": "IT-05, IT-20",
+      "chemin": "tests/acceptance/test_d040_renfort.py",
+      "sha256": "6cd87f03c48407c311e3b30cd71f49fd81389fa64a011c640d18791f543009e0",
+      "gele": "2026-12-03 (D-040, 9d557f0, avant le code ; 29 tests, 25 rouges, 4 gardes)"
+    },
+    {
+      "item": "IT-05",
+      "chemin": "tests/fixtures/fake/fake_d040.py",
+      "sha256": "7d090b781e78dda7f3db86cd04de0414e478592534fc5b37d015500e7187ee32",
+      "gele": "2026-12-03 (D-040, doublure neuve)"
+    },
+    {
+      "item": "IT-20",
+      "chemin": "tests/fixtures/kalshi/kalshi_d040.py",
+      "sha256": "aa47c3858eada7b3d3c192fd1888f5af7c71db6bc2773d742024e851ae7ea325",
+      "gele": "2026-12-03 (D-040, doublure neuve)"
+    },
+    {
+      "item": "IT-06",
+      "chemin": "tests/acceptance/test_d041_renfort.py",
+      "sha256": "b5160c4e5a81df510ac658b5d6fb4bd5bcc8da19cf40eeb86bc61944e8c08a7f",
+      "gele": "2026-12-03 (D-041, avant le code ; 1 test, rouge 3 sur 3 pour le défaut visé)"
+    },
+    {
+      "item": "IT-06",
+      "chemin": "tests/fixtures/fake/fake_d041.py",
+      "sha256": "0c9fd84f273a895c02c8597a6ac4de527aa30c560ebf293b8c0e2bb76bce90cc",
+      "gele": "2026-12-03 (D-041, doublure neuve)"
+    }
+  ],
+  "items": [
+    {
+      "id": "IT-00",
+      "lot": 0,
+      "critere": "CA-1",
+      "description": "Le projet s'installe avec uv (Python >=3.13,<3.16, dépendances épinglées et verrouillées, carence de 14 jours sauf Nautilus), `brotrading --version` répond, le scan de secrets passe et le .gitignore couvre *.pem, *.key, brotrading.yaml.",
+      "verification": [
+        "uv lock --check",
+        "uv run pytest tests/acceptance/test_it00_socle.py -q",
+        "uv run python scripts/secret_scan.py"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify.py --item IT-00 → VERT : uv lock --check rc=0 ; test_it00_socle.py 6 passés, 0 échec ; secret_scan 0 constat (log .ahhh/run/verify/20261202T230733Z-item-IT-00.log, ignoré par git). Rouge au P5 : 2 échecs (--version absent).",
+      "maj": "2026-12-02T23:07Z"
+    },
+    {
+      "id": "IT-18",
+      "lot": 0,
+      "critere": "CA-1",
+      "description": "Les dépendances verrouillées (`uv.lock`) se résolvent pour Windows x86_64 / Python 3.13 en roues binaires seulement, et le workflow CI (ubuntu-latest + windows-latest, actions épinglées par SHA) est présent et valide.",
+      "verification": [
+        "uv export --frozen --no-dev --no-hashes --no-emit-project -o .ahhh/run/tmp/req-lock.txt",
+        "uv pip compile .ahhh/run/tmp/req-lock.txt --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: -q -o .ahhh/run/tmp/win-requirements.txt",
+        "uv run pytest tests/acceptance/test_it18_windows.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify.py --item IT-18 → VERT : uv export --frozen rc=0 ; uv pip compile --python-platform x86_64-pc-windows-msvc --python-version 3.13 --only-binary :all: rc=0 ; test_it18_windows.py 3 passés (log .ahhh/run/verify/20261202T230733Z-item-IT-18.log). Rouge au P5 : 3 échecs (workflow absent). Exécution réelle de la CI : geste humain (push bloqué, D-006).",
+      "maj": "2026-12-02T23:07Z"
+    },
+    {
+      "id": "IT-01",
+      "lot": 1,
+      "critere": "CA-1, CA-2",
+      "description": "`brotrading init` écrit une config d'exemple en `mode: paper` ; `brotrading config check` valide `brotrading.yaml` (pydantic, extra=forbid y compris les Params de stratégie, aucun secret accepté, erreurs lisibles en français) ; `run` sans config propose `init`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it01_config.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify.py --item IT-01 → VERT : test_it01_config.py 10 passés, 0 échec (log .ahhh/run/verify/20261202T231309Z-item-IT-01.log). Rouge au P5 : 10 échecs.",
+      "maj": "2026-12-02T23:13Z"
+    },
+    {
+      "id": "IT-02",
+      "lot": 1,
+      "critere": "CA-8",
+      "description": "`brotrading wallet import` range une clé Phantom (Solana base58 ou tableau JSON, EVM hex) dans le coffre ou la lit depuis l'environnement ; `wallet show` n'affiche que les adresses ; aucun secret dans un repr, un journal ou une exception ; un secret trop long pour le coffre Windows (PEM) est refusé avec un message qui indique le fichier PEM.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it02_wallet.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify.py --item IT-02 → VERT : test_it02_wallet.py 8 passés, 0 échec (log .ahhh/run/verify/20261202T231310Z-item-IT-02.log). Rouge au P5 : 8 échecs. Coffre Windows réel : vérification humaine (wallet show).",
+      "maj": "2026-12-02T23:13Z"
+    },
+    {
+      "id": "IT-03",
+      "lot": 1,
+      "critere": "CA-10",
+      "description": "Le live n'est retenu qu'avec `mode: live` + `--live` + confirmation (saisie, ou `BROTRADING_I_UNDERSTAND_LIVE=yes`), après une bannière ; sinon papier + WARN ; `kill` / `unkill` posent et retirent le kill switch ; un second `run` est refusé par le verrou d'instance.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it03_modes.py -q",
+        "uv run pytest tests/acceptance/test_d020_renfort_lot1.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify.py --item IT-03 → VERT : test_it03_modes.py 11 passés, 0 échec (log .ahhh/run/verify/20261202T231310Z-item-IT-03.log). Rouge au P5 : erreur de collecte. Verrou msvcrt : prouvé par la CI Windows (geste humain, D-006).",
+      "maj": "2026-12-02T23:13Z"
+    },
+    {
+      "id": "IT-04",
+      "lot": 2,
+      "critere": "CA-2",
+      "description": "Changer de stratégie = changer un nom (`strategy:`, `--strategy`, fichier dans `strategies/`) ; `strategies list` montre intégrées et maison ; une classe qui n'hérite pas de `BroStrategy` est refusée ; les Params sont validés.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it04_strategies.py -q",
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify --item IT-04 VERT 2/2 (dont D-022) le 2026-12-03T00:50Z ; .ahhh/run/verify/20261203T005037Z-item-IT-04.log",
+      "maj": "2026-12-03T02:04Z"
+    },
+    {
+      "id": "IT-05",
+      "lot": 2,
+      "critere": "CA-10",
+      "description": "Avant tout appel au marché, les règles de plateforme puis le RiskGuard refusent et journalisent : ordre > max_order_usd, hors liste blanche, perte du jour (réalisé + latent) dépassée, kill switch posé, forme d'ordre invalide (même verdict papier/live) ; kill = cancel_all_orders ; 3 erreurs de stratégie = kill ; une stratégie hostile qui appelle `Strategy.submit_order` est bornée par `LiveRiskEngineConfig.max_notional_per_order`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it05_risk.py -q",
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d040_renfort.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify --item IT-05 VERT 2/2 (dont D-022) le 2026-12-03T00:52Z ; .ahhh/run/verify/20261203T005231Z-item-IT-05.log",
+      "maj": "2026-12-03T02:04Z"
+    },
+    {
+      "id": "IT-06",
+      "lot": 2,
+      "critere": "CA-1",
+      "description": "`brotrading run` en papier sans aucune clé (FAKE + stratégie intégrée) passe des ordres simulés, journalise ses décisions en français sans secret, exclut avec WARN une plateforme activée sans prérequis, et s'arrête proprement après `--duration`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it06_paper_e2e.py -q",
+        "uv run pytest tests/acceptance/test_d022_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot2.py -q",
+        "uv run pytest tests/acceptance/test_d041_renfort.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify --item IT-06 VERT 2/2 (dont D-022) le 2026-12-03T00:54Z ; .ahhh/run/verify/20261203T005418Z-item-IT-06.log",
+      "maj": "2026-12-03T13:14Z"
+    },
+    {
+      "id": "IT-07",
+      "lot": 3,
+      "critere": "CA-3",
+      "description": "Données Jupiter Swap : paires déclarées par mint et décimales → instruments `<BASE>/<QUOTE>.JUPITER` cotés via `GET /swap/v2/order` (sans taker), attente sur 429 sans rafale, reprise après erreur réseau ; `markets jupiter <recherche>` (Tokens V2 `/search`) affiche mint et décimales.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it07_jupiter_data.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k \"ratelimit or retry_after or declared_token or markets_proposes or execute_does_not_wait\""
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify --item IT-07 VERT (11/11) 2026-12-03T00:15Z ; suite complète 119 passed",
+      "maj": "2026-12-03T02:04Z"
+    },
+    {
+      "id": "IT-08",
+      "lot": 3,
+      "critere": "CA-3",
+      "description": "Exécution Jupiter Swap (live) : MARKET (achat en quote, vente en base) → `/order` (taker = wallet) → signature partielle (fixture à 2 signataires) → `/execute` → fill aux montants réels ou rejet ; `/execute` ambigu = une resoumission des mêmes octets, puis statut inconnu + kill switch, jamais de second `/order` ; état de compte et rapports de réconciliation.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it08_jupiter_exec.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k \"not predict\""
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "verify --item IT-08 VERT (10/10) 2026-12-03T00:18Z ; suite complète 119 passed",
+      "maj": "2026-12-03T02:04Z"
+    },
+    {
+      "id": "IT-09",
+      "lot": 4,
+      "critere": "CA-6",
+      "description": "Données Jupiter Prediction (`x-api-key`) : marchés configurés → BinaryOption YES/NO `<marketId>-YES|NO.JUPPRED` cotés depuis `pricing`/`orderbook` ; `markets jupiter-predict <recherche>` liste événements et marchés (`/events`, `/events/search`).",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it09_jupiter_predict_data.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "pytest tests/acceptance/test_it09_jupiter_predict_data.py : 12 passed (2026-12-03 ~01:20Z) ; verify --full à suivre",
+      "maj": "2026-12-03T01:31Z"
+    },
+    {
+      "id": "IT-10",
+      "lot": 4,
+      "critere": "CA-6",
+      "description": "Exécution Jupiter Prediction (live) : achat `/orders` + `/execute` + `/orders/status` ; vente partielle par `POST /orders` (`contractsMicro`), tout fermer par `DELETE /positions/{pubkey}` ; minimum 5 USD et écart de prix refusés localement ; `/execute` ambigu = relecture du statut avant tout nouvel ordre, sinon kill switch ; positions et réconciliation.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it10_jupiter_predict_exec.py -q",
+        "uv run pytest tests/acceptance/test_d024_renfort_lot3.py -q -k predict",
+        "uv run pytest tests/acceptance/test_d027_renfort.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "pytest tests/acceptance/test_it10_jupiter_predict_exec.py : 20 passed in 395.52s (2026-12-03 01:31Z) ; verify --full à suivre",
+      "maj": "2026-12-03T02:04Z"
+    },
+    {
+      "id": "IT-11",
+      "lot": 6,
+      "critere": "CA-4",
+      "description": "Polymarket : la config produit les configs Nautilus data/exec (signature_type, funder, clé EVM, identifiants L2 depuis le coffre) ; en papier, cycle limite → annulation → positions sur Sandbox avec un instrument de fixture et des soldes en pUSD ; `markets polymarket <recherche>` affiche des instrument_id copiables.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it11_polymarket.py -q",
+        "uv run pytest tests/acceptance/test_d036_renfort.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "preuves/lot7/regress.txt (29429af) : 21 passed, 1 sortie entrelacée (D-034) ; avec D-034 (72da285) : 22 passed in 33.74s (raw/lot7/it11_d034.log)",
+      "maj": "2026-12-03T06:11Z"
+    },
+    {
+      "id": "IT-12",
+      "lot": 5,
+      "critere": "CA-5",
+      "description": "Données et signature Kalshi (D-026) : carnet public `/markets/{ticker}/orderbook` → instruments `<ticker>-YES|NO.KALSHI` (OUI = max(oui) / 1 − max(non) ; NON = max(non) / 1 − max(oui)) ; lecture publique (papier, `markets kalshi`) en production sans clé ; en live, hôte de `environment` (démo par défaut) et requêtes `/portfolio/*` signées (RSA-PSS SHA-256 ou Ed25519 sur `timestamp + METHOD + chemin sans query`), vecteurs vérifiés ; clé privée par fichier ou variable, jamais journalisée.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it12_kalshi_data.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "pytest test_it12_kalshi_data.py test_it20_kalshi_exec.py : 46 passed in 598s (2026-12-03 03:24Z, preuves/lot5/vert1.txt) sur dc24f17, oracles gelés inchangés (sha relues) ; non-régression IT-00..IT-10, IT-18, renforts D-020/D-022/D-024 : 156 + 94 passed (preuves/lot5/regress1.txt, regress2.txt) ; relecture indépendante à suivre",
+      "maj": "2026-12-03T03:49Z"
+    },
+    {
+      "id": "IT-20",
+      "lot": 5,
+      "critere": "CA-5",
+      "description": "Exécution Kalshi (live, D-026) : `POST /portfolio/events/orders` (bid/ask du carnet OUI, prix OUI à 4 décimales, NON = 1 − q, `exchange_index` du marché, `client_order_id`) ; `take` en IOC (vente `reduce_only`), `limit` en GTC ; fills par ordre dédoublonnés ; annulation confirmée par relecture ; position longue seulement ; POST unique, issue ambiguë résolue par `client_order_id`, sinon kill switch ; refus certains nets ; un ordre à la fois ; solde, positions et ordres au repos au démarrage.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it20_kalshi_exec.py -q",
+        "uv run pytest tests/acceptance/test_d032_renfort.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "pytest test_it12_kalshi_data.py test_it20_kalshi_exec.py : 46 passed in 598s (2026-12-03 03:24Z, preuves/lot5/vert1.txt) sur dc24f17, oracles gelés inchangés (sha relues) ; non-régression IT-00..IT-10, IT-18, renforts D-020/D-022/D-024 : 156 + 94 passed (preuves/lot5/regress1.txt, regress2.txt) ; relecture indépendante à suivre",
+      "maj": "2026-12-03T03:49Z"
+    },
+    {
+      "id": "IT-19",
+      "lot": 6,
+      "critere": "CA-4",
+      "description": "`brotrading polymarket setup` (SDK officiel `polymarket-client`, lancé par l'humain) dérive ou crée les identifiants L2, affiche le funder et l'état des approbations, et range les identifiants dans le coffre ; il demande une confirmation avant toute écriture distante.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it19_polymarket_setup.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "preuves/lot7/regress.txt (29429af) : test_it19_polymarket_setup 12 passed",
+      "maj": "2026-12-03T06:11Z"
+    },
+    {
+      "id": "IT-13",
+      "lot": 7,
+      "critere": "CA-7",
+      "description": "Webhook TradingView : bon secret (comparaison à temps constant) → 200 et signal livré à `on_signal` sur le thread du nœud (POST réel sur un nœud papier) ; mauvais secret → 401 ; corps > 64 Kio → 413 ; file pleine → 503 ; le champ `secret` n'est jamais journalisé ; aucun ordre passé par le récepteur.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it13_tv_webhook.py -q",
+        "uv run pytest tests/acceptance/test_d037_renfort.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "preuves/lot7/regress.txt (29429af, worktree propre) : test_it13_tv_webhook 28 passed",
+      "maj": "2026-12-03T06:11Z"
+    },
+    {
+      "id": "IT-14",
+      "lot": 7,
+      "critere": "CA-7",
+      "description": "Analyse technique TradingView (`tradingview-ta`, timeout explicite) dans un pool : `self.ta.latest(symbol)` ne bloque jamais ; une panne ou un blocage de 5 s donne « indisponible » journalisé sans retarder les minuteries de la stratégie.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it14_tv_ta.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "preuves/lot7/regress.txt (29429af) : test_it14_tv_ta 8 passed",
+      "maj": "2026-12-03T06:11Z"
+    },
+    {
+      "id": "IT-15",
+      "lot": 7,
+      "critere": "CA-9",
+      "description": "Port `ResearchProvider` et adaptateur Firecrawl (`health`, `scrape`, `search` sous ses deux formes) vers l'URL configurée (défaut `http://localhost:3002`) ; injecté dans `BroStrategy` (`self.research`), non bloquant (`on_research`) ; Firecrawl éteint = « indisponible ».",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it15_research.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "preuves/lot7/regress.txt (29429af) : test_it15_research 12 passed",
+      "maj": "2026-12-03T06:11Z"
+    },
+    {
+      "id": "IT-16",
+      "lot": 7,
+      "critere": "CA-9",
+      "description": "`brotrading doctor` vérifie en lecture seule la config, le wallet, Firecrawl et chaque plateforme (OK / indisponible / non configurée / étape manquante) ; `doctor --deep` fait la signature à blanc Jupiter sans `/execute` ; `probe kalshi` (démo) et `probe polymarket` (lecture) existent et demandent confirmation avant toute écriture.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it16_doctor.py -q",
+        "uv run pytest tests/acceptance/test_d038_renfort.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "test_it16_doctor.py : 55 passed in 6.29s (arbre du lot 7b, 06:06Z, raw/lot7) ; IT-08 10 passed et test_d024_renfort_lot3 41 passed après la sortie de check_and_sign (raw/lot7/7b_*.log)",
+      "maj": "2026-12-03T06:20Z"
+    },
+    {
+      "id": "IT-17",
+      "lot": 8,
+      "critere": "CA-11, CA-12",
+      "description": "README en français (installation Windows avec `scripts/install.ps1`, papier, stratégies, wallet, live, limites connues), matrice API > CLI > MCP par plateforme (API retenue, CLI `jup` et MCP `mcp.jup.ag` cités), renvoi à l'audit open source, exemple de config en `mode: paper`.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_it17_docs.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "test_it17_docs.py : 25 passed in 5.00s (README repris après la relecture du lot 8, avec doctor et probe, 06:06Z)",
+      "maj": "2026-12-03T06:20Z"
+    }
+  ],
+  "_statuts": "failing | passing | blocked. 'passing' exige une preuve datée de ce chantier (commande + code retour + extrait, et SHA du commit). 'blocked' exige 'bloque_par' et une ligne de diagnostic au journal.",
+  "_couverture": {
+    "CA-1": [
+      "IT-00",
+      "IT-18",
+      "IT-01",
+      "IT-06"
+    ],
+    "CA-2": [
+      "IT-01",
+      "IT-04"
+    ],
+    "CA-3": [
+      "IT-07",
+      "IT-08"
+    ],
+    "CA-4": [
+      "IT-11",
+      "IT-19"
+    ],
+    "CA-5": [
+      "IT-12",
+      "IT-20"
+    ],
+    "CA-6": [
+      "IT-09",
+      "IT-10"
+    ],
+    "CA-7": [
+      "IT-13",
+      "IT-14"
+    ],
+    "CA-8": [
+      "IT-02"
+    ],
+    "CA-9": [
+      "IT-15",
+      "IT-16"
+    ],
+    "CA-10": [
+      "IT-03",
+      "IT-05"
+    ],
+    "CA-11": [
+      "IT-17"
+    ],
+    "CA-12": [
+      "G1 : AUDIT_FONDATION.md + addendum D-004 rejugée",
+      "IT-17"
+    ]
+  },
+  "_verification_humaine": {
+    "CA-1": "premier lancement Windows (GESTES_PROD)",
+    "CA-3": "doctor --deep puis petit swap live",
+    "CA-4": "probe polymarket + premier ordre minuscule (D-014)",
+    "CA-5": "probe kalshi en démo",
+    "CA-6": "premier achat de 5 USD",
+    "CA-8": "wallet show = adresses Phantom attendues"
+  },
+  "_gel_des_oracles": "D-016 : les oracles des lots 0 à 2 et tests/conftest.py sont gelés en P5. Ceux des lots 3 à 8 sont écrits, vérifiés rouges et gelés au début de leur lot, avant tout code du lot ; leur sha256 est alors renseigné ici. scripts/verify.py contrôle les empreintes à chaque niveau (étape « oracles gelés »). Les empreintes sont calculées sur le fichier en fins de ligne LF (une extraction Windows en CRLF donne la même)."
+}
