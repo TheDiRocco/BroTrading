@@ -99,8 +99,8 @@
     {
       "item": "D-027",
       "chemin": "tests/acceptance/test_d027_renfort.py",
-      "sha256": "04fde391f0d0356488c055ef584180941f11167f6cad45796f948c4385678906",
-      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030) ; re-gelé le 2026-12-04 (D-042 : test_m8 juste sous Windows, relecture isolée)"
+      "sha256": "9e3d224e64fae1c32899ddcaaad7fbb83beb7cbf1a109e1c1bc7e40cf6b55960",
+      "gele": "2026-12-03 (D-027, rouge sur 49ace89 avant le correctif ; renfort M1 après le correctif, D-030) ; re-gelé le 2026-12-04 (D-042 : test_m8 juste sous Windows et ordre exact fichier, remplacement, dossier ; relecture isolée)"
     },
     {
       "item": "D-027",

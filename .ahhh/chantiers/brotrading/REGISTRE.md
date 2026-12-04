@@ -1389,4 +1389,6 @@ Verdict : **aucun affaiblissement**.
   - **CI** : une étape affiche le journal détaillé de `verify.py` quand une étape échoue (le résumé seul ne nommait pas le test).
   - **Git** : PR 1 (`claude/loving-einstein-ag5cc1` → `main`), fusion par commit de fusion une fois la CI verte sur les deux systèmes, tag `v0.1.0` ; un `git clone` simple donne alors le projet.
 - **Oracle** : `test_d027_renfort.py` re-gelé (nouvelle empreinte dans FEATURES) après relecture isolée du seul diff des tests.
+- **Relecture isolée** (`preuves/d042/review_d042.md`) : non affaibli, correct. Renforcement proposé et retenu : `test_m8` vérifie l'ordre exact `fichier, remplacement[, dossier]` (espion sur `os.fsync` et `os.replace`), ce qui attrape deux mutants qui passaient avant D-042 (« dossier synchronisé avant le remplacement », « fichier synchronisé après le remplacement »). Mutants rejoués (`mutants_m8.py`, `mutants_d042.txt`) : code réel vert sous POSIX et Windows simulé, 9 mutants rouges. Condition gardée : `hasattr(os, "O_DIRECTORY")` (celle du code, et elle permet de simuler Windows sous Linux).
+- **Risque résiduel** : sous Windows, la durabilité du remplacement lui-même est confiée à la journalisation de NTFS (aucun dossier synchronisé, `os.replace` sans écriture directe).
 - **Coût de retour** : nul (deux assertions, une étape de CI).

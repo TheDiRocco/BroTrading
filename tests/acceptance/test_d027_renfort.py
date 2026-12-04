@@ -576,21 +576,27 @@ def test_m8_trace_and_kill_file_are_written_durably(tmp_path, monkeypatch):
     from brotrading.risk import KillSwitch
     from brotrading.venues.inflight import InflightTrace
 
-    synced: list[bool] = []
-    real = os.fsync
+    events: list[str] = []
+    real_fsync, real_replace = os.fsync, os.replace
 
     def spy(fd):
-        synced.append(stat.S_ISDIR(os.fstat(fd).st_mode))
-        return real(fd)
+        events.append("dossier" if stat.S_ISDIR(os.fstat(fd).st_mode) else "fichier")
+        return real_fsync(fd)
 
-    # Le fichier, puis le dossier ; Windows ne synchronise pas un dossier (`risk.write_durably`, D-042).
-    dir_sync = hasattr(os, "O_DIRECTORY")
+    def spy_replace(src, dst):
+        events.append("remplacement")
+        return real_replace(src, dst)
+
+    # Fichier synchronisé, remplacé, puis dossier synchronisé : `write_durably` ne synchronise le dossier
+    # que si `os.O_DIRECTORY` existe, ce qui n'est pas le cas sous Windows (D-042).
+    expected = ["fichier", "remplacement"] + (["dossier"] if hasattr(os, "O_DIRECTORY") else [])
     monkeypatch.setattr(os, "fsync", spy)
+    monkeypatch.setattr(os, "replace", spy_replace)
     InflightTrace(tmp_path, "essai").write(order_pubkey="ordre")
-    assert False in synced and (True in synced) == dir_sync, synced
-    synced.clear()
+    assert events == expected, events
+    events.clear()
     KillSwitch(tmp_path).engage("essai D-027")
-    assert False in synced and (True in synced) == dir_sync, synced
+    assert events == expected, events
 
 
 def test_m11_untrusted_paper_pnl_halts_paper_orders_without_the_shared_kill(tmp_path):
