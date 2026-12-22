@@ -1,7 +1,7 @@
 """UD-07 : la stratégie `updown` joue des tours complets en papier, API doublées, horloge accélérée.
 
 - Une décision par tour, écrite au grand livre avant l'ordre ; au plus un achat du LLM par tour.
-- Le papier paie le pire prix entre la décision et le délai d'exécution ; au-delà du prix maximal, rien.
+- Le papier achète au prix demandé après le délai d'exécution ; au-delà du prix maximal, rien.
 - Tout échec est une abstention : le bot continue, le kill switch n'est pas posé.
 - Après un redémarrage, un tour déjà décidé n'est pas rejoué et les paris en attente sont réglés.
 """
@@ -130,9 +130,9 @@ def test_prix_parti_pendant_le_delai_rien_n_est_achete(partie):
     assert not found.orders and found.of("miss", who="llm") and "non rempli" in found.text
 
 
-def test_papier_paie_le_pire_des_deux_prix(partie):
+def test_papier_achete_au_prix_d_apres_le_delai(partie):
     found = partie({"llm": 0.60, "book_after": [130, 0.46, 0.48]}, duration=12)
-    assert found.of("bet", who="llm")[0]["price"] == 0.50, "le prix a baissé : on compte quand même 0,50"
+    assert found.of("bet", who="llm")[0]["price"] == 0.48, "rempli au prix du moment"
 
 
 @pytest.mark.parametrize(

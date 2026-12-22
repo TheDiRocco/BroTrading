@@ -171,12 +171,13 @@ def _check(config: BroConfig, base: Path, order: bool, out: Say) -> int:
     quotes = read_book(_get(f"/orderbook/{found.up}"), config.risk.max_order_usd, now)
     if quotes is None:
         raise Problem("carnet vide ou illisible : aucun prix")
-    out(f"prix : Up {quotes.bid:g} / {quotes.ask:g} ; Down à l'achat {quotes.ask_down}")
+    down = _fr(quotes.ask_down) if quotes.ask_down else "introuvable"
+    out(f"prix : Up {_fr(quotes.bid)} à la vente, {_fr(quotes.ask)} à l'achat ; Down à l'achat {down}")
     view = PriceFeed().fetch(now)
     from brotrading.updown.snapshot import build
 
     snapshot = build(found.start, now, view, quotes, rule.fee_rate)
-    out(f"données : {view.source}, SOL {view.price['SOL']:g} $, juste valeur {_percent(snapshot.fair)}")
+    out(f"données : {view.source}, SOL {_fr(view.price['SOL'])} $, juste valeur {_percent(snapshot.fair)}")
     reply, model = consult(_llm(config, base), snapshot)
     if "p_up" not in reply:
         raise Problem(f"LLM : {reply['error']}")
@@ -266,7 +267,7 @@ def replay(
     params = _params(config)
     settings, rule = settings_key(params, config.llm.label), rule_of(params)
     try:
-        llm = _llm(config, base, Budget(base / "updown" / "replay", max_usd))
+        llm = _llm(config, base, Budget(None, max_usd))
         history = History.load()
         ledger = Ledger(base / "updown" / f"replay-{settings}.jsonl", sync=False)
     except (Problem, LedgerError) as exc:

@@ -62,17 +62,21 @@ class Llm(Protocol):
 
 
 class Budget:
-    """Dépense du jour (UTC), gardée dans `<dossier>/AAAA-MM-JJ.json`."""
+    """Dépense du jour (UTC), gardée dans `<dossier>/AAAA-MM-JJ.json`. Sans dossier : dépense de la commande
+    en cours, gardée en mémoire (rejeu)."""
 
-    def __init__(self, directory: Path, max_usd: float) -> None:
+    def __init__(self, directory: Path | None, max_usd: float) -> None:
         self._dir, self.max_usd = directory, max_usd
+        self._memory = 0.0
         self._lock = threading.Lock()
 
-    def _file(self) -> Path:
-        return self._dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}.json"
+    def _file(self, directory: Path) -> Path:
+        return directory / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}.json"
 
     def spent(self) -> float:
-        path = self._file()
+        if self._dir is None:
+            return self._memory
+        path = self._file(self._dir)
         if not path.exists():
             return 0.0
         try:
@@ -86,7 +90,7 @@ class Budget:
         with self._lock:
             spent = self.spent()
             if spent + usd > self.max_usd:
-                raise BudgetReached(f"budget LLM du jour atteint : {spent:.2f} $ sur {self.max_usd:g} $")
+                raise BudgetReached(f"budget LLM atteint : {spent:.2f} $ sur {self.max_usd:g} $")
             self._write(spent + usd)
 
     def settle(self, reserved: float, actual: float) -> None:
@@ -94,8 +98,11 @@ class Budget:
             self._write(max(self.spent() - reserved + actual, 0.0))
 
     def _write(self, usd: float) -> None:
+        if self._dir is None:
+            self._memory = usd
+            return
         try:
-            write_durably(self._file(), json.dumps({"usd": round(usd, 6)}))
+            write_durably(self._file(self._dir), json.dumps({"usd": round(usd, 6)}))
         except OSError as exc:
             raise LlmError(
                 f"budget du jour impossible à écrire ({exc.strerror or exc}) : aucun appel"

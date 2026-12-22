@@ -69,11 +69,10 @@ def gate(ledger: Ledger, settings: str) -> Gate:
     """État de la porte pour le réglage courant et le dernier modèle qui a répondu avec lui."""
     records = _records(ledger, WHO)
     keys = list(dict.fromkeys(_key(record) for record in records))
-    mine = [key for key in keys if key[0] == settings]
-    if not mine:
+    key = next((_key(record) for record in reversed(records) if _key(record)[0] == settings), None)
+    if key is None:
         trial = len(keys) + 1
         return Gate(False, "aucun pari papier avec ce réglage", 0, 0.0, 1.0, threshold(trial), trial, None)
-    key = mine[-1]
     trial, group = keys.index(key) + 1, [record for record in records if _key(record) == key]
     returns = [_return(record, WHO) for record in group]
     now, needed = capital(returns)[-1], threshold(trial)
@@ -109,9 +108,12 @@ REPLAY_NOTE = "Rejeu : une indication, pas une preuve. La porte du réel ne comp
 
 def report(ledger: Ledger, settings: str, footer: str | None = "gate") -> str:
     """Bilan lisible. `footer` : « gate » (état de la porte), « replay » (rappel), ou rien."""
-    decided = [r for _, r in sorted(ledger.rounds.items()) if r.decision]
+    every = [r for _, r in sorted(ledger.rounds.items()) if r.decision]
+    decided = [r for r in every if _key(r)[0] == settings]
+    others = len(every) - len(decided)
     if not decided:
-        return "aucun tour décidé pour l'instant : lancez `brotrading run`, puis revenez."
+        text = "aucun tour décidé pour l'instant avec ce réglage : lancez `brotrading run`, puis revenez."
+        return text + (f"\n({others} tours faits avec d'autres réglages)" if others else "")
     cost = sum(float((r.decision["llm"] or {}).get("cost_usd") or 0) for r in decided if r.decision)
     answered = sum(1 for r in decided if r.decision and "p_up" in (r.decision["llm"] or {}))
     lines = [
@@ -119,15 +121,17 @@ def report(ledger: Ledger, settings: str, footer: str | None = "gate") -> str:
         "",
         "Paris (frais compris)",
     ]
+    if others:
+        lines.insert(1, f"({others} tours faits avec d'autres réglages ne sont pas comptés ici)")
     for who in (LLM, FAIR, REVERSAL):
-        records = _records(ledger, who)
+        records = [r for r in decided if who in r.bets]
         if not records:
             lines.append(f"  {who:<7} aucun pari")
             continue
         waiting = sum(1 for r in records if r.bets[who].pnl(r.outcome) is None)
         mean, error = _mean([_return(r, who) * 100 for r in records])
         won = sum(1 for r in records if (r.bets[who].pnl(r.outcome) or 0) > 0)
-        net = _fr(cumulative(ledger, who), sign=True)
+        net = _fr(sum(_return(r, who) * r.bets[who].cost for r in records), sign=True)
         lines.append(
             f"  {who:<7} {len(records)} paris, {won} gagnés, net {net} $ ; "
             f"par dollar misé {_fr(mean, 1, True)} % ± {_fr(1.96 * error, 1)}"
@@ -142,10 +146,10 @@ def report(ledger: Ledger, settings: str, footer: str | None = "gate") -> str:
     lines += ["", "Prévision (score de Brier, plus bas = meilleur)"]
     if gaps:
         mean, error = _mean(gaps)
-        verdict = "mieux" if mean > 0 else "moins bien"
+        verdict = "aussi bien" if not mean else ("mieux" if mean > 0 else "moins bien")
         lines.append(
-            f"  le LLM fait {verdict} que le marché de {_fr(abs(mean) * 1000, 2)} "
-            f"millièmes ± {_fr(1.96 * error * 1000, 2)}, sur {len(gaps)} tours"
+            f"  le LLM fait {verdict} que le marché : {_fr(mean * 1000, 2, True)} "
+            f"millième ± {_fr(1.96 * error * 1000, 2)}, sur {len(gaps)} tours"
         )
         if len(gaps) >= GIVE_UP_ROUNDS and mean <= 0:
             lines.append("  après 8 000 tours, le LLM ne bat pas le marché : l'idée est réfutée, arrêtez.")

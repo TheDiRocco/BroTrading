@@ -14,7 +14,7 @@ from typing import Any
 
 from brotrading.signals.hub import printable
 from brotrading.updown.fair import fair_value
-from brotrading.updown.indicators import summary, variance_per_sec, vwap
+from brotrading.updown.indicators import summary, variance_per_sec, volume_ratio, vwap
 from brotrading.updown.prices import ASSETS, DataError, MarketView
 from brotrading.updown.rounds import Quotes
 
@@ -39,15 +39,17 @@ Ce que disent les données de 12 743 tours passés
 statistiques nourris des mêmes indicateurs. Pars de `marche.prix_milieu_Up`.
 - `juste_valeur_Up` est la probabilité d'une marche aléatoire sans dérive ; elle est bien calibrée mais \
 moins précise que le marché.
-- Les signaux de tendance et de retournement usuels n'ont pas d'avantage démontré après coûts. Un léger \
-retour à la moyenne après un fort mouvement d'une heure est possible, non prouvé.
+- Les signaux de tendance et de retournement usuels n'ont pas d'avantage démontré après coûts.
 - S'écarter du marché de plus de 3 points est rare et demande plusieurs éléments indépendants et \
-concordants. L'écart retenu est plafonné à 6 points.
+concordants. L'écart retenu est plafonné.
 
 Lecture de l'instantané (JSON)
+- Le prix à battre est estimé depuis une bourse : comptez 1 pb d'incertitude, parfois 5.
 - `pb` = points de base (1 pb = 0,01 %). Les clôtures sont des écarts au prix courant, de la plus ancienne \
 à la plus récente.
 - `ecart_en_ecarts_types` = écart au prix à battre divisé par le mouvement typique d'ici la fin.
+- `volume_x_moy20` compare la dernière bougie terminée à la moyenne des 20 précédentes.
+- `profondeur_*_usd` = dollars offerts au meilleur prix.
 - `null` = valeur inconnue.
 
 Réponse
@@ -139,7 +141,8 @@ def _asset(view: MarketView, asset: str) -> dict[str, Any]:
         if not rows:
             raise DataError(f"{asset} : aucune bougie de {name}")
         closes = [round((c.close / price - 1) * 1e4, 1) for c in rows[-CLOSES[secs] :]]
-        block[name] = {**summary(rows), "dernieres_clotures_pb": closes}
+        done = [c for c in rows if c.ts + secs <= view.at]
+        block[name] = {**summary(rows), "volume_x_moy20": volume_ratio(done), "dernieres_clotures_pb": closes}
     return block
 
 
@@ -168,8 +171,8 @@ def build(start: int, now: float, view: MarketView, quotes: Quotes, fee_rate: fl
             "vente_Up": quotes.ask,
             "prix_milieu_Up": round(quotes.mid, 4),
             "vente_Down": quotes.ask_down,
-            "profondeur_Up_usd": round(quotes.depth_up),
-            "profondeur_Down_usd": round(quotes.depth_down),
+            "profondeur_Up_usd": round(quotes.top_up),
+            "profondeur_Down_usd": round(quotes.top_down),
             "frais_par_contrat": round(fee_rate * quotes.mid * (1 - quotes.mid), 4),
         },
         "juste_valeur_Up": round(fair, 3),

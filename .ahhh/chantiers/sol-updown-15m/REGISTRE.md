@@ -41,7 +41,7 @@
 |---|---|---|---|
 | U-O01 | En réel, `InstrumentClose` ferme la position sans `on_order_filled` : la limite de perte du jour ne voit pas les paris perdus (exécuté) | Acceptée. La stratégie solde le registre du PnL à 1 ou 0, une seule fois ; au démarrage, elle relit l'issue des paris non réglés | UD-08 |
 | U-O02 | Des paris perdus sans issue manquent à la preuve : 5 % manquants → 11 % de faux feux verts | Acceptée. Règlement par le grand livre ; achat sans issue = perte totale jusqu'à lecture de l'issue ; tour annulé = 0 | UD-06 |
-| U-O03 | Le keeper remplit plus tard : en 20 s le prix monte d'au moins 1 c dans 47 % des cas | Acceptée. Papier : prix à la décision et 20 s après, le pire des deux ; au-delà du prix maximal, « non rempli » | UD-07 |
+| U-O03 | Le keeper remplit plus tard : en 20 s le prix monte d'au moins 1 c dans 47 % des cas | Acceptée, puis corrigée par U-O15. Papier : prix demandé 20 s après la décision ; au-delà du prix maximal, « non rempli » | UD-07 |
 | U-O04 | `max_slippage_bps` (0,5 c) refuse tout, ou ne borne rien ; ordre en attente = kill switch | Acceptée. L'ordre porte un prix maximal absolu et une échéance, contrôlés avant signature et avant envoi ; un ordre en attente est suivi jusqu'à la fin du tour | UD-08 |
 | U-O05 | Un LLM absurde parie à chaque tour (borne à 6 points) | Acceptée. Écart au marché > 15 points = abstention ; 12 paris par jour au plus | UD-05, UD-07 |
 | U-O06 | Au rejeu, une bougie longue en cours contient l'issue | Acceptée. Le rejeu recompose les bougies longues depuis les seules minutes closes ; « bilan récent » retiré de l'instantané | UD-03, UD-09 |
@@ -51,3 +51,25 @@
 | U-O10 | Horloge Windows fausse ou PC en veille | Acceptée. Écart avec l'en-tête `Date` de la bourse > 5 s = abstention ; heure relue avant l'ordre | UD-02, UD-07 |
 | U-O11 | Le SDK `anthropic` ajoute une pile HTTP à côté de la clé du wallet | Refusée pour le SDK (client officiel, versions figées par empreinte, carence de 14 jours) ; acceptée pour le reste : aucun réessai, budget réservé avant l'appel | UD-04 |
 | U-O12 | Les lectures des tours finis ne s'arrêtent jamais | Acceptée. Une seule boucle de lecture, pour le tour en cours seulement | UD-01 |
+
+## Relecture finale, mesure et usage (relecteur neuf, 2026-12-22 20:26Z)
+
+Verdict du relecteur : le rejeu ne fuit pas, les calculs sont justes ; quatre biais à corriger. Faux LLM essayés sur 4 882 tours : celui qui copie le marché ne parie jamais, le tricheur ouvre la porte, le hasard et l'anti-tricheur la laissent fermée.
+
+| Id | Objection (preuve du relecteur) | Réponse | Où |
+|---|---|---|---|
+| U-O13 | Avis donné sur un prix vieux de 15 s, comparé au prix d'après : fausse aubaine dans les deux sens (trouvé par moi pour la baisse, par le relecteur pour la hausse : 13 à 20 % des achats) | Corrigée. La correction part du plus défavorable des deux prix et ne joue que dans son sens ; 20 cas testés | `decision.py`, `lean` |
+| U-O14 | La consigne soufflait un résultat tiré de la période rejouée (+0,22 millième gratuit) | Corrigée. Phrase retirée | `snapshot.py` |
+| U-O15 | « Le pire des deux prix » coûte 2,8 à 3,9 c par contrat : la porte ne s'ouvrirait jamais, même pour un bon LLM | Corrigée. Prix demandé 20 s après, sans double peine : la baisse défavorable est déjà dans les issues | `decision.py`, `filled_price` |
+| U-O16 | En direct, une cote plus vieille que le prix de SOL flatte le LLM (0,72 millième à 10 s) | Corrigée. Le bot attend un carnet lu après les prix | `updown.py`, `_fresh_quotes` |
+| U-O17 | `report` mélange les réglages | Corrigée. Seul le réglage courant est compté, les autres sont signalés | `proof.py` |
+| U-O18 | Vrais frais lus trop tard, `fee_rate` absent du guide | Corrigée | `docs/UPDOWN.md`, §5 et §7 |
+| U-O19 | Profondeur et volume différents entre direct et rejeu | Corrigée. Meilleur niveau partout ; volume de la dernière bougie terminée | `rounds.py`, `snapshot.py` |
+| U-O20 | Chiffres trop optimistes (intervalles à 1 erreur type, coût du rejeu, puissance) | Corrigée. Intervalles à 95 %, 180 $ pour tout rejouer, 2 600 à 5 000 tours pour conclure | docs |
+| U-O21 | `--max-usd` était un cumul par jour | Corrigée. Plafond par commande | `llm.py`, `commands.py` |
+
+## Constats relevés en route (hors périmètre)
+
+1. `test_d036_renfort::test_b_open_orders_are_canceled_on_ctrl_c` a dépassé 90 s une fois, sous forte charge et pendant que le code changeait ; 17 passages sur 17 ensuite, en 2,4 s. À surveiller en CI.
+2. `venues/jupiter_predict/data.py` : la lecture d'un marché déclaré ne s'arrête pas quand la stratégie s'en désabonne (U-O12, sans effet sur les tours).
+3. `tradingview-ta` (stratégie `self.ta`) fait ce que TradingView fait retirer ailleurs : à retirer ou à remplacer par `updown/indicators.py`.

@@ -300,6 +300,16 @@ def _duration(value: str) -> float:
     return seconds
 
 
+def _usd(value: str) -> float:
+    try:
+        amount = float(value.replace(",", "."))
+    except ValueError:
+        amount = 0.0
+    if not math.isfinite(amount) or amount <= 0:
+        raise argparse.ArgumentTypeError("montant positif en dollars attendu")
+    return amount
+
+
 def _positive_int(value: str) -> int:
     number = int(value)
     if number < 1:
@@ -566,7 +576,7 @@ def build_parser() -> argparse.ArgumentParser:
     _updown("report", "bilan des paris, du LLM et de la porte du réel")
     q = _updown("replay", "fait décider le LLM sur des tours passés (appels facturés par Azure)")
     q.add_argument("--rounds", type=_positive_int, default=300, help="nombre de tours (défaut : 300)")
-    q.add_argument("--max-usd", type=_duration, default=15, help="dépense maximale (défaut : 15)")
+    q.add_argument("--max-usd", type=_usd, default=15, help="dépense maximale de la commande (défaut : 15)")
     q.add_argument("--yes", action="store_true", help="accepte le coût annoncé sans question")
 
     p = sub.add_parser("secret", help="clés d'API (coffre du système)")

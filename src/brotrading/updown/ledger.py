@@ -1,7 +1,8 @@
 """Grand livre des tours : un fichier JSONL, ajouts seulement. Il fait foi pour la preuve et le rapport.
 
-Trois événements par tour : `decision` (écrite **avant** tout ordre : un tour décidé ne se rejoue jamais, même
-après un redémarrage), `bet` (un achat, par décideur) et `outcome` (l'issue publiée).
+Par tour : `decision` (écrite **avant** tout ordre : un tour décidé ne se rejoue jamais, même après un
+redémarrage), `order` (un ordre va partir), puis `bet` (l'achat fait, aux montants réels) ou `miss` (rien
+d'acheté), et `outcome` (l'issue publiée). Un `order` resté sans suite compte comme un achat fait.
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ class Ledger:
         self.path = path
         self.rounds: dict[int, RoundRecord] = {}
         self.damaged = 0  # lignes illisibles, ignorées
+        self._awaiting: set[int] = set()  # tours décidés sans issue : relus à chaque instant par la stratégie
         self._sync = sync
         self._ragged = (
             False  # le fichier ne finit pas par un retour à la ligne : une coupure en pleine écriture
@@ -73,12 +75,18 @@ class Ledger:
         kind, start = event["type"], int(event["round"])
         record = self.rounds.setdefault(start, RoundRecord(start))
         if kind == "decision":
-            record.decision = event
-        elif kind == "bet":
+            # L'instantané reste dans le fichier : en mémoire, des mois de tours pèseraient trop lourd.
+            record.decision = {key: value for key, value in event.items() if key != "snapshot"}
+            if record.outcome is None:
+                self._awaiting.add(start)
+        elif kind == "miss":
+            record.bets.pop(str(event["who"]), None)
+        elif kind in ("order", "bet"):
             values = (float(event[k]) for k in ("price", "contracts", "stake", "fee"))
             record.bets[str(event["who"])] = Bet(str(event["who"]), str(event["side"]), *values)
         elif kind == "outcome":
             record.outcome = str(event["outcome"])
+            self._awaiting.discard(start)
 
     def append(self, event: dict[str, Any]) -> None:
         line = json.dumps(event, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -100,7 +108,7 @@ class Ledger:
 
     def awaiting(self) -> list[int]:
         """Tours décidés dont l'issue n'est pas connue, avec ou sans pari."""
-        return [s for s, r in sorted(self.rounds.items()) if r.decision is not None and r.outcome is None]
+        return sorted(self._awaiting)
 
     def unsettled(self) -> list[int]:
         """Tours avec au moins un pari et sans issue connue."""

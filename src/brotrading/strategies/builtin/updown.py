@@ -4,9 +4,9 @@ Règle, mesures et porte de preuve : `docs/STRATEGIE_UPDOWN.md`. Un tour, sur le
 
 1. à `decide_at_secs`, les données et le LLM sont lus dans un thread (`_think`) ;
 2. à la réponse, la décision est écrite au grand livre **avant** tout ordre (`_decide`) ;
-3. papier : `paper_delay_secs` plus tard, le prix est relu et le pire des deux est payé (`_enter`), comme le
-   robot de Jupiter qui remplit un ordre après sa signature ; réel : l'ordre part tout de suite, avec un prix
-   maximal et une échéance ;
+3. papier : l'achat se fait au prix demandé `paper_delay_secs` plus tard, s'il reste sous le maximum
+   (`_enter`), comme le robot de Jupiter qui remplit un ordre après sa signature ; réel : l'ordre part tout
+   de suite, avec un prix maximal et une échéance ;
 4. à la publication de l'issue, le tour est réglé (`_settle`).
 
 Une panne (LLM, bourse, disque) est une abstention : jamais une exception, jamais un arrêt.
@@ -32,7 +32,16 @@ from brotrading.signals.hub import WarnWindow, printable
 from brotrading.strategies.base import BroParams, BroStrategy
 from brotrading.updown import clock
 from brotrading.updown.consult import consult
-from brotrading.updown.decision import FAIR, LLM, REVERSAL, Choice, Rule, fee_usd, filled_price
+from brotrading.updown.decision import (
+    FAIR,
+    LLM,
+    REVERSAL,
+    RULE_VERSION,
+    Choice,
+    Rule,
+    fee_usd,
+    filled_price,
+)
 from brotrading.updown.decision import choices as decide
 from brotrading.updown.ledger import Ledger, LedgerError
 from brotrading.updown.prices import DataError, PriceFeed
@@ -47,6 +56,7 @@ log = logging.getLogger("brotrading.updown")
 
 TICK_SECS = 0.5
 QUOTE_AGE_SECS = 20.0  # sans clé, un carnet est lu toutes les 2 à 4 s
+QUOTE_WAIT_SECS = 10.0
 MUTE_ALERT = 4
 WHO = LLM
 MAX_RESOLVED_AT_START = 60
@@ -77,7 +87,8 @@ def settings_key(params: UpDownParams, llm_label: str) -> str:
     names = ("stake_usd", "decide_at_secs", "enter_before_secs", "max_shift", "max_gap", "margin", "fee_rate",
              "paper_delay_secs")  # fmt: skip
     parts = {name: getattr(params, name) for name in names}
-    text = json.dumps({**parts, "prompt": PROMPT_VERSION, "llm": llm_label}, sort_keys=True)
+    versions = {"prompt": PROMPT_VERSION, "rule": RULE_VERSION, "llm": llm_label}
+    text = json.dumps({**parts, **versions}, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
@@ -164,14 +175,13 @@ class UpDown(BroStrategy):
         self._llm = self.services.llm
         self._settings = settings_key(params, self._llm.label if self._llm else "")
         self._inbox: queue.Queue[_Thought] = queue.Queue()
-        self._pool = DaemonPool(1, "brotrading-updown")
+        self._pool = DaemonPool(2, "brotrading-updown")  # les vieilles issues ne retardent pas une décision
         self._feed = PriceFeed()
         self._watched: set[int] = set()
         self._asked: set[int] = set()
         self._entry: _Entry | None = None
         self._ordered: dict[str, tuple[int, Choice]] = {}  # instrument -> (tour, choix) d'un ordre envoyé
         self._mute = 0
-        self._stopped: str | None = None
         self._proven = None
         self._errors = WarnWindow(log, "erreur(s) de la stratégie updown", window=60.0)
         problem = self._llm.problem() if self._llm else "aucun LLM fourni"
@@ -221,11 +231,13 @@ class UpDown(BroStrategy):
         if self.ledger.decided(found.start):
             self._asked.add(found.start)
             return
-        quotes = self._quotes(found, now)
-        if quotes is None:
+        if self._quotes(found, now) is None:
             return  # le tour reste ouvert à la décision jusqu'à la fin de la fenêtre
         self._asked.add(found.start)
-        if not self._pool.submit(lambda: self._inbox.put(self._think(found, quotes))):
+        if self.kill_engaged:
+            log.info("tour %s : kill switch posé, aucun appel au LLM", _hours(found.start))
+            return
+        if not self._pool.submit(lambda: self._inbox.put(self._think(found))):
             log.warning("tour %s : lecture impossible à lancer, abstention", _hours(found.start))
 
     def _watch_round(self, found: Round) -> bool:
@@ -245,11 +257,24 @@ class UpDown(BroStrategy):
 
     # --- 1. lire et demander (hors du fil du nœud) -----------------------------------------------------
 
-    def _think(self, found: Round, quotes: Quotes) -> _Thought:
+    def _fresh_quotes(self, found: Round, since: float) -> Quotes:
+        """Attend un carnet lu après `since`. Une cote plus vieille que le prix de SOL donnerait au LLM une
+        avance que le marché n'avait pas eu le temps de prendre : le bilan le flatterait."""
+        deadline = time.monotonic() + QUOTE_WAIT_SECS
+        while time.monotonic() < deadline and not self._pool.closed:
+            quotes = self.board.quotes.get(found.start)
+            if quotes is not None and quotes.at >= since:
+                return quotes
+            time.sleep(0.05)
+        raise DataError("aucun carnet récent chez Jupiter")
+
+    def _think(self, found: Round) -> _Thought:
         thought = _Thought(found.start)
         try:
             now = clock.now()
-            thought.snapshot = build(found.start, now, self._feed.fetch(now), quotes, self.rule.fee_rate)
+            view = self._feed.fetch(now)
+            quotes = self._fresh_quotes(found, now)
+            thought.snapshot = build(found.start, now, view, quotes, self.rule.fee_rate)
         except DataError as exc:
             thought.problem = f"données de marché : {exc}"
             return thought
@@ -344,7 +369,7 @@ class UpDown(BroStrategy):
     # --- 3. entrer ------------------------------------------------------------------------------------
 
     def _enter(self, now: float) -> None:
-        """Papier (et témoins en réel) : attend le délai, relit le prix, paie le pire des deux."""
+        """Papier (et témoins en réel) : attend le délai, puis achète au prix du moment."""
         entry = self._entry
         assert entry is not None
         if now - entry.at < self.params.paper_delay_secs:
@@ -362,7 +387,7 @@ class UpDown(BroStrategy):
             elif who == WHO and self.mode != "live":
                 self._order(entry, replace(choice, price=price), now)
             else:
-                self._bet(entry.round, who, choice.side or "", price)
+                self._append_bet(entry.round, who, replace(choice, price=price))
 
     def _order(self, entry: _Entry, choice: Choice, now: float) -> None:
         found, params = entry.round, self.params
@@ -370,6 +395,8 @@ class UpDown(BroStrategy):
             self._miss(found, WHO, "fenêtre d'entrée passée")
             return
         instrument = found.instrument(choice.side or "")
+        # Trace écrite avant l'envoi : si la suite se perd (panne, disque plein), le pari compte quand même.
+        self._append_bet(found, WHO, choice, kind="order")
         self._ordered[instrument] = (found.start, choice)
         # À la publication de l'issue, le simulateur règle la position à 1 ou 0.
         self.subscribe_instrument_close(InstrumentId.from_str(instrument))
@@ -389,12 +416,15 @@ class UpDown(BroStrategy):
             return
         start, choice = sent
         found = self.board.rounds[start]
-        if self.mode != "live":
-            self._bet(found, WHO, choice.side or "", choice.price or 0.0)
-            return
-        price, contracts = float(str(event.last_px)), float(str(event.last_qty))
-        fee = float(str(event.commission).split()[0])
-        self._append_bet(found, WHO, choice.side or "", price, contracts, price * contracts, fee)
+        try:
+            if self.mode != "live":
+                self._append_bet(found, WHO, choice)
+                return
+            price, contracts = float(str(event.last_px)), float(str(event.last_qty))
+            fee = float(str(event.commission).split()[0])
+            self._append_bet(found, WHO, replace(choice, price=price), contracts, fee)
+        except LedgerError as exc:
+            log.critical("achat fait mais non noté (%s) : il est compté au prix prévu", exc)
 
     def on_order_rejected(self, event: Any) -> None:
         self._lost_order(event)
@@ -405,22 +435,25 @@ class UpDown(BroStrategy):
     def _lost_order(self, event: Any) -> None:
         sent = self._ordered.pop(str(event.instrument_id), None)
         if sent is not None:
-            self._miss(self.board.rounds[sent[0]], WHO, f"ordre rejeté : {printable(event.reason, 200)}")
-
-    def _bet(self, found: Round, who: str, side: str, price: float) -> None:
-        """Pari compté au prix `price`, frais de la grille compris."""
-        stake = self.params.stake_usd
-        contracts = stake / price
-        self._append_bet(
-            found, who, side, price, contracts, stake, fee_usd(contracts, price, self.rule.fee_rate)
-        )
+            try:
+                why = f"ordre rejeté : {printable(event.reason, 200)}"
+                self._miss(self.board.rounds[sent[0]], WHO, why)
+            except LedgerError as exc:
+                log.error("rejet non noté (%s) : le pari reste compté comme fait", exc)
 
     def _append_bet(
-        self, found: Round, who: str, side: str, price: float, contracts: float, stake: float, fee: float
-    ) -> None:
+        self, found: Round, who: str, choice: Choice, contracts: float | None = None,
+        fee: float | None = None, kind: str = "bet",
+    ) -> None:  # fmt: skip
+        """Pari au prix du choix. Sans montants réels : la mise de la règle et les frais de la grille."""
+        price = choice.price or 0.0
+        if contracts is None:
+            contracts = self.params.stake_usd / price
+        if fee is None:
+            fee = fee_usd(contracts, price, self.rule.fee_rate)
         self.ledger.append({
-            "type": "bet", "round": found.start, "who": who, "side": side, "price": round(price, 6),
-            "contracts": round(contracts, 6), "stake": round(stake, 6), "fee": round(fee, 6),
+            "type": kind, "round": found.start, "who": who, "side": choice.side, "price": round(price, 6),
+            "contracts": round(contracts, 6), "stake": round(price * contracts, 6), "fee": round(fee, 6),
         })  # fmt: skip
 
     def _miss(self, found: Round, who: str, reason: str) -> None:
@@ -435,8 +468,8 @@ class UpDown(BroStrategy):
             outcome = self.board.outcomes.get(start)
             if outcome not in (*SIDES, "annulé"):
                 continue
+            self._settle_position(start, outcome)  # d'abord : sans effet si on la rejoue
             self.ledger.append({"type": "outcome", "round": start, "outcome": outcome})
-            self._settle_position(start, outcome)
             bet = self.ledger.rounds[start].bets.get(WHO)
             if bet is None:
                 continue

@@ -14,6 +14,8 @@ uv sync --locked
 uv run brotrading updown init
 ```
 
+(Première installation : suis d'abord [Installation sous Windows](../README.md#installation-sous-windows).)
+
 `updown.yaml` est créé, en mode papier. Rien d'autre n'est requis pour regarder le bot suivre les vrais tours : ni clé, ni wallet.
 
 ## 2. Brancher Claude dans Azure
@@ -46,12 +48,14 @@ uv run brotrading updown replay --rounds 50 --max-usd 3
 uv run brotrading updown replay --rounds 1000 --max-usd 40
 ```
 
-Claude décide sur de vrais tours de novembre et décembre 2026, livrés avec le bot, sans date ni prix absolu. Le coût est annoncé avant de commencer. Une commande interrompue reprend où elle en était, sans repayer.
+Claude décide sur de vrais tours de novembre et décembre 2026, livrés avec le bot, sans date ni prix absolu. Le coût est annoncé avant de commencer, et `--max-usd` borne la commande. Une mesure interrompue reprend où elle en était, sans repayer.
+
+Le premier appel est un essai technique : 50 tours ne prouvent rien. Fixe d'avance le nombre de tours que tu paieras : en ajouter jusqu'à ce que le résultat plaise fausse la mesure.
 
 | Résultat | Lecture |
 |---|---|
 | Brier « mieux que le marché », écart plus grand que son ± | Encourageant : laisse tourner le papier |
-| Écart plus petit que son ± | On ne sait pas : ajoute des tours |
+| Écart plus petit que son ± | On ne sait pas. C'est le cas le plus probable sous 2 600 tours |
 | « moins bien », écart plus grand que son ± | L'idée ne marche pas avec ce modèle ou cette consigne |
 
 ## 5. Laisser tourner en papier
@@ -66,15 +70,9 @@ uv run brotrading run --config updown.yaml
 uv run brotrading updown report
 ```
 
-Le papier est volontairement sévère : il paie le pire prix entre la décision et 20 secondes après, les frais les plus élevés que Jupiter annonce, et compte perdu tout pari dont l'issue manque.
+Le papier est prudent : il achète au prix demandé 20 secondes après la décision, avec les frais les plus élevés que Jupiter annonce, et compte perdu tout pari dont l'issue manque.
 
-## 6. Passer en argent réel
-
-À ne faire que si `report` affiche **porte du réel : OUVERTE**.
-
-1. Vérifie que **ton pays** autorise ces marchés. Jupiter refuse les achats depuis les États-Unis, la Corée du Sud et l'Australie ; la France et la Suisse bloquent Polymarket, dont viennent ces tours. Ce point relève de toi, pas du bot.
-2. Crée un compte Phantom **dédié**, avec quelques dizaines d'USDC et un peu de SOL pour les frais de réseau.
-3. Range ses clés, puis lis les vrais frais sur un ordre que Jupiter construit et que le bot ne signe jamais :
+**Avant de le laisser tourner des semaines, lis les vrais frais.** Il faut un wallet et une clé Jupiter gratuite (portal.jup.ag) ; Jupiter construit un ordre, le bot affiche ses frais et ne le signe jamais :
 
 ```powershell
 uv run brotrading wallet import --solana
@@ -82,7 +80,15 @@ uv run brotrading secret set jupiter_api_key
 uv run brotrading updown check --order
 ```
 
-4. Mets `mode: live` dans `updown.yaml`, puis :
+Si les frais annoncés sont plus bas que « notre grille », ajuste `fee_rate` tout de suite : le changer plus tard remet la preuve à zéro. Par exemple, 0,05 $ sur un pari de 5 $ à 0,50 correspond à `fee_rate: 0.02`.
+
+## 6. Passer en argent réel
+
+À ne faire que si `report` affiche **porte du réel : OUVERTE**.
+
+1. Vérifie que **ton pays** autorise ces marchés. Jupiter refuse les achats depuis les États-Unis, la Corée du Sud et l'Australie ; la France et la Suisse bloquent Polymarket, dont viennent ces tours. Ce point relève de toi, pas du bot.
+2. Utilise un compte Phantom **dédié**, avec quelques dizaines d'USDC et un peu de SOL pour les frais de réseau. Ses clés se rangent comme au §5.
+3. Mets `mode: live` dans `updown.yaml`, puis :
 
 ```powershell
 uv run brotrading run --config updown.yaml --live
@@ -105,6 +111,7 @@ uv run brotrading kill
 | `decide_at_secs` | 120 | moment de la décision dans le tour |
 | `max_shift` | 0.06 | correction maximale du prix du marché par Claude |
 | `margin` | 0.01 | avantage net exigé en plus des frais |
+| `fee_rate` | 0.07 | frais de Jupiter : taux × p × (1 − p) par contrat |
 | `stake_usd` | 5 | mise ; relève aussi `risk.max_order_usd` |
 
 Changer un réglage, le modèle ou l'`effort` **remet la preuve à zéro** et relève le seuil : sinon, il suffirait d'essayer jusqu'à tomber sur un coup de chance.

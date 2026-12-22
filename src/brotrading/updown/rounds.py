@@ -50,8 +50,10 @@ class Quotes:
     ask: float  # meilleur prix demandé de Up
     ask_up: float | None
     ask_down: float | None
-    depth_up: float  # dollars servis sur les niveaux lus
+    depth_up: float  # dollars servis en tout
     depth_down: float
+    top_up: float  # dollars servis au meilleur prix
+    top_down: float
     at: float = 0.0  # heure de la lecture
 
     @property
@@ -135,7 +137,8 @@ def read_book(book: dict[str, Any] | None, min_usd: float, at: float = 0.0) -> Q
         return None
     ask_up, depth_up = _served(no, min_usd)
     ask_down, depth_down = _served(yes, min_usd)
-    return Quotes(bid, ask, ask_up, ask_down, depth_up, depth_down, at)
+    top_up, top_down = ((1 - side[0][0]) * side[0][1] for side in (no, yes))
+    return Quotes(bid, ask, ask_up, ask_down, depth_up, depth_down, top_up, top_down, at)
 
 
 def read_outcome(market: dict[str, Any], side: str = "up") -> str | None:

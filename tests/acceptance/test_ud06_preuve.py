@@ -82,6 +82,19 @@ def test_gain_perte_annulation(tmp_path):
     assert ledger.unsettled() == [3600]
 
 
+def test_ordre_sans_suite_compte_comme_un_achat(tmp_path):
+    """Une panne entre l'envoi et le remplissage ne doit pas effacer un pari."""
+    from brotrading.updown.ledger import Ledger
+
+    ledger = Ledger(tmp_path / "p.jsonl")
+    decision, bet = _bet(900)
+    ledger.append(decision)
+    ledger.append({**bet, "type": "order"})
+    assert Ledger(ledger.path).unsettled() == [900]
+    ledger.append({"type": "miss", "round": 900, "who": "llm", "reason": "rejeté"})
+    assert not Ledger(ledger.path).rounds[900].bets
+
+
 def test_disque_en_panne_leve_une_erreur(tmp_path):
     from brotrading.updown.ledger import Ledger, LedgerError
 

@@ -18,8 +18,8 @@ Source : 12 743 tours SOL réels, du 1er août au 21 décembre 2026, avec les vr
 | Le prix du marché est-il juste ? | Oui, à 1 à 3 points près. À chaque instant du tour, il prévoit mieux que notre juste valeur, qu'un modèle statistique à 12 variables, et que leur mélange avec lui |
 | Une règle simple gagne-t-elle ? | Non. Sur 40 règles (valeur, favori, outsider, tendance, retournement, BTC en avance), **aucune** n'est gagnante sur les deux périodes, frais et 20 s de délai compris. Perte moyenne : 1 à 4 centimes par contrat |
 | Et sans frais ni délai ? | Au mieux +0,6 à +0,9 centime, non significatif |
-| Un effet réel, même petit ? | Peut-être un **retour à la moyenne** après un mouvement d'une heure : −0,9 centime en août-octobre, +2,4 en novembre-décembre. Non prouvé, à suivre |
-| Un LLM qui lit les indicateurs ? | Pilote à l'aveugle sur 400 tours : **à égalité avec le marché** (Brier 0,2264 contre 0,2270, écart non significatif). Quand il s'écarte du prix, l'issue va dans son sens de 4,8 points ± 3,2 : encourageant, pas prouvé. Ses 22 prises de position ont perdu 5 centimes en moyenne (± 10) |
+| Un effet réel, même petit ? | Peut-être un **retour à la moyenne** après un mouvement d'une heure : −2,0 centimes par contrat en août-octobre, +1,3 en novembre-décembre, aux frais que le bot retient. Non prouvé, à suivre |
+| Un LLM qui lit les indicateurs ? | Pilote à l'aveugle sur 400 tours : **à égalité avec le marché** (Brier 0,2264 contre 0,2270, écart non significatif). Quand il s'écarte du prix, l'issue va dans son sens de 4,8 points, à ± 6,2 près (95 %) : on ne peut pas conclure. Ses 22 prises de position ont perdu 5 centimes en moyenne (± 20) |
 | La liquidité ? | 5 $ sont servis dans plus de 99,9 % des tours ; 25 $ dans 90 % |
 | La vitesse ? | En 10 secondes, le prix bouge de ± 5 centimes (écart type). Une réponse de LLM vieillit vite |
 
@@ -32,7 +32,7 @@ Une seule décision par tour, 2 minutes après le début.
 1. **Prix du marché** `p_m` : milieu entre achat et vente du côté Up. C'est le point de départ, car c'est le meilleur prévisionniste connu.
 2. **Juste valeur** `p_v` : formule qui tient compte de la moyenne de 60 s, de la volatilité récente et du temps restant. Donnée au LLM comme repère.
 3. **LLM** : reçoit l'instantané complet (§4) et rend `p_l`, sa probabilité de Up, sa confiance et ses raisons, dans un format strict.
-4. **Probabilité retenue** : `p = p_m + borne(p_l − p_m, ± 6 points)`. Le LLM corrige le marché, il ne le remplace pas.
+4. **Probabilité retenue** : la correction du LLM, `p_l − p_m`, bornée à ± 6 points, s'ajoute au plus défavorable de deux prix du marché : celui qu'il a vu et celui du moment. Elle ne joue que dans son sens. Un prix qui a bougé pendant qu'il réfléchissait n'est donc jamais une aubaine, et le bot ne paie jamais plus que l'avis du LLM.
    Au-delà de 15 points d'écart avec le marché, la réponse est jugée aberrante : abstention.
 5. **Avantage net** du côté choisi : `p − prix demandé − frais − 1 point de marge`.
 6. **Mise** si l'avantage net est positif, si les données sont fraîches et si aucune limite n'est atteinte. Sinon, **abstention**, la réponse normale : environ 19 tours sur 20 dans le pilote.
@@ -65,17 +65,17 @@ Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au 
 
 - **Test** : un capital fictif part de 1 et mise une petite part à chaque pari papier. Sans avantage, il a moins de 1 chance sur 40 d'atteindre un jour 40 : on peut regarder tous les jours sans tricher.
 - **Le réel est refusé tant que ce capital est sous 40** pour le décideur `llm`, avec au moins 200 paris. Au deuxième réglage essayé, il faut 120, au troisième 240 : le risque total d'un faux feu vert reste sous 5 %, quel que soit le nombre d'essais.
-- **Pas de triche possible** : un achat dont l'issue manque compte comme perdu ; le papier paie le pire prix entre la décision et 20 secondes après ; changer un réglage, le modèle ou la consigne remet le compteur à zéro.
+- **Pas de triche possible** : un achat dont l'issue manque compte comme perdu ; le papier achète au prix demandé 20 secondes après la décision, s'il reste sous le maximum ; changer un réglage, le modèle ou la consigne remet le compteur à zéro.
 - Tu peux passer outre, par un réglage explicite (`require_proof: false`). C'est ton argent ; le bot le rappelle à chaque lancement.
 - **Combien de temps ?** Longtemps. Au rythme du pilote, environ 6 paris par jour :
 
-| Avantage net réel | Paris nécessaires (médiane) | Durée |
+| Avantage net mesuré au papier | Paris nécessaires (médiane) | Durée |
 |---|---|---|
 | 5 points | 970 | 5 mois |
 | 3 points | 1 900 | 10 mois |
 | 1 à 2 points | plus de 4 000 | plus de 2 ans |
 
-- **Savoir plus vite** : `brotrading updown replay` fait décider le LLM sur des milliers de tours passés, postérieurs à la date de connaissance du modèle, en une heure et pour quelques dizaines de dollars d'Azure. C'est une indication, pas un sésame : seul le papier en direct ouvre la porte.
+- **Savoir plus vite** : `brotrading updown replay` fait décider le LLM sur les 4 882 tours passés livrés avec le bot, de novembre et décembre 2026. Compte 2 à 4 centimes par tour : 40 $ pour 1 000 tours, environ 180 $ pour tous. Un gain comme celui du pilote demande 2 600 à 5 000 tours pour ressortir du hasard : le rejeu élimine vite un mauvais LLM, il prouve lentement un bon. C'est une indication, pas un sésame : seul le papier en direct ouvre la porte.
 
 ## 7. Quand abandonner
 
@@ -87,4 +87,4 @@ Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au 
 - Les frais de Jupiter sur ces marchés : ses pages se contredisent. Le bot lit les frais réels dans la réponse de l'API avant de signer.
 - Les tours sont corrélés entre eux, et le régime change : frais modifiés le 20 novembre 2026, règlement sur moyenne depuis le 7 août.
 - Le pilote a fait juger 80 tours d'affilée par conversation ; le bot fait un appel par tour. Les résultats peuvent différer.
-- Le délai du robot de Jupiter qui remplit les ordres : non publié. Le papier compte 20 secondes, au pire prix.
+- Le délai du robot de Jupiter qui remplit les ordres : non publié. Le papier compte 20 secondes, une hypothèse à comparer aux premiers ordres réels.

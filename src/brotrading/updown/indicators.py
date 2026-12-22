@@ -104,6 +104,13 @@ def variance_per_sec(candles: Sequence[Candle], secs: int, count: int) -> float 
     return sum(m * m for m in moves) / len(moves) / secs
 
 
+def volume_ratio(closed: Sequence[Candle]) -> float | None:
+    """Volume de la dernière bougie terminée, rapporté à la moyenne des 20 précédentes."""
+    before = [c.volume for c in closed[-21:-1]]
+    mean = sum(before) / len(before) if before else 0.0
+    return round(closed[-1].volume / mean, 2) if mean > 0 else None
+
+
 def summary(candles: Sequence[Candle]) -> dict[str, Any]:
     """Résumé d'une durée de bougie. Écarts en points de base (pb) : 1 pb = 0,01 %."""
     closes = [c.close for c in candles]
@@ -116,8 +123,7 @@ def summary(candles: Sequence[Candle]) -> dict[str, Any]:
         return values[-1] if values else None
 
     strength, spread, bands, trend = rsi(closes), macd(closes), bollinger(closes), adx(candles)
-    span, volumes = atr(candles), [c.volume for c in candles[-20:]]
-    mean_volume = sum(volumes) / len(volumes)
+    span = atr(candles)
     return {
         "RSI14": None if strength is None else round(strength, 1),
         "MACD_hist_pb": None if spread is None else round((spread[0] - spread[1]) / price * 1e4, 2),
@@ -128,6 +134,5 @@ def summary(candles: Sequence[Candle]) -> dict[str, Any]:
         "ADX14": None if trend is None else round(trend[0], 1),
         "DI_plus": None if trend is None else round(trend[1], 1),
         "DI_moins": None if trend is None else round(trend[2], 1),
-        "volume_x_moy20": None if mean_volume <= 0 else round(volumes[-1] / mean_volume, 2),
         "var_5_bougies_pb": bp(closes[-6]) if len(closes) > 5 else None,
     }

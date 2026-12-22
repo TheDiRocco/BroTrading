@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 LLM, FAIR, REVERSAL = "llm", "valeur", "retour"  # le décideur et ses deux témoins
 
+# À changer avec toute formule d'ici, des indicateurs ou de la juste valeur : la preuve repart de zéro.
+RULE_VERSION = "1"
 PRICE_MIN, PRICE_MAX = 0.10, 0.90  # hors de ces bornes, un point d'erreur pèse trop : on s'abstient
 TICK = 0.001
 REVERSAL_SIGMAS = 1.0
@@ -22,10 +24,18 @@ def fee_usd(contracts: float, price: float, rate: float) -> float:
     return math.ceil(round(rate * contracts * price * (1 - price) * 100, 6)) / 100
 
 
-def blend(market: float, llm: float, max_shift: float) -> float:
-    """Le prix du marché, corrigé par le LLM de `max_shift` au plus."""
-    shifted = market + max(-max_shift, min(max_shift, llm - market))
-    return max(0.01, min(0.99, shifted))
+def lean(rule: Rule, opinion: float, seen: float, quotes: Quotes) -> Choice:
+    """Le choix d'un avis `opinion`, donné quand le marché valait `seen`, aux prix de maintenant.
+
+    La correction (`opinion − seen`, bornée) part du plus défavorable des deux prix, vu ou actuel, et ne joue
+    que dans son sens. Un marché qui a bougé pendant la réflexion n'est donc jamais une aubaine, et on ne paie
+    jamais plus que l'avis lui-même."""
+    shift = max(-rule.max_shift, min(rule.max_shift, opinion - seen))
+    if shift > 0:
+        return rule.choose(min(seen, quotes.mid) + shift, quotes.ask_up, None)
+    if shift < 0:
+        return rule.choose(max(seen, quotes.mid) + shift, None, quotes.ask_down)
+    return Choice(None, 0.0, reason="d'accord avec le marché")
 
 
 def reversal(hour_move: float | None) -> str | None:
@@ -94,9 +104,10 @@ class Rule:
 def choices(
     rule: Rule, snapshot: Snapshot, p_llm: float | None, error: str | None, quotes: Quotes
 ) -> dict[str, Choice]:
-    """Le choix du LLM et ceux des deux témoins, aux mêmes prix."""
-    asks, market = (quotes.ask_up, quotes.ask_down), snapshot.market
-    found = {FAIR: rule.choose(blend(market, snapshot.fair, rule.max_shift), *asks)}
+    """Le choix du LLM et ceux des deux témoins, aux mêmes prix. `quotes` : le marché au moment de décider,
+    plus récent que celui de l'instantané."""
+    seen = snapshot.market
+    found = {FAIR: lean(rule, snapshot.fair, seen, quotes)}
     side = reversal(snapshot.hour_move)
     ask = quotes.ask_of(side) if side else None
     if side and valid_price(ask):
@@ -105,17 +116,17 @@ def choices(
         found[REVERSAL] = Choice(None, 0.0, reason="pas de mouvement assez fort")
     if p_llm is None:
         found[LLM] = Choice(None, 0.0, reason=error or "pas de réponse")
-    elif abs(p_llm - market) > rule.max_gap:
-        gap = f"{p_llm * 100:.0f} % contre {market * 100:.0f} % au marché"
+    elif abs(p_llm - seen) > rule.max_gap:
+        gap = f"{p_llm * 100:.0f} % contre {seen * 100:.0f} % au marché"
         found[LLM] = Choice(None, 0.0, reason=f"réponse aberrante : {gap}")
     else:
-        found[LLM] = rule.choose(blend(market, p_llm, rule.max_shift), *asks)
+        found[LLM] = lean(rule, p_llm, seen, quotes)
     return found
 
 
 def filled_price(choice: Choice, later: float | None) -> float | None:
-    """Prix compté pour un achat décidé à `choice.price` et rempli au prix `later` : le pire des deux. None si
-    le prix est parti au-delà du maximum."""
-    if later is None or not valid_price(later) or choice.price is None or choice.max_price is None:
+    """Prix d'un achat rempli au prix demandé `later`, après le délai d'exécution. None si le prix est parti
+    au-delà du maximum : l'ordre n'aurait pas été rempli."""
+    if later is None or not valid_price(later) or choice.max_price is None or later > choice.max_price:
         return None
-    return None if later > choice.max_price else max(choice.price, later)
+    return later

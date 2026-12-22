@@ -83,7 +83,8 @@ def _rounds(columns: dict[str, list[int]]) -> list[Past]:
     found = []
     for start, *values in zip(accumulate(columns["start"]), *(columns[name] for name in names), strict=True):
         won, bid, ask, ask_down, later, later_down, depth, depth_down = values
-        quotes = Quotes(bid / 1000, ask / 1000, ask / 1000, ask_down / 1000, depth, depth_down)
+        sizes = (depth, depth_down, depth, depth_down)
+        quotes = Quotes(bid / 1000, ask / 1000, ask / 1000, ask_down / 1000, *sizes)
         after = {"up": later / 1000, "down": later_down / 1000}
         found.append(Past(start * ROUND_SECS, bool(won), quotes, after))
     return found

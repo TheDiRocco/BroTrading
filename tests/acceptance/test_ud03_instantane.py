@@ -31,6 +31,7 @@ def _top(**changes):
     from brotrading.updown.snapshot import Quotes
 
     base = {"bid": 0.52, "ask": 0.54, "ask_up": 0.54, "ask_down": 0.48, "depth_up": 80.0, "depth_down": 60.0}
+    base |= {"top_up": 12.0, "top_down": 9.0}
     return Quotes(**{**base, **changes})
 
 

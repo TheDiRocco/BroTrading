@@ -33,13 +33,35 @@ def test_frais_de_la_grille_jupiter(contracts, price, rate, expected):
     assert fee_usd(contracts, price, rate) == pytest.approx(expected)
 
 
-def test_le_llm_est_borne():
-    from brotrading.updown.decision import blend
+def _quotes(bid: float, ask: float):
+    from brotrading.updown.rounds import Quotes
 
-    assert blend(0.50, 0.99, 0.06) == pytest.approx(0.56)
-    assert blend(0.50, 0.01, 0.06) == pytest.approx(0.44)
-    assert blend(0.50, 0.53, 0.06) == pytest.approx(0.53)
-    assert blend(0.97, 1.0, 0.06) <= 0.99
+    return Quotes(bid, ask, ask, round(1 - bid, 4), 50, 50, 50, 50)
+
+
+def test_le_llm_est_borne():
+    """0,65 contre un marché à 0,50 : retenu 0,56, pas 0,65."""
+    from brotrading.updown.decision import lean
+
+    rule = _rule(max_gap=0.5)
+    assert lean(rule, 0.65, 0.50, _quotes(0.49, 0.51)) == lean(rule, 0.56, 0.50, _quotes(0.49, 0.51))
+    assert lean(rule, 0.65, 0.50, _quotes(0.49, 0.51)).edge == pytest.approx(0.56 - rule.cost(0.51) - 0.01)
+    assert lean(rule, 0.50, 0.50, _quotes(0.49, 0.51)).side is None
+
+
+@pytest.mark.parametrize("now", [(0.44, 0.46), (0.54, 0.56), (0.30, 0.32), (0.70, 0.72)])
+@pytest.mark.parametrize("opinion", [0.44, 0.47, 0.50, 0.53, 0.56])
+def test_un_marche_qui_bouge_n_est_jamais_une_aubaine(opinion, now):
+    """Avis donné à 0,50, marché déplacé depuis : jamais d'achat contre l'avis, jamais plus cher que lui."""
+    from brotrading.updown.decision import lean
+
+    choice = lean(_rule(), opinion, 0.50, _quotes(*now))
+    if choice.side == "up":
+        assert opinion > 0.50 and choice.max_price < opinion and choice.edge <= 0.06
+    if choice.side == "down":
+        assert opinion < 0.50 and choice.max_price < 1 - opinion and choice.edge <= 0.06
+    if opinion == 0.50:
+        assert choice.side is None
 
 
 def test_avantage_insuffisant_abstention():
@@ -79,3 +101,11 @@ def test_retour_a_la_moyenne():
 
     assert reversal(1.4) == "down" and reversal(-1.4) == "up"
     assert reversal(0.8) is None and reversal(None) is None
+
+
+def test_prix_de_remplissage_apres_le_delai():
+    from brotrading.updown.decision import Choice, filled_price
+
+    choice = Choice("up", 0.02, 0.50, 0.52)
+    assert filled_price(choice, 0.48) == 0.48 and filled_price(choice, 0.52) == 0.52
+    assert filled_price(choice, 0.53) is None and filled_price(choice, None) is None
