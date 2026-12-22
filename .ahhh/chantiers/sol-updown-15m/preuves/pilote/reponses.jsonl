@@ -1,0 +1,400 @@
+{"id": "R000", "p": 0.625, "action": "ABSTENTION", "raison": "Au-dessus du strike mais tendance 5m/15m baissière, cote juste"}
+{"id": "R001", "p": 0.585, "action": "ABSTENTION", "raison": "Léger rebond BTC, tendance de fond baissière, cote juste"}
+{"id": "R002", "p": 0.29, "action": "ABSTENTION", "raison": "SOL et BTC chutent ensemble, déjà dans la cote"}
+{"id": "R003", "p": 0.84, "action": "ABSTENTION", "raison": "Cassure haussière confirmée par volume BTC, prix déjà cher"}
+{"id": "R004", "p": 0.39, "action": "ABSTENTION", "raison": "Tendance baissière, survente, écart achat-vente trop large"}
+{"id": "R005", "p": 0.31, "action": "ABSTENTION", "raison": "Flux vendeur marqué, avantage inférieur aux frais"}
+{"id": "R006", "p": 0.44, "action": "ABSTENTION", "raison": "Pas de direction nette, cote juste"}
+{"id": "R007", "p": 0.675, "action": "ABSTENTION", "raison": "Élan haussier SOL et BTC, déjà payé"}
+{"id": "R008", "p": 0.485, "action": "ABSTENTION", "raison": "Tendance haussière mais essoufflement 1m, au strike"}
+{"id": "R009", "p": 0.255, "action": "ABSTENTION", "raison": "Chute forte mais survente extrême et acheteurs présents"}
+{"id": "R010", "p": 0.35, "action": "ABSTENTION", "raison": "Tendance baissière, flux vendeur, cote juste"}
+{"id": "R011", "p": 0.635, "action": "ABSTENTION", "raison": "Tendance haussière forte, volatilité élevée, cote juste"}
+{"id": "R012", "p": 0.25, "action": "ABSTENTION", "raison": "Baisse alignée SOL et BTC, cote juste"}
+{"id": "R013", "p": 0.675, "action": "ABSTENTION", "raison": "Rebond dans forte baisse, écart achat-vente large"}
+{"id": "R014", "p": 0.235, "action": "ABSTENTION", "raison": "Faiblesse propre à SOL avec volume, cote juste"}
+{"id": "R015", "p": 0.235, "action": "ABSTENTION", "raison": "Repli récent, flux vendeur, contre tendance haussière"}
+{"id": "R016", "p": 0.695, "action": "ABSTENTION", "raison": "Rebond acheteur après chute, déjà payé"}
+{"id": "R017", "p": 0.63, "action": "ABSTENTION", "raison": "Flux acheteur fort contre tendance baissière, cote juste"}
+{"id": "R018", "p": 0.455, "action": "ABSTENTION", "raison": "Légère tendance haussière, BTC plat, cote juste"}
+{"id": "R019", "p": 0.32, "action": "ABSTENTION", "raison": "Flux acheteur et BTC ferme, avantage trop mince"}
+{"id": "R020", "p": 0.54, "action": "ABSTENTION", "raison": "Au strike, léger biais baissier, aucun avantage"}
+{"id": "R021", "p": 0.35, "action": "DOWN", "raison": "Baisse alignée toutes échelles, flux vendeur, Up surcoté"}
+{"id": "R022", "p": 0.41, "action": "ABSTENTION", "raison": "Baisse 1m, survente légère, cote juste"}
+{"id": "R023", "p": 0.865, "action": "ABSTENTION", "raison": "Cassure haussière avec volume, prix déjà cher"}
+{"id": "R024", "p": 0.505, "action": "ABSTENTION", "raison": "Au strike, signaux contradictoires"}
+{"id": "R025", "p": 0.475, "action": "ABSTENTION", "raison": "Tendance haussière mais consolidation, au strike"}
+{"id": "R026", "p": 0.31, "action": "ABSTENTION", "raison": "Forte tendance baissière, flux vendeur, cote juste"}
+{"id": "R027", "p": 0.66, "action": "ABSTENTION", "raison": "Hausse régulière multi-échelles, cote juste"}
+{"id": "R028", "p": 0.775, "action": "ABSTENTION", "raison": "Rebond net, forte volatilité, cote juste"}
+{"id": "R029", "p": 0.7, "action": "ABSTENTION", "raison": "Rebond de survente extrême, cote juste"}
+{"id": "R030", "p": 0.33, "action": "ABSTENTION", "raison": "Baisse avec volume, avantage inférieur aux frais"}
+{"id": "R031", "p": 0.28, "action": "ABSTENTION", "raison": "Repli dans marché neutre, cote juste"}
+{"id": "R032", "p": 0.26, "action": "ABSTENTION", "raison": "Cassure baissière SOL et BTC, avantage insuffisant"}
+{"id": "R033", "p": 0.47, "action": "ABSTENTION", "raison": "Marché calme, sans direction"}
+{"id": "R034", "p": 0.75, "action": "ABSTENTION", "raison": "Cassure à très gros volume, déjà payée"}
+{"id": "R035", "p": 0.345, "action": "ABSTENTION", "raison": "Repli léger, flux vendeur, avantage nul après frais"}
+{"id": "R036", "p": 0.38, "action": "ABSTENTION", "raison": "Rebond 1m contre forte baisse, cote juste"}
+{"id": "R037", "p": 0.28, "action": "ABSTENTION", "raison": "Élan vendeur contre tendance haussière, cote juste"}
+{"id": "R038", "p": 0.495, "action": "ABSTENTION", "raison": "Tendance SOL forte, BTC fléchit, avantage nul après frais"}
+{"id": "R039", "p": 0.315, "action": "ABSTENTION", "raison": "Forte baisse et flux vendeur, cote juste"}
+{"id": "R040", "p": 0.295, "action": "ABSTENTION", "raison": "Biais baissier modéré, cote juste"}
+{"id": "R041", "p": 0.345, "action": "ABSTENTION", "raison": "Ventes BTC avec volume, cote juste"}
+{"id": "R042", "p": 0.53, "action": "ABSTENTION", "raison": "Neutre, écart achat-vente large"}
+{"id": "R043", "p": 0.37, "action": "ABSTENTION", "raison": "Glissement baissier et flux vendeur, cote juste"}
+{"id": "R044", "p": 0.59, "action": "ABSTENTION", "raison": "Neutre, légèrement au-dessus du strike"}
+{"id": "R045", "p": 0.745, "action": "UP", "raison": "BTC casse avec volume, flux acheteur, Up sous-coté"}
+{"id": "R046", "p": 0.6, "action": "ABSTENTION", "raison": "BTC ferme et flux acheteur, déjà payé"}
+{"id": "R047", "p": 0.73, "action": "ABSTENTION", "raison": "Rebond SOL, BTC plat, cote juste"}
+{"id": "R048", "p": 0.735, "action": "ABSTENTION", "raison": "Élan haussier court terme, déjà payé"}
+{"id": "R049", "p": 0.755, "action": "ABSTENTION", "raison": "Rebond avec flux acheteur, cote juste"}
+{"id": "R050", "p": 0.25, "action": "ABSTENTION", "raison": "SOL faible, BTC stable, cote juste"}
+{"id": "R051", "p": 0.68, "action": "ABSTENTION", "raison": "Flux acheteur modéré, cote juste"}
+{"id": "R052", "p": 0.27, "action": "ABSTENTION", "raison": "Repli dans tendance haussière, avantage trop mince"}
+{"id": "R053", "p": 0.34, "action": "ABSTENTION", "raison": "Biais baissier, faible volatilité, cote juste"}
+{"id": "R054", "p": 0.035, "action": "ABSTENTION", "raison": "Krach à volume extrême, retour très improbable"}
+{"id": "R055", "p": 0.82, "action": "ABSTENTION", "raison": "Élan haussier puissant SOL et BTC, prix cher"}
+{"id": "R056", "p": 0.56, "action": "ABSTENTION", "raison": "Proche du strike, flux acheteur modéré, cote juste"}
+{"id": "R057", "p": 0.38, "action": "ABSTENTION", "raison": "Vente avec volume contre tendance haussière"}
+{"id": "R058", "p": 0.355, "action": "ABSTENTION", "raison": "SOL faible, BTC ferme, avantage nul après frais"}
+{"id": "R059", "p": 0.195, "action": "ABSTENTION", "raison": "Chute soudaine à fort volume, cote juste"}
+{"id": "R060", "p": 0.715, "action": "UP", "raison": "Élan SOL avec volume, Up sous-coté malgré BTC plat"}
+{"id": "R061", "p": 0.48, "action": "ABSTENTION", "raison": "Au strike, écart achat-vente large"}
+{"id": "R062", "p": 0.24, "action": "ABSTENTION", "raison": "Cassure baissière avec volume, cote juste"}
+{"id": "R063", "p": 0.525, "action": "ABSTENTION", "raison": "Marché figé exactement au strike"}
+{"id": "R064", "p": 0.465, "action": "ABSTENTION", "raison": "Au strike, avantage nul après frais"}
+{"id": "R065", "p": 0.62, "action": "ABSTENTION", "raison": "Flux acheteur fort, BTC ferme, cote juste"}
+{"id": "R066", "p": 0.275, "action": "ABSTENTION", "raison": "Retournement vendeur après forte hausse, cote juste"}
+{"id": "R067", "p": 0.265, "action": "ABSTENTION", "raison": "Rejet du sommet, flux vendeur, cote juste"}
+{"id": "R068", "p": 0.21, "action": "ABSTENTION", "raison": "Essoufflement, flux vendeur marqué, cote juste"}
+{"id": "R069", "p": 0.88, "action": "ABSTENTION", "raison": "Cassure SOL et BTC avec volume, déjà payée"}
+{"id": "R070", "p": 0.55, "action": "ABSTENTION", "raison": "Tendance haussière, élan court terme épuisé"}
+{"id": "R071", "p": 0.37, "action": "ABSTENTION", "raison": "Marché neutre, cote juste"}
+{"id": "R072", "p": 0.65, "action": "ABSTENTION", "raison": "Rebond en tendance baissière, flux vendeur récent"}
+{"id": "R073", "p": 0.635, "action": "ABSTENTION", "raison": "Achats récents contre tendance baissière, cote juste"}
+{"id": "R074", "p": 0.315, "action": "ABSTENTION", "raison": "Repli en tendance haussière, avantage insuffisant"}
+{"id": "R075", "p": 0.465, "action": "UP", "raison": "Tendance SOL et BTC haussière, au strike, Up sous-coté"}
+{"id": "R076", "p": 0.76, "action": "ABSTENTION", "raison": "BTC casse avec volume, cote juste"}
+{"id": "R077", "p": 0.325, "action": "ABSTENTION", "raison": "Repli SOL et BTC, cote juste"}
+{"id": "R078", "p": 0.575, "action": "ABSTENTION", "raison": "Légèrement au-dessus du strike, signaux mixtes"}
+{"id": "R079", "p": 0.44, "action": "ABSTENTION", "raison": "Repli 1m dans tendance haussière, cote juste"}
+{"id": "R080", "p": 0.38, "action": "ABSTENTION", "raison": "Tendance baissière forte mais survente et volume de capitulation"}
+{"id": "R081", "p": 0.62, "action": "ABSTENTION", "raison": "Au-dessus du strike, momentum 5m faible, cote juste"}
+{"id": "R082", "p": 0.53, "action": "ABSTENTION", "raison": "Au strike, range calme, aucun avantage"}
+{"id": "R083", "p": 0.57, "action": "ABSTENTION", "raison": "Léger écart positif, 15m haussier, cote juste"}
+{"id": "R084", "p": 0.52, "action": "ABSTENTION", "raison": "Proche du strike, signaux mixtes, BTC fléchit"}
+{"id": "R085", "p": 0.73, "action": "ABSTENTION", "raison": "Tendance haussière, cassure BTC, déjà dans la cote"}
+{"id": "R086", "p": 0.7, "action": "ABSTENTION", "raison": "Rebond acheteur en survente, cote un peu chère"}
+{"id": "R087", "p": 0.435, "action": "ABSTENTION", "raison": "BTC fait de nouveaux bas, SOL déjà survendu"}
+{"id": "R088", "p": 0.71, "action": "ABSTENTION", "raison": "Flux acheteur fort, BTC soutient, cote juste"}
+{"id": "R089", "p": 0.33, "action": "ABSTENTION", "raison": "Sous le strike, volatilité élevée, tendance horaire baissière"}
+{"id": "R090", "p": 0.75, "action": "ABSTENTION", "raison": "Impulsion SOL et BTC, extension 1m, cote juste"}
+{"id": "R091", "p": 0.47, "action": "ABSTENTION", "raison": "Au strike, baissier horaire contre rebond 5m"}
+{"id": "R092", "p": 0.39, "action": "ABSTENTION", "raison": "Forte hausse mais sur-achat et repli en cours"}
+{"id": "R093", "p": 0.48, "action": "ABSTENTION", "raison": "Au strike après hausse, essoufflement léger"}
+{"id": "R094", "p": 0.725, "action": "ABSTENTION", "raison": "Tendance haussière, volume faible, cote un peu chère"}
+{"id": "R095", "p": 0.705, "action": "ABSTENTION", "raison": "SOL monte sans BTC, cote juste"}
+{"id": "R096", "p": 0.62, "action": "ABSTENTION", "raison": "Rebond 1m marqué, horaire baissier, équilibré"}
+{"id": "R097", "p": 0.635, "action": "ABSTENTION", "raison": "Flux acheteur, BTC plat, cote juste"}
+{"id": "R098", "p": 0.54, "action": "ABSTENTION", "raison": "Tendance haussière en consolidation, proche du strike"}
+{"id": "R099", "p": 0.485, "action": "ABSTENTION", "raison": "Au strike, BTC faible, flux vendeur"}
+{"id": "R100", "p": 0.64, "action": "ABSTENTION", "raison": "Tendance forte mais RSI 15m très sur-acheté"}
+{"id": "R101", "p": 0.4, "action": "ABSTENTION", "raison": "Baissier avec BTC, survente 5m, cote juste"}
+{"id": "R102", "p": 0.565, "action": "ABSTENTION", "raison": "Léger écart positif, momentum 1m en baisse"}
+{"id": "R103", "p": 0.56, "action": "ABSTENTION", "raison": "Rebond avec flux acheteur, volatilité élevée"}
+{"id": "R104", "p": 0.595, "action": "ABSTENTION", "raison": "Petit avantage, flux vendeur, écart de cote large"}
+{"id": "R105", "p": 0.38, "action": "ABSTENTION", "raison": "Tendance haussière forte mais repli, écart de cote large"}
+{"id": "R106", "p": 0.585, "action": "ABSTENTION", "raison": "Sursaut SOL, BTC mou, cote juste"}
+{"id": "R107", "p": 0.31, "action": "ABSTENTION", "raison": "BTC décroche, tendance de fond haussière"}
+{"id": "R108", "p": 0.345, "action": "ABSTENTION", "raison": "Sous le strike, BTC faible, volume faible"}
+{"id": "R109", "p": 0.24, "action": "ABSTENTION", "raison": "Cassure baissière à gros volume, rebond possible"}
+{"id": "R110", "p": 0.73, "action": "ABSTENTION", "raison": "SOL monte, BTC ne suit pas, cote chère"}
+{"id": "R111", "p": 0.295, "action": "ABSTENTION", "raison": "Sous le strike, flux vendeur, horaire encore haussier"}
+{"id": "R112", "p": 0.765, "action": "ABSTENTION", "raison": "Marché calme, tendance haussière, cote un peu chère"}
+{"id": "R113", "p": 0.54, "action": "ABSTENTION", "raison": "Forte volatilité, impulsion 15m, retombée 1m"}
+{"id": "R114", "p": 0.59, "action": "ABSTENTION", "raison": "Tendance haussière en pause, cote juste"}
+{"id": "R115", "p": 0.43, "action": "ABSTENTION", "raison": "Flux vendeur, BTC stable, pas d'avantage"}
+{"id": "R116", "p": 0.77, "action": "ABSTENTION", "raison": "Impulsion avec volume confirmée par BTC, cote juste"}
+{"id": "R117", "p": 0.495, "action": "ABSTENTION", "raison": "Au strike, léger biais baissier, survente 1m"}
+{"id": "R118", "p": 0.34, "action": "ABSTENTION", "raison": "Chute de dernière minute, BTC suit, cote juste"}
+{"id": "R119", "p": 0.48, "action": "ABSTENTION", "raison": "Au strike, hausse 15m, BTC ralentit"}
+{"id": "R120", "p": 0.31, "action": "ABSTENTION", "raison": "Sous le strike, flux vendeur, volatilité faible"}
+{"id": "R121", "p": 0.835, "action": "ABSTENTION", "raison": "Fort écart positif, contre tendance horaire"}
+{"id": "R122", "p": 0.235, "action": "ABSTENTION", "raison": "Baisse alignée SOL et BTC, cote juste"}
+{"id": "R123", "p": 0.82, "action": "ABSTENTION", "raison": "Écart de trois sigmas, BTC haussier, cote juste"}
+{"id": "R124", "p": 0.48, "action": "ABSTENTION", "raison": "Au strike, flux vendeur, volatilité élevée"}
+{"id": "R125", "p": 0.37, "action": "ABSTENTION", "raison": "Sous le strike, volume faible, cote juste"}
+{"id": "R126", "p": 0.41, "action": "ABSTENTION", "raison": "Biais baissier léger, flux acheteur récent"}
+{"id": "R127", "p": 0.75, "action": "DOWN", "raison": "Rebond contre forte tendance baissière, Up trop cher"}
+{"id": "R128", "p": 0.345, "action": "ABSTENTION", "raison": "Flux vendeur, repli dans tendance haussière"}
+{"id": "R129", "p": 0.66, "action": "ABSTENTION", "raison": "Rebond 5m soutenu par BTC, cote juste"}
+{"id": "R130", "p": 0.435, "action": "ABSTENTION", "raison": "Sur-achat après envolée, marché anticipe un repli"}
+{"id": "R131", "p": 0.53, "action": "ABSTENTION", "raison": "Survente horaire extrême, rebond fragile, volatilité forte"}
+{"id": "R132", "p": 0.27, "action": "ABSTENTION", "raison": "Flux vendeur avec volume, BTC baissier, cote juste"}
+{"id": "R133", "p": 0.49, "action": "DOWN", "raison": "BTC baissier à court terme, Up légèrement surcoté"}
+{"id": "R134", "p": 0.68, "action": "ABSTENTION", "raison": "Rebond SOL et BTC, horaire baissier"}
+{"id": "R135", "p": 0.52, "action": "ABSTENTION", "raison": "Survente 5m et 15m, stabilisation au strike"}
+{"id": "R136", "p": 0.6, "action": "ABSTENTION", "raison": "Tendance puissante, sur-achat, cote juste"}
+{"id": "R137", "p": 0.51, "action": "ABSTENTION", "raison": "Au strike, rebond de dernière minute, neutre"}
+{"id": "R138", "p": 0.25, "action": "ABSTENTION", "raison": "Repli SOL et BTC, volatilité faible"}
+{"id": "R139", "p": 0.765, "action": "ABSTENTION", "raison": "Hausse alignée avec BTC, cote juste"}
+{"id": "R140", "p": 0.56, "action": "ABSTENTION", "raison": "Flux vendeur sur 5m, BTC stable"}
+{"id": "R141", "p": 0.32, "action": "ABSTENTION", "raison": "Baisse forte, survente extrême, volatilité élevée"}
+{"id": "R142", "p": 0.425, "action": "ABSTENTION", "raison": "Sous le strike, BTC recule, cote juste"}
+{"id": "R143", "p": 0.75, "action": "ABSTENTION", "raison": "Cassure BTC avec volume, déjà dans la cote"}
+{"id": "R144", "p": 0.645, "action": "UP", "raison": "Momentum 5m et BTC alignés, cote sous modèle"}
+{"id": "R145", "p": 0.735, "action": "ABSTENTION", "raison": "SOL surperforme, BTC faible, cote juste"}
+{"id": "R146", "p": 0.24, "action": "ABSTENTION", "raison": "Chute propre à SOL, BTC stable, rattrapage possible"}
+{"id": "R147", "p": 0.255, "action": "ABSTENTION", "raison": "Rechute alignée avec BTC, tendance baissière"}
+{"id": "R148", "p": 0.785, "action": "ABSTENTION", "raison": "Écart de deux sigmas en marché calme"}
+{"id": "R149", "p": 0.455, "action": "ABSTENTION", "raison": "Biais baissier léger, flux vendeur, cote juste"}
+{"id": "R150", "p": 0.425, "action": "ABSTENTION", "raison": "Tendance baissière, survente, cote juste"}
+{"id": "R151", "p": 0.45, "action": "ABSTENTION", "raison": "Repli après envolée, survente 1m, volatilité forte"}
+{"id": "R152", "p": 0.135, "action": "ABSTENTION", "raison": "Fort écart négatif, BTC chute avec volume"}
+{"id": "R153", "p": 0.485, "action": "ABSTENTION", "raison": "Tendance très baissière mais survente, neutre"}
+{"id": "R154", "p": 0.215, "action": "ABSTENTION", "raison": "Repli net sous le strike, flux vendeur"}
+{"id": "R155", "p": 0.895, "action": "ABSTENTION", "raison": "Explosion haussière à gros volume, volatilité accrue"}
+{"id": "R156", "p": 0.35, "action": "ABSTENTION", "raison": "Baissier SOL, BTC neutre, cote juste"}
+{"id": "R157", "p": 0.73, "action": "ABSTENTION", "raison": "Momentum SOL fort, sur-achat 1m, BTC plat"}
+{"id": "R158", "p": 0.25, "action": "ABSTENTION", "raison": "Baisse alignée, survente horaire, cote juste"}
+{"id": "R159", "p": 0.335, "action": "ABSTENTION", "raison": "Repli après rebond, tendance 5m haussière"}
+{"id": "R160", "p": 0.66, "action": "ABSTENTION", "raison": "rebond court terme, tendance de fond baissière, cote juste"}
+{"id": "R161", "p": 0.46, "action": "ABSTENTION", "raison": "léger repli dans tendance haussière, pas d'avantage"}
+{"id": "R162", "p": 0.59, "action": "ABSTENTION", "raison": "faible avance, contexte mou, marché un peu optimiste"}
+{"id": "R163", "p": 0.5, "action": "ABSTENTION", "raison": "au strike, aucun signal net"}
+{"id": "R164", "p": 0.77, "action": "UP", "raison": "cassure BTC avec volume, SOL en retard"}
+{"id": "R165", "p": 0.44, "action": "ABSTENTION", "raison": "flux vendeur léger, tendance 5m positive"}
+{"id": "R166", "p": 0.79, "action": "ABSTENTION", "raison": "cassure BTC haussière, mais déjà dans la cote"}
+{"id": "R167", "p": 0.42, "action": "ABSTENTION", "raison": "tendance baissière forte mais survente"}
+{"id": "R168", "p": 0.51, "action": "ABSTENTION", "raison": "au strike, BTC rebondit légèrement"}
+{"id": "R169", "p": 0.63, "action": "ABSTENTION", "raison": "avance modérée, consolidation haussière, cote juste"}
+{"id": "R170", "p": 0.25, "action": "ABSTENTION", "raison": "cassure baissière en volume, déjà cotée"}
+{"id": "R171", "p": 0.81, "action": "ABSTENTION", "raison": "grosse avance, momentum fort, cote juste"}
+{"id": "R172", "p": 0.63, "action": "ABSTENTION", "raison": "tendance haussière, flux vendeur récent, cote juste"}
+{"id": "R173", "p": 0.64, "action": "ABSTENTION", "raison": "avance faible, BTC mou, marché légèrement haut"}
+{"id": "R174", "p": 0.59, "action": "ABSTENTION", "raison": "petite avance, marché un peu optimiste"}
+{"id": "R175", "p": 0.52, "action": "ABSTENTION", "raison": "au strike, fond haussier, court terme mou"}
+{"id": "R176", "p": 0.45, "action": "ABSTENTION", "raison": "BTC glisse, SOL proche du strike"}
+{"id": "R177", "p": 0.88, "action": "UP", "raison": "explosion BTC +93pb, SOL en retard, volume 5x"}
+{"id": "R178", "p": 0.43, "action": "ABSTENTION", "raison": "momentum baissier court, écart faible"}
+{"id": "R179", "p": 0.68, "action": "ABSTENTION", "raison": "momentum haussier mais cote déjà élevée"}
+{"id": "R180", "p": 0.45, "action": "ABSTENTION", "raison": "stabilisation courte, fond baissier"}
+{"id": "R181", "p": 0.66, "action": "ABSTENTION", "raison": "avance mais repli dernière minute, cote juste"}
+{"id": "R182", "p": 0.38, "action": "ABSTENTION", "raison": "volatilité très faible, léger retard"}
+{"id": "R183", "p": 0.64, "action": "ABSTENTION", "raison": "flux acheteur, avance modeste, cote juste"}
+{"id": "R184", "p": 0.8, "action": "ABSTENTION", "raison": "tendance haussière forte, cote juste"}
+{"id": "R185", "p": 0.28, "action": "DOWN", "raison": "BTC chute 36pb en volume, SOL en retard"}
+{"id": "R186", "p": 0.33, "action": "ABSTENTION", "raison": "flux vendeur, modèle plus haut que marché"}
+{"id": "R187", "p": 0.64, "action": "UP", "raison": "BTC bondit en volume, SOL n'a pas suivi"}
+{"id": "R188", "p": 0.32, "action": "ABSTENTION", "raison": "retombée après pic, volatilité modérée"}
+{"id": "R189", "p": 0.53, "action": "ABSTENTION", "raison": "au strike, BTC rebondit, SOL faible"}
+{"id": "R190", "p": 0.48, "action": "ABSTENTION", "raison": "krach, volatilité énorme, pile ou face"}
+{"id": "R191", "p": 0.6, "action": "ABSTENTION", "raison": "volatilité faible, avance réelle, avantage trop mince"}
+{"id": "R192", "p": 0.51, "action": "ABSTENTION", "raison": "au strike, signaux contradictoires"}
+{"id": "R193", "p": 0.79, "action": "ABSTENTION", "raison": "fort momentum haussier, cote juste"}
+{"id": "R194", "p": 0.41, "action": "ABSTENTION", "raison": "léger retard, marché plat"}
+{"id": "R195", "p": 0.28, "action": "ABSTENTION", "raison": "flux vendeur, retard, cote juste"}
+{"id": "R196", "p": 0.78, "action": "ABSTENTION", "raison": "avance solide, volatilité faible, écart de cote large"}
+{"id": "R197", "p": 0.5, "action": "ABSTENTION", "raison": "au strike, marché endormi"}
+{"id": "R198", "p": 0.7, "action": "ABSTENTION", "raison": "rebond de capitulation, volatilité extrême, cote haute"}
+{"id": "R199", "p": 0.76, "action": "ABSTENTION", "raison": "bonne avance mais BTC mou"}
+{"id": "R200", "p": 0.33, "action": "ABSTENTION", "raison": "repli court dans rebond, cote juste"}
+{"id": "R201", "p": 0.31, "action": "ABSTENTION", "raison": "retard modéré, BTC stable, léger excès baissier"}
+{"id": "R202", "p": 0.07, "action": "ABSTENTION", "raison": "chute propre à SOL en gros volume"}
+{"id": "R203", "p": 0.6, "action": "ABSTENTION", "raison": "petite avance, BTC positif, cote juste"}
+{"id": "R204", "p": 0.52, "action": "ABSTENTION", "raison": "proche du strike, BTC recule"}
+{"id": "R205", "p": 0.39, "action": "ABSTENTION", "raison": "BTC ferme mais SOL faible"}
+{"id": "R206", "p": 0.4, "action": "ABSTENTION", "raison": "léger retard, BTC un peu mou"}
+{"id": "R207", "p": 0.35, "action": "ABSTENTION", "raison": "retard, fond haussier, cote juste"}
+{"id": "R208", "p": 0.48, "action": "ABSTENTION", "raison": "momentum haussier, quasi au strike"}
+{"id": "R209", "p": 0.45, "action": "ABSTENTION", "raison": "chute rapide, survente, marché attend rebond"}
+{"id": "R210", "p": 0.19, "action": "ABSTENTION", "raison": "BTC et SOL baissent, flux vendeur, déjà coté"}
+{"id": "R211", "p": 0.37, "action": "ABSTENTION", "raison": "tendance baissière extrême, survente, cote juste"}
+{"id": "R212", "p": 0.77, "action": "ABSTENTION", "raison": "avance nette, BTC en hausse, cote juste"}
+{"id": "R213", "p": 0.75, "action": "ABSTENTION", "raison": "avance nette, volatilité faible, cote juste"}
+{"id": "R214", "p": 0.66, "action": "ABSTENTION", "raison": "BTC faible, marché un peu optimiste"}
+{"id": "R215", "p": 0.7, "action": "ABSTENTION", "raison": "flux acheteur mais BTC se retourne"}
+{"id": "R216", "p": 0.54, "action": "ABSTENTION", "raison": "chute récente contre rebond naissant"}
+{"id": "R217", "p": 0.56, "action": "ABSTENTION", "raison": "BTC ferme, SOL traîne, petite avance"}
+{"id": "R218", "p": 0.53, "action": "ABSTENTION", "raison": "flux vendeur, rebond dernière minute, neutre"}
+{"id": "R219", "p": 0.37, "action": "ABSTENTION", "raison": "tendance baissière et survente, cote juste"}
+{"id": "R220", "p": 0.29, "action": "ABSTENTION", "raison": "repli, BTC baissier, cote juste"}
+{"id": "R221", "p": 0.42, "action": "ABSTENTION", "raison": "léger retard, BTC stable"}
+{"id": "R222", "p": 0.64, "action": "ABSTENTION", "raison": "rebond après mèche, flux vendeur"}
+{"id": "R223", "p": 0.53, "action": "UP", "raison": "forte tendance BTC, SOL en retard au strike"}
+{"id": "R224", "p": 0.67, "action": "ABSTENTION", "raison": "volatilité très faible, avance, cote juste"}
+{"id": "R225", "p": 0.66, "action": "ABSTENTION", "raison": "rebond puissant mais rejet dernière minute"}
+{"id": "R226", "p": 0.65, "action": "ABSTENTION", "raison": "avance modeste, marché calme"}
+{"id": "R227", "p": 0.78, "action": "ABSTENTION", "raison": "bonne avance, flux vendeur, cote pleine"}
+{"id": "R228", "p": 0.32, "action": "ABSTENTION", "raison": "BTC recule fort, tendance baissière"}
+{"id": "R229", "p": 0.3, "action": "ABSTENTION", "raison": "retard, SOL faible, cote juste"}
+{"id": "R230", "p": 0.64, "action": "ABSTENTION", "raison": "momentum haussier SOL et BTC, cote juste"}
+{"id": "R231", "p": 0.44, "action": "ABSTENTION", "raison": "tendance baissière, flux vendeur, écart faible"}
+{"id": "R232", "p": 0.66, "action": "ABSTENTION", "raison": "bond récent, BTC neutre, cote juste"}
+{"id": "R233", "p": 0.52, "action": "ABSTENTION", "raison": "au strike, signaux mixtes"}
+{"id": "R234", "p": 0.51, "action": "ABSTENTION", "raison": "au strike, léger momentum positif"}
+{"id": "R235", "p": 0.24, "action": "ABSTENTION", "raison": "vente en volume, BTC baisse, déjà coté"}
+{"id": "R236", "p": 0.61, "action": "ABSTENTION", "raison": "petite avance, faible volatilité, flux acheteur"}
+{"id": "R237", "p": 0.53, "action": "ABSTENTION", "raison": "proche du strike, marché calme"}
+{"id": "R238", "p": 0.65, "action": "ABSTENTION", "raison": "flux acheteur, BTC rebondit, cote juste"}
+{"id": "R239", "p": 0.74, "action": "ABSTENTION", "raison": "cassure en volume mais surachat"}
+{"id": "R240", "p": 0.77, "action": "ABSTENTION", "raison": "Avance nette mais flux vendeur, cote déjà chère"}
+{"id": "R241", "p": 0.37, "action": "ABSTENTION", "raison": "Repli 1m contre tendance 15m haussière, cote juste"}
+{"id": "R242", "p": 0.74, "action": "DOWN", "raison": "Tendance baissière 15m/60m, forte volatilité, Up trop cher"}
+{"id": "R243", "p": 0.69, "action": "ABSTENTION", "raison": "Rebond 1m soutenu, volatilité forte, cote juste"}
+{"id": "R244", "p": 0.49, "action": "ABSTENTION", "raison": "Prix au strike, aucun signal net"}
+{"id": "R245", "p": 0.73, "action": "ABSTENTION", "raison": "Cassure avec volume acheteur, déjà dans la cote"}
+{"id": "R246", "p": 0.2, "action": "ABSTENTION", "raison": "Chute sous strike, tendance baissière, cote juste"}
+{"id": "R247", "p": 0.65, "action": "ABSTENTION", "raison": "Rebond dans forte baisse, volatilité élevée"}
+{"id": "R248", "p": 0.33, "action": "ABSTENTION", "raison": "Momentum baissier modéré, cote alignée"}
+{"id": "R249", "p": 0.52, "action": "ABSTENTION", "raison": "Prix au strike, marché calme, écart de cote large"}
+{"id": "R250", "p": 0.65, "action": "ABSTENTION", "raison": "Tendance haussière forte, cote déjà alignée"}
+{"id": "R251", "p": 0.5, "action": "ABSTENTION", "raison": "Marché plat, pile ou face"}
+{"id": "R252", "p": 0.6, "action": "ABSTENTION", "raison": "Momentum court haussier, fond baissier, cote juste"}
+{"id": "R253", "p": 0.56, "action": "ABSTENTION", "raison": "Tendance haussière forte mais volatilité élevée"}
+{"id": "R254", "p": 0.53, "action": "ABSTENTION", "raison": "Prix au strike, fond baissier, BTC ferme"}
+{"id": "R255", "p": 0.66, "action": "ABSTENTION", "raison": "Poussée 1m avec volume, volatilité très forte"}
+{"id": "R256", "p": 0.52, "action": "ABSTENTION", "raison": "BTC accélère, SOL en retard, avantage trop mince"}
+{"id": "R257", "p": 0.55, "action": "ABSTENTION", "raison": "Légère avance, tendance baissière, cote juste"}
+{"id": "R258", "p": 0.4, "action": "ABSTENTION", "raison": "Flux vendeur, léger retard sous strike"}
+{"id": "R259", "p": 0.08, "action": "ABSTENTION", "raison": "Effondrement avec volume, 70 pb sous strike"}
+{"id": "R260", "p": 0.76, "action": "UP", "raison": "Tendances haussières alignées, volume, cote sous le modèle"}
+{"id": "R261", "p": 0.49, "action": "ABSTENTION", "raison": "Prix au strike, signaux contradictoires"}
+{"id": "R262", "p": 0.74, "action": "ABSTENTION", "raison": "Cassure SOL avec volume, BTC ne confirme pas"}
+{"id": "R263", "p": 0.77, "action": "ABSTENTION", "raison": "Avance et tendance haussières, cote juste"}
+{"id": "R264", "p": 0.41, "action": "UP", "raison": "BTC bondit avec volume, SOL en retard, cote basse"}
+{"id": "R265", "p": 0.59, "action": "ABSTENTION", "raison": "BTC haussier, SOL hésite, flux vendeur"}
+{"id": "R266", "p": 0.17, "action": "ABSTENTION", "raison": "Chute avec flux vendeur, survente, cote juste"}
+{"id": "R267", "p": 0.43, "action": "ABSTENTION", "raison": "Léger retard, fond haussier, avantage insuffisant"}
+{"id": "R268", "p": 0.23, "action": "ABSTENTION", "raison": "Repli après pic, tendance haussière, cote correcte"}
+{"id": "R269", "p": 0.43, "action": "ABSTENTION", "raison": "Léger retard, biais baissier, cote juste"}
+{"id": "R270", "p": 0.17, "action": "ABSTENTION", "raison": "Chute brutale SOL et BTC avec volume"}
+{"id": "R271", "p": 0.6, "action": "ABSTENTION", "raison": "Petite avance, faible volatilité, écart de cote large"}
+{"id": "R272", "p": 0.22, "action": "ABSTENTION", "raison": "Repli marqué après rallye, volatilité forte"}
+{"id": "R273", "p": 0.57, "action": "ABSTENTION", "raison": "Tendance haussière régulière, cote déjà alignée"}
+{"id": "R274", "p": 0.44, "action": "ABSTENTION", "raison": "Flux acheteur mais fond baissier, cote juste"}
+{"id": "R275", "p": 0.49, "action": "ABSTENTION", "raison": "Prix au strike, tendance haussière essoufflée"}
+{"id": "R276", "p": 0.47, "action": "ABSTENTION", "raison": "Léger retard, flux acheteur, BTC ferme"}
+{"id": "R277", "p": 0.71, "action": "ABSTENTION", "raison": "Avance 50 pb, volatilité énorme, cote juste"}
+{"id": "R278", "p": 0.75, "action": "ABSTENTION", "raison": "Rebond fort SOL et BTC, cote presque juste"}
+{"id": "R279", "p": 0.7, "action": "ABSTENTION", "raison": "Avance correcte, momentum mitigé, cote un peu chère"}
+{"id": "R280", "p": 0.17, "action": "ABSTENTION", "raison": "Chute SOL et BTC, flux vendeur"}
+{"id": "R281", "p": 0.72, "action": "ABSTENTION", "raison": "Cassure haussière avec volume, étirée, cote juste"}
+{"id": "R282", "p": 0.53, "action": "ABSTENTION", "raison": "Forte tendance haussière mais surachat, flux vendeur"}
+{"id": "R283", "p": 0.21, "action": "ABSTENTION", "raison": "Retard de 28 pb, sans signal de rebond"}
+{"id": "R284", "p": 0.8, "action": "ABSTENTION", "raison": "Forte avance et flux acheteur, BTC neutre"}
+{"id": "R285", "p": 0.75, "action": "ABSTENTION", "raison": "Avance avec volume, BTC confirme, cote juste"}
+{"id": "R286", "p": 0.6, "action": "ABSTENTION", "raison": "Momentum court haussier, fond neutre"}
+{"id": "R287", "p": 0.4, "action": "ABSTENTION", "raison": "Fond baissier, BTC se stabilise, avantage mince"}
+{"id": "R288", "p": 0.27, "action": "ABSTENTION", "raison": "Baisse SOL et BTC, flux vendeur, cote juste"}
+{"id": "R289", "p": 0.24, "action": "ABSTENTION", "raison": "Tendance baissière et flux vendeur, cote juste"}
+{"id": "R290", "p": 0.55, "action": "ABSTENTION", "raison": "Survente et BTC rebondit, volatilité forte"}
+{"id": "R291", "p": 0.8, "action": "UP", "raison": "Élan fort SOL et BTC avec volume, cote basse"}
+{"id": "R292", "p": 0.2, "action": "ABSTENTION", "raison": "Repli de 35 pb malgré fond haussier"}
+{"id": "R293", "p": 0.37, "action": "ABSTENTION", "raison": "Rebond rejeté, flux vendeur, BTC ferme"}
+{"id": "R294", "p": 0.65, "action": "ABSTENTION", "raison": "Rebond brusque avec volume contre tendance baissière"}
+{"id": "R295", "p": 0.36, "action": "ABSTENTION", "raison": "Tendance baissière, survente, cote juste"}
+{"id": "R296", "p": 0.75, "action": "ABSTENTION", "raison": "Saut acheteur récent, faible volatilité, cote juste"}
+{"id": "R297", "p": 0.26, "action": "ABSTENTION", "raison": "Retard significatif en faible volatilité, BTC ferme"}
+{"id": "R298", "p": 0.23, "action": "ABSTENTION", "raison": "Repli sous strike, volume faible, fond baissier"}
+{"id": "R299", "p": 0.65, "action": "ABSTENTION", "raison": "Montée régulière SOL et BTC, avantage mince"}
+{"id": "R300", "p": 0.49, "action": "ABSTENTION", "raison": "Prix au strike, signaux neutres"}
+{"id": "R301", "p": 0.46, "action": "ABSTENTION", "raison": "Marché plat, léger retard"}
+{"id": "R302", "p": 0.68, "action": "ABSTENTION", "raison": "Rebond avec flux acheteur, fond baissier"}
+{"id": "R303", "p": 0.57, "action": "ABSTENTION", "raison": "BTC décroche avec volume, SOL encore au-dessus"}
+{"id": "R304", "p": 0.64, "action": "ABSTENTION", "raison": "Rebond de survente, tendance très baissière, cote chère"}
+{"id": "R305", "p": 0.38, "action": "ABSTENTION", "raison": "Retard modéré, rebond immédiat, cote juste"}
+{"id": "R306", "p": 0.59, "action": "ABSTENTION", "raison": "Petite avance, fond court baissier"}
+{"id": "R307", "p": 0.38, "action": "ABSTENTION", "raison": "Momentum baissier SOL, BTC neutre"}
+{"id": "R308", "p": 0.24, "action": "ABSTENTION", "raison": "SOL faible malgré BTC ferme, cote juste"}
+{"id": "R309", "p": 0.24, "action": "ABSTENTION", "raison": "Repli sous strike, fond haussier, cote juste"}
+{"id": "R310", "p": 0.68, "action": "ABSTENTION", "raison": "BTC haussier et flux acheteur, cote alignée"}
+{"id": "R311", "p": 0.46, "action": "ABSTENTION", "raison": "Léger retard, biais baissier, cote juste"}
+{"id": "R312", "p": 0.72, "action": "ABSTENTION", "raison": "Rebond vigoureux, BTC suit, cote juste"}
+{"id": "R313", "p": 0.59, "action": "ABSTENTION", "raison": "Tendance haussière forte, BTC s'essouffle"}
+{"id": "R314", "p": 0.59, "action": "ABSTENTION", "raison": "Rebond acheteur contre fond baissier, écart large"}
+{"id": "R315", "p": 0.54, "action": "ABSTENTION", "raison": "Petite avance, marché sans direction"}
+{"id": "R316", "p": 0.6, "action": "ABSTENTION", "raison": "Légère avance, tendance haussière, cote juste"}
+{"id": "R317", "p": 0.67, "action": "ABSTENTION", "raison": "Momentum haussier avec BTC, cote un peu chère"}
+{"id": "R318", "p": 0.21, "action": "ABSTENTION", "raison": "Baisse continue SOL, BTC neutre, cote juste"}
+{"id": "R319", "p": 0.52, "action": "ABSTENTION", "raison": "Prix au strike, flux vendeur, écart large"}
+{"id": "R320", "p": 0.67, "action": "ABSTENTION", "raison": "Rebond court en cours, cote déjà correcte"}
+{"id": "R321", "p": 0.28, "action": "ABSTENTION", "raison": "Repli sous strike, tendance de fond haussière, cote juste"}
+{"id": "R322", "p": 0.52, "action": "ABSTENTION", "raison": "Au strike, BTC mou, aucun avantage"}
+{"id": "R323", "p": 0.31, "action": "ABSTENTION", "raison": "SOL faible mais BTC solide, cote juste"}
+{"id": "R324", "p": 0.46, "action": "ABSTENTION", "raison": "Proche du strike, signaux mixtes"}
+{"id": "R325", "p": 0.38, "action": "ABSTENTION", "raison": "Chute forte mais survente, cote équilibrée"}
+{"id": "R326", "p": 0.27, "action": "UP", "raison": "Tendance haussière forte, BTC au plus haut, cote basse"}
+{"id": "R327", "p": 0.53, "action": "ABSTENTION", "raison": "Momentum haussier déjà étendu, écart de cote large"}
+{"id": "R328", "p": 0.37, "action": "ABSTENTION", "raison": "Repli modéré, tendance de fond baissière"}
+{"id": "R329", "p": 0.78, "action": "ABSTENTION", "raison": "Cassure haussière avec BTC, déjà dans la cote"}
+{"id": "R330", "p": 0.39, "action": "ABSTENTION", "raison": "Flux vendeur court, écart faible, pas d'avantage net"}
+{"id": "R331", "p": 0.56, "action": "ABSTENTION", "raison": "Tendance haussière tous horizons, avantage trop mince"}
+{"id": "R332", "p": 0.72, "action": "ABSTENTION", "raison": "Rebond au-dessus du strike, cote un peu haute"}
+{"id": "R333", "p": 0.45, "action": "ABSTENTION", "raison": "Volatilité énorme, écart négligeable, léger biais baissier"}
+{"id": "R334", "p": 0.39, "action": "ABSTENTION", "raison": "Glissement court terme, cote juste"}
+{"id": "R335", "p": 0.39, "action": "ABSTENTION", "raison": "Flux vendeur SOL, BTC stable, cote juste"}
+{"id": "R336", "p": 0.46, "action": "ABSTENTION", "raison": "Repli dans tendance haussière, avantage insuffisant"}
+{"id": "R337", "p": 0.72, "action": "ABSTENTION", "raison": "Impulsion haussière confirmée BTC, cote juste"}
+{"id": "R338", "p": 0.51, "action": "ABSTENTION", "raison": "Pile au strike, rebond contre tendance baissière"}
+{"id": "R339", "p": 0.41, "action": "ABSTENTION", "raison": "Écart faible, flux vendeur, avantage mince"}
+{"id": "R340", "p": 0.54, "action": "ABSTENTION", "raison": "Marché calme au strike, cote juste"}
+{"id": "R341", "p": 0.66, "action": "ABSTENTION", "raison": "SOL au-dessus, BTC neutre, cote juste"}
+{"id": "R342", "p": 0.59, "action": "ABSTENTION", "raison": "Petit écart, tendance courte baissière, cote un peu haute"}
+{"id": "R343", "p": 0.65, "action": "DOWN", "raison": "BTC au plus bas, tendance baissière, cote trop haute"}
+{"id": "R344", "p": 0.58, "action": "ABSTENTION", "raison": "Volatilité extrême après impulsion, cote juste"}
+{"id": "R345", "p": 0.645, "action": "UP", "raison": "Momentum SOL et BTC alignés, cote sous modèle"}
+{"id": "R346", "p": 0.33, "action": "ABSTENTION", "raison": "Baisse courte, tendance baissière, cote juste"}
+{"id": "R347", "p": 0.57, "action": "ABSTENTION", "raison": "Écart infime, flux vendeur, cote un peu haute"}
+{"id": "R348", "p": 0.63, "action": "ABSTENTION", "raison": "Rebond étiré au-dessus des bandes, cote juste"}
+{"id": "R349", "p": 0.33, "action": "ABSTENTION", "raison": "Tendance haussière mais grosse bougie vendeuse"}
+{"id": "R350", "p": 0.53, "action": "ABSTENTION", "raison": "Au strike, rebond timide après baisse"}
+{"id": "R351", "p": 0.34, "action": "ABSTENTION", "raison": "BTC décroche, SOL suit, cote juste"}
+{"id": "R352", "p": 0.56, "action": "ABSTENTION", "raison": "Écart nul, marché calme, cote un peu haute"}
+{"id": "R353", "p": 0.53, "action": "DOWN", "raison": "BTC et SOL baissiers, écart minime, cote haute"}
+{"id": "R354", "p": 0.41, "action": "ABSTENTION", "raison": "Rebond court contre tendance lourde, avantage mince"}
+{"id": "R355", "p": 0.52, "action": "ABSTENTION", "raison": "BTC casse à la hausse, SOL en retard"}
+{"id": "R356", "p": 0.08, "action": "ABSTENTION", "raison": "Chute brutale à fort volume, faible volatilité"}
+{"id": "R357", "p": 0.45, "action": "ABSTENTION", "raison": "Momentum court haussier, avantage mangé par les frais"}
+{"id": "R358", "p": 0.29, "action": "ABSTENTION", "raison": "Glissement SOL, BTC inerte, cote juste"}
+{"id": "R359", "p": 0.57, "action": "ABSTENTION", "raison": "BTC pousse, flux acheteur, cote déjà ajustée"}
+{"id": "R360", "p": 0.275, "action": "ABSTENTION", "raison": "Chute à fort volume, rebond possible, avantage mince"}
+{"id": "R361", "p": 0.37, "action": "ABSTENTION", "raison": "Repli court après hausse, cote juste"}
+{"id": "R362", "p": 0.43, "action": "UP", "raison": "Tendance haussière forte, écart faible, cote basse"}
+{"id": "R363", "p": 0.36, "action": "ABSTENTION", "raison": "Tendance baissière, BTC se stabilise, cote juste"}
+{"id": "R364", "p": 0.67, "action": "ABSTENTION", "raison": "Rebond avec BTC, fond baissier, cote juste"}
+{"id": "R365", "p": 0.53, "action": "ABSTENTION", "raison": "Au strike après chute, signaux partagés"}
+{"id": "R366", "p": 0.59, "action": "ABSTENTION", "raison": "Léger avantage, flux récent vendeur, cote juste"}
+{"id": "R367", "p": 0.3, "action": "ABSTENTION", "raison": "Sous strike, tendance baissière, survente horaire"}
+{"id": "R368", "p": 0.65, "action": "ABSTENTION", "raison": "Rebond après chute, momentum fragile"}
+{"id": "R369", "p": 0.3, "action": "ABSTENTION", "raison": "Tendance haussière mais BTC se replie"}
+{"id": "R370", "p": 0.78, "action": "ABSTENTION", "raison": "Fort écart positif, tendance de fond baissière"}
+{"id": "R371", "p": 0.38, "action": "ABSTENTION", "raison": "Écart modéré sous strike, BTC neutre"}
+{"id": "R372", "p": 0.58, "action": "ABSTENTION", "raison": "Consolidation haute, flux vendeur, cote juste"}
+{"id": "R373", "p": 0.2, "action": "ABSTENTION", "raison": "Cassure courte baissière, cote juste"}
+{"id": "R374", "p": 0.44, "action": "ABSTENTION", "raison": "BTC fort, SOL rend sa hausse, écart de cote large"}
+{"id": "R375", "p": 0.26, "action": "ABSTENTION", "raison": "Nettement sous strike, volatilité faible, cote juste"}
+{"id": "R376", "p": 0.46, "action": "ABSTENTION", "raison": "Proche du strike, léger biais baissier"}
+{"id": "R377", "p": 0.31, "action": "ABSTENTION", "raison": "Sous strike, volatilité moyenne, avantage mince"}
+{"id": "R378", "p": 0.24, "action": "ABSTENTION", "raison": "Tendance très baissière, volatilité forte, cote juste"}
+{"id": "R379", "p": 0.27, "action": "ABSTENTION", "raison": "Repli SOL et BTC, avantage insuffisant"}
+{"id": "R380", "p": 0.74, "action": "ABSTENTION", "raison": "Impulsion haussière alignée BTC, frais annulent l'avantage"}
+{"id": "R381", "p": 0.48, "action": "ABSTENTION", "raison": "Au strike, tendance baissière, survente"}
+{"id": "R382", "p": 0.22, "action": "ABSTENTION", "raison": "Tendance baissière alignée, cote juste"}
+{"id": "R383", "p": 0.22, "action": "ABSTENTION", "raison": "Cassure baissière avec BTC, cote juste"}
+{"id": "R384", "p": 0.54, "action": "ABSTENTION", "raison": "Tendance haussière BTC, écart faible, cote juste"}
+{"id": "R385", "p": 0.63, "action": "ABSTENTION", "raison": "Tendance haussière tous horizons, avantage trop mince"}
+{"id": "R386", "p": 0.4, "action": "DOWN", "raison": "SOL plus faible que BTC, forte tendance baissière"}
+{"id": "R387", "p": 0.66, "action": "ABSTENTION", "raison": "Petit rebond au-dessus du strike, cote juste"}
+{"id": "R388", "p": 0.65, "action": "ABSTENTION", "raison": "Dernier saut acheteur, volume faible, cote un peu haute"}
+{"id": "R389", "p": 0.5, "action": "ABSTENTION", "raison": "Pile au strike, aucun signal net"}
+{"id": "R390", "p": 0.33, "action": "ABSTENTION", "raison": "Tendance SOL très baissière, avantage mince"}
+{"id": "R391", "p": 0.41, "action": "ABSTENTION", "raison": "Repli court dans contexte neutre, cote juste"}
+{"id": "R392", "p": 0.28, "action": "ABSTENTION", "raison": "Baisse SOL et BTC avec volume, cote juste"}
+{"id": "R393", "p": 0.4, "action": "ABSTENTION", "raison": "Vente soudaine, BTC ferme, cote juste"}
+{"id": "R394", "p": 0.37, "action": "ABSTENTION", "raison": "BTC haussier, flux SOL vendeur, avantage mince"}
+{"id": "R395", "p": 0.21, "action": "ABSTENTION", "raison": "Chute alignée à fort volume, cote juste"}
+{"id": "R396", "p": 0.69, "action": "ABSTENTION", "raison": "Au-dessus du strike, écart de cote trop large"}
+{"id": "R397", "p": 0.38, "action": "ABSTENTION", "raison": "Écart modéré, tendance baissière, cote large"}
+{"id": "R398", "p": 0.42, "action": "ABSTENTION", "raison": "Tendance baissière mais survente, avantage nul"}
+{"id": "R399", "p": 0.67, "action": "ABSTENTION", "raison": "Rebond avec flux acheteur, fond baissier, cote juste"}

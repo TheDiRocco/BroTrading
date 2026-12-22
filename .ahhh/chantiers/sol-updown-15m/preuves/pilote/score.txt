@@ -1,0 +1,9 @@
+marché        Brier 0.2270 log-loss 0.6437 bonnes directions 0.610
+juste valeur  Brier 0.2252 log-loss 0.6389 bonnes directions 0.613
+LLM           Brier 0.2264 log-loss 0.6420 bonnes directions 0.610
+gain Brier du LLM sur le marché : +6.3e-4 ± 8.1
+écart moyen |LLM - marché| = 0.013, max 0.055
+quand le LLM s'écarte d'au moins 1 point : n = 225 ; l'issue va dans son sens, au-delà du prix : +4.80 points ± 3.17
+régression : poids prix, écart LLM [[0.87 1.36]]
+actions : n=22 gagnées 11 net -5.0c par contrat ± 9.9 (frais 0.02, délai 20 s)
+actions : n=22 gagnées 11 net -6.1c par contrat ± 9.9 (frais 0.07, délai 20 s)

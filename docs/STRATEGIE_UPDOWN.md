@@ -1,0 +1,81 @@
+# Stratégie « SOL Up ou Down, 15 minutes »
+
+**Pour** : toi, avant de risquer un dollar. **Statut** : définie avant le code, le 2026-12-22, à partir de données réelles.
+**En une phrase** : le bot demande au LLM une probabilité à chaque tour, ne mise que si cette probabilité bat le prix **frais compris**, commence en papier, et ne passe en réel qu'une fois l'avantage **prouvé**.
+
+## 1. Ce que tu achètes
+
+- Un tour dure 15 minutes (:00, :15, :30, :45). « Up » paie 1 $ si la moyenne du prix SOL/USD de Chainlink sur les **60 dernières secondes** est supérieure ou égale à la même moyenne prise juste avant le début du tour (le « prix à battre »). Sinon « Down » paie 1 $.
+- Le prix d'un contrat est une probabilité : 0,60 $ veut dire « le marché donne 60 % de chances ».
+- Vérifié sur 12 263 tours réels : cette règle redonne la vraie issue dans 99,76 % des cas (`etude/e03_alignement.py`).
+
+## 2. Ce que disent les données
+
+Source : 12 743 tours SOL réels, du 1er août au 21 décembre 2026, avec les vrais carnets, Binance et Chainlink (keydata.shop, CC BY 4.0). Les règles sont réglées sur août à octobre, puis jugées sur novembre et décembre, jamais vus.
+
+| Question | Réponse mesurée |
+|---|---|
+| Le prix du marché est-il juste ? | Oui, à 1 à 3 points près. À chaque instant du tour, il prévoit mieux que notre juste valeur, qu'un modèle statistique à 12 variables, et que leur mélange avec lui |
+| Une règle simple gagne-t-elle ? | Non. Sur 40 règles (valeur, favori, outsider, tendance, retournement, BTC en avance), **aucune** n'est gagnante sur les deux périodes, frais et 20 s de délai compris. Perte moyenne : 1 à 4 centimes par contrat |
+| Et sans frais ni délai ? | Au mieux +0,6 à +0,9 centime, non significatif |
+| Un effet réel, même petit ? | Peut-être un **retour à la moyenne** après un mouvement d'une heure : −0,9 centime en août-octobre, +2,4 en novembre-décembre. Non prouvé, à suivre |
+| Un LLM qui lit les indicateurs ? | Pilote à l'aveugle sur 400 tours : **à égalité avec le marché** (Brier 0,2264 contre 0,2270, écart non significatif). Quand il s'écarte du prix, l'issue va dans son sens de 4,8 points ± 3,2 : encourageant, pas prouvé. Ses 22 prises de position ont perdu 5 centimes en moyenne (± 10) |
+| La liquidité ? | 5 $ sont servis dans plus de 99,9 % des tours ; 25 $ dans 90 % |
+| La vitesse ? | En 10 secondes, le prix bouge de ± 5 centimes (écart type). Une réponse de LLM vieillit vite |
+
+**Conclusion honnête.** Miser aujourd'hui en réel serait un pari à espérance négative. La seule piste non réfutée est ton idée, un LLM qui ajuste le prix du marché, et elle se **mesure** avant de se financer.
+
+## 3. La règle de décision
+
+Une seule décision par tour, 2 minutes après le début.
+
+1. **Prix du marché** `p_m` : milieu entre achat et vente du côté Up. C'est le point de départ, car c'est le meilleur prévisionniste connu.
+2. **Juste valeur** `p_v` : formule qui tient compte de la moyenne de 60 s, de la volatilité récente et du temps restant. Donnée au LLM comme repère.
+3. **LLM** : reçoit l'instantané complet (§4) et rend `p_l`, sa probabilité de Up, sa confiance et ses raisons, dans un format strict.
+4. **Probabilité retenue** : `p = p_m + borne(p_l − p_m, ± 6 points)`. Le LLM corrige le marché, il ne le remplace pas.
+5. **Avantage net** du côté choisi : `p − prix demandé − frais − 1 point de marge`.
+6. **Mise** si l'avantage net est positif, si les données sont fraîches et si aucune limite n'est atteinte. Sinon, **abstention**, la réponse normale : environ 19 tours sur 20 dans le pilote.
+7. **Dernier contrôle** juste avant l'envoi : le prix demandé est relu ; s'il a mangé l'avantage pendant que le LLM réfléchissait, rien ne part.
+8. Le contrat est gardé jusqu'au règlement : revendre coûterait une seconde fois l'écart et les frais.
+
+**Mise** : fixe, 5 $ (le minimum de Jupiter). Pas de mise progressive : elle n'a de sens qu'avec un avantage prouvé.
+
+## 4. Ce que le LLM reçoit
+
+- **Le tour** : temps écoulé et restant, écart au prix à battre en points de base et en volatilités, juste valeur.
+- **Le marché** : prix d'achat et de vente des deux côtés, profondeur, frais.
+- **SOL et BTC sur 1, 5, 15 et 60 minutes** : dernières bougies, RSI, MACD, EMA 20 et 50, bandes de Bollinger, ATR, ADX, VWAP, volume relatif : les indicateurs de TradingView, avec les mêmes formules.
+- **La volatilité** récente et le rendement des 15 et 60 dernières minutes.
+- **Le bilan récent** du bot (calibration), sans les issues à venir.
+- Rien d'autre : pas d'actualités, pas de texte libre venu du web, donc pas d'instruction cachée possible.
+
+## 5. Ce qui est mesuré en parallèle
+
+Trois décideurs jouent les mêmes tours, aux mêmes prix, en papier. Hypothèses écrites d'avance :
+
+| Décideur | Hypothèse |
+|---|---|
+| `llm` | La règle du §3 gagne de l'argent net de frais |
+| `valeur` | Même règle avec la juste valeur à la place du LLM (témoin : attendu perdant) |
+| `retour` | Achat contre le mouvement de la dernière heure s'il dépasse 1 écart type (candidat) |
+
+Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au marché, coût du LLM.
+
+## 6. La porte de preuve
+
+- **Test** : un capital papier fictif part de 1 et mise une petite part à chaque pari. S'il n'y a pas d'avantage, il a moins de 5 % de chances d'atteindre un jour 20 : on peut donc regarder tous les jours sans tricher.
+- **Le mode réel est refusé tant que ce capital n'a pas atteint 20** pour le décideur `llm`, avec au moins 200 paris.
+- Tu peux passer outre, par un réglage explicite (`exiger_preuve: false`). C'est ton argent ; le bot le rappelle à chaque lancement.
+- **Combien de temps ?** Avec un avantage net de 5 points, environ 760 paris ; avec 3 points, 1 400 ; avec 1 point, jamais en pratique.
+- **Accélérer** : `brotrading updown rejouer` fait décider le LLM sur des milliers de tours passés (postérieurs à la date de connaissance du modèle), en une heure et pour quelques dollars d'Azure. Une indication, pas un sésame : seul le papier en direct ouvre la porte.
+
+## 7. Quand abandonner
+
+- Après 8 000 tours, si le LLM ne prévoit pas mieux que le prix du marché, l'idée est réfutée : on arrête.
+- En réel : arrêt du jour à la limite de perte (`max_daily_loss_usd`), arrêt définitif et retour au papier si le gain cumulé tombe à −15 mises.
+
+## 8. Ce que cette stratégie ne sait pas
+
+- Les frais de Jupiter sur ces marchés : ses pages se contredisent. Le bot lit les frais réels dans la réponse de l'API avant de signer.
+- Les tours sont corrélés entre eux, et le régime change : frais modifiés le 20 novembre 2026, règlement sur moyenne depuis le 7 août.
+- Le pilote a fait juger 80 tours d'affilée par conversation ; le bot fera un appel par tour. Les résultats peuvent différer.

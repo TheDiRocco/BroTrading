@@ -1,0 +1,85 @@
+# Journal du chantier sol-updown-15m
+
+> **Écrit pour** : l'humain, et pour moi après une compaction. **Ajouts seulement, en fin de fichier.**
+> **Fuseaux** : UTC, puis heure de Zurich (UTC+1).
+> **Sorties brutes** : `raw/` (ignoré par git). Données d'étude : `.ahhh/run/data/` (ignoré par git, re-téléchargeables, révision notée).
+
+## Lancement
+
+- **Mandat (verbatim, 2026-12-22)** : « c'est fait, le tag v0.1.0 est posé
+  + Demande de features / comportement
+  Je veux automatiser Claude sur l'utilisation du trading de prédiction up and down du Solana sur 15 min depuis l'API Jupiter. Comprends ce qu'est ce type de trading (style Polymarket) et vérifie les documentations jupiter.ag sur l'API pour voir ce qui est dispo et comment l'automatiser.
+  Tu étais en train de terminer quelque chose puisque tu m'as demandé de terminer un tag via des cmd, fini ce scope puis poursui via la rigueur /ahhh-autonomous-bro sur la feature predictions market que j'ai demandé.
+  l'idée est que je handover un LLM appelé via Azure Foundry la lecture de données via TradingView (MCP, API, tu décides le mieux tant qu'il a toutes les informations).
+  Pour enfin l'aider à prendre des décisions sur up ou down et trade sur jupiter. Avant de build il faut définir la stratégie de trading pour décider - suis tes recommendations après audit et analyses approfondies sur le sujet »
+- **Périmètre précédent clos** : tag `v0.1.0` → `755953d` = `main` (`git ls-remote`, 19:05Z).
+- **Procédure** : ahhh-autonomous-bro, tier **L** (paiement réel, secrets, signature : frontière de confiance critique). Branche imposée par la machine : `claude/loving-einstein-ag5cc1` (alignée sur `main`).
+- **Règles tenues** : aucun ordre réel, aucun appel payant, aucune clé lue ou écrite ; push sur la seule branche de session ; aucune PR sans demande ; aucun identifiant de modèle dans les commits hors pied imposé.
+
+### Interprétation
+
+- « automatiser Claude » + « un LLM appelé via Azure Foundry » : le décideur est un modèle **Claude déployé dans Microsoft Foundry** (H-001). Le nom du déploiement est un réglage.
+- « suis tes recommandations » : la stratégie est définie, mesurée sur données réelles et écrite **avant** le code, sans validation intermédiaire ; si les données disent « pas d'avantage », c'est écrit franchement et le bot est construit pour ne pas miser sans preuve.
+- « trade sur jupiter » : exécution par l'API Jupiter Prediction ; premier ordre réel fait par l'humain (geste de prod).
+
+### Variables
+
+| Variable | Valeur | Classe | Source |
+|---|---|---|---|
+| Actif, durée | SOL, tours de 15 min | explicite | brief |
+| Plateforme d'exécution | Jupiter (API Prediction) | explicite | brief |
+| Décideur | LLM via Azure Foundry | explicite | brief |
+| Modèle | Claude, déploiement au choix de l'humain | déduite (H-001) | « automatiser Claude » |
+| Données | TradingView, plus ce qui manque à la décision | explicite + délégation | « tant qu'il a toutes les informations » |
+| Mode par défaut | papier | déduite | invariant du projet (D-002) |
+| Mise, budget LLM | à fixer par défaut prudent | inconnue | plafonds actuels : 10 USD par ordre, 25 USD de perte par jour |
+| Poste | Windows de l'humain | déduite | chantier précédent |
+
+### Critères d'acceptation
+
+| # | Quand… | Alors… | Vérifié par |
+|---|---|---|---|
+| CA-1 | on veut comprendre ce marché | règles, règlement, frais, API et limites sont décrits et sourcés | gate G2, `docs/UPDOWN.md` |
+| CA-2 | avant toute ligne de code du bot | la stratégie est écrite, mesurée hors échantillon sur des cotes réelles, frais compris, avec son critère de réfutation | gate G4, `docs/STRATEGIE_UPDOWN.md` |
+| CA-3 | un tour SOL 15 min est ouvert chez Jupiter | le bot le trouve seul, avec ses bornes, son prix de départ et ses cotes ; s'il n'y en a pas, il le dit et ne mise pas | test (doublure), puis `doctor` chez l'humain |
+| CA-4 | un point de décision arrive | le LLM reçoit un instantané complet et daté (TradingView multi-horizons, prix, volatilité, cotes, juste valeur) et rend une décision validée par un schéma strict | test |
+| CA-5 | le LLM est lent, refuse, répond hors schéma ou est en panne | aucun ordre, et la raison est journalisée | test |
+| CA-6 | le bot tourne en papier | les achats sont simulés au prix demandé, frais compris, puis réglés à 1 ou 0 selon la vraie issue ; un rapport compare le LLM, le modèle et le marché | test, puis papier chez l'humain |
+| CA-7 | le bot est en live, avec les consentements existants | l'achat passe par RiskGuard, kill switch, plafond par tour et par jour ; jamais deux ordres pour une décision | test (doublure) |
+| CA-8 | chaque décision est prise | elle est rejouable : entrées, sortie, coût, latence et issue sont gardés | test |
+| CA-9 | l'humain branche Azure | clé du coffre ou Entra ID, jamais dans la config ni dans le journal ; coût LLM plafonné par jour | test |
+| CA-10 | on rejoue toute la vérification | aucune régression ; CI verte Linux et Windows | `verify --full`, CI |
+
+### Tolérances et délégation
+
+- Coût externe : 0. Périmètre : aucun ajout hors CA. Qualité : aucune régression. Risque : aucun risque H sans réponse.
+- Réversible : je décide. Dépense, clé, ordre réel, accès réseau : l'humain.
+
+## Synthèse (réécrite à chaque gate)
+
+| Phase / lot | État | Preuve |
+|---|---|---|
+| P0 | OK (G0) | ce fichier |
+| P1-P2 | OK (G1, G2) | `recherche/`, `etude/`, `REGISTRE.md` |
+
+## Constats et améliorations relevés en route
+
+1. `v0.1.0` : le connecteur `jupiter_predict` ne connaît que des marchés déclarés à l'avance ; un marché de 15 min change d'identifiant à chaque tour.
+
+## Entrées (ajouts en fin de fichier)
+
+| Quand (UTC · Zurich) | Phase | Type | Action | Résultat et preuve |
+|---|---|---|---|---|
+| 2026-12-22 19:05Z · 20:05 | P0 | LANCEMENT | tag v0.1.0 vérifié, dossier créé | `git ls-remote` : `refs/tags/v0.1.0^{}` = `755953d` |
+| 2026-12-22 19:07Z · 20:07 | P0 | ACTION | sonde réseau | 403 du proxy : api.jup.ag, polymarket, binance, pyth, tradingview, azure ; ouverts : GitHub (dépôt du projet), PyPI, Hugging Face |
+| 2026-12-22 19:08Z · 20:08 | P2 | CONSTAT | Jupiter Forecast (`provider=bisonfi`) n'annonce que BTC 15 min ; route cachée `GET /events/crypto/timed` avec `sol` et `15m` dans la source de Jupiter | dépôt `jup-ag/docs` `dc68f36`, `prediction/forecast.mdx`, `.claude/rules/product-learning.md` (Open Questions, 2026-07-02) |
+| 2026-12-22 19:10Z · 20:10 | P2 | CONSTAT | historique réel trouvé : SOL 15 min, 143 jours, barres de 10 s, avec Binance et Chainlink | HF `RabbitGo777/polymarket-updown-10s` révision `ad28cc9`, CC-BY-4.0 |
+| 2026-12-22 19:14Z · 20:14 | P2 | ACTION | études e01 à e06 sur 12 743 tours SOL et autant de BTC | règle du tour confirmée à 99,76 % ; marché mieux calibré que la juste valeur et que l'apprentissage statistique ; aucune de ~40 règles positive sur les deux périodes (`raw/etude/`, scripts `etude/e01..e06`) |
+| 2026-12-22 19:18Z · 20:18 | P2 | ACTION | étude e08, retour à la moyenne | −0,9 à −2,8 c en août-octobre, +1,2 à +2,4 c en novembre-décembre : candidat, non prouvé |
+| 2026-12-22 19:20Z · 20:20 | P2 | ACTION | pilote LLM à l'aveugle (e07, e09), 400 tours, issues cachées | Brier LLM 0,2264, marché 0,2270 (gain +6,3e-4 ± 8,1e-4) ; 22 paris, −5,0 c ± 9,9 : non concluant (`preuves/pilote/score.txt`) |
+| 2026-12-22 19:20Z · 20:20 | P2 | SPIKE | marchés ajoutés après le démarrage du nœud | réussi sur Nautilus rc10 : ajout, abonnement, remplissage sur deux tours ; aucun règlement à l'échéance (`etude/spikes/s01_marche_dynamique.py`) |
+| 2026-12-22 19:21Z · 20:21 | P2 | ACTION | étude e10, liquidité et taille de la porte de preuve | 5 USD servis dans 99,9 % des tours ; avantage net de 5 points : porte franchie en ~760 paris (médiane) ; de 1 point : 10 % de chances en 3 000 paris |
+| 2026-12-22 19:22Z · 20:22 | P2 | ACTION | recherches A, B, C, D rendues ; stratégie écrite avant tout code | `recherche/`, `docs/STRATEGIE_UPDOWN.md` |
+| 2026-12-22 19:28Z · 20:28 | P2 | ACTION | accès réseau accordé par l'humain : api.jup.ag, developers.jup.ag, api.exchange.coinbase.com, api.kraken.com (lecture) | carte approuvée dans l'app |
+| 2026-12-22 19:29Z · 20:29 | P2 | CONSTAT | **SOL 15 min existe sur Jupiter**, fournisseur `polymarket`, chemin par keeper déjà géré par notre connecteur | `GET /events/crypto/timed?subcategory=sol&tags=15m` : 28 tours, passés et à venir ; `POLY-<n>-0` = Up, `POLY-<n>-1` = Down, `buyNoPriceUsd` nul : Down s'achète en OUI de `-1` |
+| 2026-12-22 19:30Z · 20:30 | P2 | CONSTAT | doc en ligne : frais = grille 0,07·p·(1−p) arrondie au cent ; achats refusés depuis US, Corée du Sud, Australie ; réclamation automatique sous 24 h | `developers.jup.ag/docs/prediction.md`, lue le 22/12 |
