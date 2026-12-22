@@ -1,0 +1,20 @@
+{
+  "_lisez_moi": "Items du chantier sol-updown-15m. En P6, seuls 'statut', 'preuve', 'bloque_par' changent. Même format que le chantier brotrading ; contrôlé par scripts/verify.py --features.",
+  "chantier": "sol-updown-15m",
+  "version": "v1",
+  "base": "abb9d8b",
+  "echecs_connus_T0": [],
+  "oracles": {},
+  "items": [
+    {"id": "UD-01", "lot": 1, "critere": "CA-1, CA-6", "description": "Les tours SOL 15 min de Jupiter sont trouvés, leurs instruments naissent pendant que le bot tourne, un carnet donne les deux côtés, l'issue ferme la position à 1 ou 0. Sans clé en papier.", "verification": ["uv run pytest tests/acceptance/test_ud01_series.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-02", "lot": 1, "critere": "CA-2", "description": "Bougies Coinbase, secours Kraken, données vieilles refusées ; indicateurs égaux aux formules de TradingView ; juste valeur sur moyenne de 60 s.", "verification": ["uv run pytest tests/acceptance/test_ud02_donnees.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-03", "lot": 1, "critere": "CA-2, CA-8", "description": "Instantané complet, numérique, sans donnée future ni texte externe, identique en direct et en rejeu.", "verification": ["uv run pytest tests/acceptance/test_ud03_instantane.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-04", "lot": 2, "critere": "CA-4, CA-5, CA-9", "description": "Un appel à Claude dans Foundry rend une probabilité validée ; tout échec est une abstention ; budget du jour respecté ; clé jamais écrite.", "verification": ["uv run pytest tests/acceptance/test_ud04_llm.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-05", "lot": 2, "critere": "CA-3", "description": "Règle pure : borne de 6 points, frais arrondis au cent, avantage net, côté, prix maximal.", "verification": ["uv run pytest tests/acceptance/test_ud05_decision.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-06", "lot": 2, "critere": "CA-6, CA-8", "description": "Grand livre rejouable et porte de preuve : sans avantage, moins de 5 % de faux feux verts ; changer un réglage remet la preuve à zéro.", "verification": ["uv run pytest tests/acceptance/test_ud06_preuve.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-07", "lot": 3, "critere": "CA-3, CA-5, CA-6", "description": "Le bot joue des tours complets en papier avec des doublures de Jupiter, Coinbase et Foundry : décision, achat, règlement, grand livre ; un seul ordre par tour, même après redémarrage.", "verification": ["uv run pytest tests/acceptance/test_ud07_papier.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-08", "lot": 3, "critere": "CA-7", "description": "En réel : lancement refusé sans preuve, prix maximal vérifié avant signature, plafond par ordre, marchés nés en cours de route acceptés, perte cumulée bornée.", "verification": ["uv run pytest tests/acceptance/test_ud08_reel.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-09", "lot": 4, "critere": "CA-6, CA-8", "description": "`brotrading updown check`, `report`, `replay` : essai sans ordre, bilan, mesure du LLM sur tours passés avec coût annoncé et plafonné.", "verification": ["uv run pytest tests/acceptance/test_ud09_commandes.py -q"], "statut": "failing", "bloque_par": null, "preuve": null},
+    {"id": "UD-10", "lot": 4, "critere": "CA-9, CA-10", "description": "`doctor` contrôle Foundry et la série ; mode d'emploi, configuration d'exemple et README à jour ; aucune régression.", "verification": ["uv run pytest tests/acceptance/test_ud10_usage.py -q"], "statut": "failing", "bloque_par": null, "preuve": null}
+  ]
+}

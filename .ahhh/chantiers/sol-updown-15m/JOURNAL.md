@@ -83,3 +83,7 @@
 | 2026-12-22 19:28Z · 20:28 | P2 | ACTION | accès réseau accordé par l'humain : api.jup.ag, developers.jup.ag, api.exchange.coinbase.com, api.kraken.com (lecture) | carte approuvée dans l'app |
 | 2026-12-22 19:29Z · 20:29 | P2 | CONSTAT | **SOL 15 min existe sur Jupiter**, fournisseur `polymarket`, chemin par keeper déjà géré par notre connecteur | `GET /events/crypto/timed?subcategory=sol&tags=15m` : 28 tours, passés et à venir ; `POLY-<n>-0` = Up, `POLY-<n>-1` = Down, `buyNoPriceUsd` nul : Down s'achète en OUI de `-1` |
 | 2026-12-22 19:30Z · 20:30 | P2 | CONSTAT | doc en ligne : frais = grille 0,07·p·(1−p) arrondie au cent ; achats refusés depuis US, Corée du Sud, Australie ; réclamation automatique sous 24 h | `developers.jup.ag/docs/prediction.md`, lue le 22/12 |
+| 2026-12-22 19:32Z · 20:32 | P2 | SPIKE | règlement papier par `InstrumentClose` | réussi : position fermée à 1 (+4,62 USDC) ou 0 (−5 USDC), solde juste, `on_instrument_close` reçu (`etude/spikes/s02_reglement.py`) |
+| 2026-12-22 19:32Z · 20:32 | P2 | CONSTAT | Jupiter publie l'issue 18 s après la fin (`resolveAt` 19:30:18Z) | `raw/api/direct.jsonl`, `etude/e12_direct.py` |
+| 2026-12-22 19:35Z · 20:35 | P3 | GATE G3 | plan et 10 items écrits | `docs/PLANNING_UPDOWN.md`, `FEATURES.json` |
+| 2026-12-22 19:36Z · 20:36 | P4 | ACTION | pré-mortem confié à un relecteur neuf | sous-agent, lecture seule |
