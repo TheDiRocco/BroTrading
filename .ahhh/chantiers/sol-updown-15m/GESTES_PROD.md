@@ -4,7 +4,7 @@ Aucun n'est urgent. Les quatre premiers suffisent pour essayer ; le dernier enga
 
 | # | Geste | Durée | Retour arrière |
 |---|---|---|---|
-| 1 | Récupérer la version : `git pull`, `uv sync --locked`, `uv run brotrading updown init` | 3 min | supprimer `updown.yaml` |
+| 1 | Récupérer la version : `git fetch origin`, `git switch claude/loving-einstein-ag5cc1`, `uv sync --locked`, `uv run brotrading updown init` | 3 min | `git switch main`, supprimer `updown.yaml` |
 | 2 | Azure : déployer un modèle Claude sur une ressource Foundry (abonnement payant), remplir `llm` dans `updown.yaml`, puis `uv run brotrading secret set azure_foundry_api_key` | 15 min | `brotrading secret forget azure_foundry_api_key`, supprimer le déploiement |
 | 3 | `uv run brotrading updown check`, puis `uv run brotrading updown replay --rounds 50 --max-usd 3` | 10 min, 1 à 2 $ | aucun effet durable |
 | 4 | Laisser tourner `uv run brotrading run --config updown.yaml` (papier) | en continu, 1 à 4 $ d'Azure par jour | Ctrl+C |
@@ -14,4 +14,4 @@ Avant le geste 5 : vérifier que ton pays autorise ces marchés, et lire les vra
 
 ## Dépôt
 
-La branche `claude/loving-einstein-ag5cc1` porte tout. Rien n'est fusionné dans `main`.
+La branche `claude/loving-einstein-ag5cc1` porte tout. Rien n'est fusionné dans `main` : c'est ta décision. Une fois fusionnée, le geste 1 devient `git pull`.

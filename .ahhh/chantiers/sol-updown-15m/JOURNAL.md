@@ -91,3 +91,7 @@
 | 2026-12-22 19:42Z · 20:42 | P6 | CONSTAT | bougies Coinbase servies par un cache vieux de 250 s sans bornes de temps ; avec `start` et `end`, retard nul | `etude/e14_retard_bougies.py` |
 | 2026-12-22 19:46Z · 20:46 | P6 | PREUVE | premier pari papier sur un vrai tour Jupiter : 16,13 contrats Up à 0,31 ; réglé à 1 à 20:00:18Z par l'issue publiée, solde juste | scratchpad, `reel/run.log` |
 | 2026-12-22 20:14Z · 21:14 | P6 | LOTS 1 à 4 | UD-01 à UD-10 verts un par un ; relecture finale lancée | `tests/acceptance/test_ud*.py` |
+| 2026-12-22 20:26Z · 21:26 | P7 | RELECTURE | mesure et usage : quatre biais corrigés | `REGISTRE.md`, U-O13 à U-O21 |
+| 2026-12-22 20:34Z · 21:34 | P7 | RELECTURE | argent et sécurité : huit défauts prouvés, corrigés, tests d'abord rouges | `REGISTRE.md`, U-O22 à U-O29 |
+| 2026-12-22 20:52Z · 21:52 | P7 | PREUVE | suites vertes une par une : ud01 27, ud02 20, ud03 6, ud04 31, ud05 40, ud06 14, ud07 17, ud08 28, ud09 14, ud10 8 ; anciennes : it00 à it20, d020, d022, d024, d036, d040, d041 | sorties locales |
+| 2026-12-22 20:53Z · 21:53 | P7 | ACTION | oracles gelés (12 fichiers), `verify.py --fast` lancé sur la version gelée | `FEATURES.json` |
