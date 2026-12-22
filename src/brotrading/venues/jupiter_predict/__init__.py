@@ -1,8 +1,8 @@
 """Plateforme Jupiter Prediction (lot 4, IT-09 et IT-10, D-023).
 
-- Clé d'API Jupiter exigée partout (papier et live) : l'API la demande pour toute lecture.
-- Papier : cotations réelles, exécution simulée par le Sandbox de Nautilus, au comptant en USDC.
-  Les frais de Jupiter ne sont pas simulés.
+- Clé d'API Jupiter exigée, sauf pour suivre en papier une série de tours (`series`), sans autre marché.
+- Papier : cotations réelles, exécution simulée par le Sandbox de Nautilus, au comptant en USDC. Les frais
+  de Jupiter ne sont simulés que pour une série de tours (grille de sa doc : 0,07 × p × (1 − p) par contrat).
 - Live : ordres signés par le wallet Phantom (clé Solana du coffre), solde USDC par RPC.
 """
 
@@ -13,12 +13,15 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from brotrading.secrets import JUPITER_API_KEY, SOLANA_KEY, SOLANA_RPC_URL, env_name
+from brotrading.updown.rounds import RoundBoard
 from brotrading.venues.jupiter_predict.instruments import VENUE, instrument_id
 
 if TYPE_CHECKING:
     from brotrading.venues import VenueContext
 
 log = logging.getLogger("brotrading.jupiter_predict")
+
+FEE_RATE = 0.07  # developers.jup.ag/docs/prediction, tableau « Fees », lu le 2026-12-22
 
 
 def _secret(ctx: VenueContext, name: str) -> str | None:
@@ -32,12 +35,14 @@ class JupiterPredictVenueSpec:
     venue = VENUE
 
     def missing(self, ctx: VenueContext) -> str | None:
-        if not ctx.config.venues.jupiter_predict.markets:
+        cfg = ctx.config.venues.jupiter_predict
+        if not cfg.markets and not cfg.series:
             return (
                 "aucun marché déclaré dans venues.jupiter_predict.markets "
                 "(`brotrading markets jupiter-predict <recherche>` les donne)"
             )
-        if not ctx.has_secret(JUPITER_API_KEY):
+        keyless = ctx.mode == "paper" and cfg.series and not cfg.markets
+        if not keyless and not ctx.has_secret(JUPITER_API_KEY):
             return (
                 f"clé d'API Jupiter absente (variable {env_name(JUPITER_API_KEY)} ou "
                 f"`brotrading secret set {JUPITER_API_KEY}` ; clé gratuite sur portal.jup.ag)"
@@ -64,12 +69,13 @@ class JupiterPredictVenueSpec:
         cfg = ctx.config.venues.jupiter_predict
         currency(USDC)  # USDC à 6 décimales, avant tout solde ou instrument
         api_key = _secret(ctx, JUPITER_API_KEY)
-        if api_key is None:  # vérifié par `missing` ; garde si le coffre a changé entre-temps
+        if api_key is None and self.missing(ctx):  # garde si le coffre a changé entre-temps
             raise RuntimeError("clé d'API Jupiter absente")
         shared = SharedPredictHttp(api_key, cfg.max_requests_per_sec)
+        board = ctx.extras.setdefault("rounds", RoundBoard()) if cfg.series else None
         builder = builder.add_data_client(
             VENUE,
-            data_factory(list(cfg.markets), shared, cfg.poll_secs),
+            data_factory(list(cfg.markets), shared, cfg.poll_secs, board, ctx.config.risk.max_order_usd),
             DataClientConfig(instrument_provider=InstrumentProviderConfig(load_all=True)),
         )
         if ctx.mode == "paper":
@@ -97,20 +103,24 @@ class JupiterPredictVenueSpec:
             SandboxExecutionClientConfig,
             SandboxExecutionClientFactory,
         )
-        from nautilus_trader.execution import MakerTakerFeeModel
+        from nautilus_trader.execution import MakerTakerFeeModel, ProbabilityPriceFeeModel
         from nautilus_trader.model import AccountType, Money, Venue
 
         from brotrading.venues.jupiter.instruments import currency
         from brotrading.venues.jupiter_predict.instruments import USDC
 
         balance = Decimal(str(ctx.config.paper.starting_balance_usd))
+        zero = Decimal("0")
+        fees = MakerTakerFeeModel(maker_rate=zero, taker_rate=zero)
+        if ctx.config.venues.jupiter_predict.series:
+            fees = ProbabilityPriceFeeModel(maker_rate=zero, taker_rate=Decimal(str(FEE_RATE)))
         return builder.add_simulated_exec_client(
             VENUE,
             SandboxExecutionClientFactory(),
             SandboxExecutionClientConfig(
                 venue=Venue(VENUE),
                 starting_balances=[Money(float(balance), currency(USDC))],
-                fee_model=MakerTakerFeeModel(maker_rate=Decimal("0"), taker_rate=Decimal("0")),
+                fee_model=fees,
                 account_type=AccountType.CASH,  # au comptant : pas de vente à découvert (O-061)
             ),
         )

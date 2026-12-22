@@ -172,10 +172,12 @@ _MARKET_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 class JupiterPredictVenue(_Strict):
-    """Marché de prédiction de Jupiter (D-023). Chaque `marketId` donne `<id>-YES` et `<id>-NO`."""
+    """Marché de prédiction de Jupiter (D-023). Chaque `marketId` donne `<id>-YES` et `<id>-NO`.
+    `series` suit une série de tours, dont les identifiants changent à chaque tour."""
 
     enabled: bool = False
     markets: list[str] = Field(default_factory=list)
+    series: list[Literal["sol-15m"]] = Field(default_factory=list, max_length=1)
     poll_secs: float = Field(5, ge=0.2, le=3600)
     max_requests_per_sec: float | None = Field(None, gt=0, le=50)
     rpc_url: str = "https://api.mainnet-beta.solana.com"
@@ -349,6 +351,34 @@ class ResearchConfig(_Strict):
         return value.rstrip("/")
 
 
+_FOUNDRY_HOST = ".services.ai.azure.com"
+
+
+class LlmConfig(_Strict):
+    """Modèle Claude déployé dans Microsoft Foundry (`brotrading.llm`). La clé va dans le coffre."""
+
+    resource: str = ""  # nom de la ressource, ou son adresse https://<nom>.services.ai.azure.com
+    deployment: str = Field("", max_length=64)
+    effort: Literal["low", "medium", "high"] | None = "medium"
+    timeout_secs: float = Field(40, ge=5, le=90)
+    max_usd_per_day: float = Field(5, gt=0, le=1000)
+    usd_per_mtok_in: float = Field(4, ge=0)  # prix du modèle, pour le budget et le rapport
+    usd_per_mtok_out: float = Field(20, ge=0)
+
+    @field_validator("resource")
+    @classmethod
+    def _resource(cls, value: str) -> str:
+        from urllib.parse import urlsplit
+
+        value = value.strip()
+        if value.startswith("https://"):
+            host = urlsplit(value).hostname or ""
+            value = host.removesuffix(_FOUNDRY_HOST) if host.endswith(_FOUNDRY_HOST) else host
+        if value and not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?", value):
+            raise ValueError(f"nom de ressource Foundry attendu (celui de https://<nom>{_FOUNDRY_HOST})")
+        return value
+
+
 class BroConfig(_Strict):
     mode: Literal["paper", "live"] = "paper"
     trader_id: str = "BROTRADING-001"
@@ -360,6 +390,7 @@ class BroConfig(_Strict):
     paper: PaperConfig = PaperConfig()
     tradingview: TradingViewConfig = TradingViewConfig()
     research: ResearchConfig = ResearchConfig()
+    llm: LlmConfig = LlmConfig()
     log_level: Literal["DEBUG", "INFO", "WARNING"] = "INFO"
 
     @field_validator("trader_id")

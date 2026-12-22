@@ -9,6 +9,7 @@ from typing import Any
 from nautilus_trader.live.clients import DataClientFactory, ExecutionClientFactory
 from nautilus_trader.model import AccountId, AccountType, OmsType, Venue
 
+from brotrading.updown.rounds import RoundBoard
 from brotrading.venues.jupiter_predict.data import (
     PredictDataClient,
     PredictInstrumentProvider,
@@ -19,7 +20,13 @@ from brotrading.venues.jupiter_predict.instruments import VENUE
 ACCOUNT_ID = f"{VENUE}-001"
 
 
-def data_factory(markets: list[str], shared: SharedPredictHttp, poll_secs: float) -> type:
+def data_factory(
+    markets: list[str],
+    shared: SharedPredictHttp,
+    poll_secs: float,
+    board: RoundBoard | None = None,
+    depth_usd: float = 10.0,
+) -> type:
     class PredictDataClientFactory(DataClientFactory):
         @staticmethod
         def create(*, name: str, config: Any, cache: Any, clock: Any) -> PredictDataClient:
@@ -27,6 +34,8 @@ def data_factory(markets: list[str], shared: SharedPredictHttp, poll_secs: float
                 markets=markets,
                 shared=shared,
                 poll_secs=poll_secs,
+                board=board,
+                depth_usd=depth_usd,
                 name=name,
                 config=config,
                 cache=cache,

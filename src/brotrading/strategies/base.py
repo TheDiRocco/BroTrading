@@ -106,6 +106,7 @@ class BroServices:
     declared: tuple[str, ...] = ()  # instruments déclarés par les plateformes actives (config)
     ta: Any = None  # TaProvider : analyse technique TradingView (créée à la demande si absente)
     research: Any = None  # Research : recherche web (Firecrawl) ; résultats par `on_research`
+    rounds: Any = None  # RoundBoard : tours « Up ou Down » suivis par Jupiter Prediction
     strategy_name: str = ""  # nom du registre (celui de `strategy:` dans la config), posé par le nœud
 
 

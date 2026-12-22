@@ -1,4 +1,7 @@
-"""Client HTTP de Jupiter Prediction (`https://api.jup.ag/prediction/v1`, clé `x-api-key` partout).
+"""Client HTTP de Jupiter Prediction (`https://api.jup.ag/prediction/v1`, clé `x-api-key`).
+
+Sans clé, l'API accepte les lectures à 0,5 requête par seconde (vérifié le 2026-12-22) : assez pour suivre une
+série de tours en papier.
 
 Débit (O-087) : un seul limiteur par plateforme espace toutes les requêtes ; un 429 le met en pause
 pour tous (`Retry-After`, sinon recul exponentiel), comme le client Swap du lot 3.
@@ -19,6 +22,7 @@ from brotrading import net
 from brotrading.venues.jupiter.http import (
     EXECUTE_429_ATTEMPTS,
     KEYED_RATE,
+    KEYLESS_RATE,
     READ_ATTEMPTS,
     ExecuteReply,
     JupiterError,
@@ -35,14 +39,15 @@ SEARCH_LIMIT = 10
 class PredictHttp:
     def __init__(
         self,
-        api_key: str,
+        api_key: str | None,
         *,
         max_requests_per_sec: float | None = None,
         base_url: str = BASE_URL,
         timeout: float = 15.0,
     ) -> None:
-        self.rate = max_requests_per_sec or KEYED_RATE
-        self._client = net.async_client(base_url, headers={"x-api-key": api_key}, timeout=timeout)
+        self.rate = max_requests_per_sec or (KEYED_RATE if api_key else KEYLESS_RATE)
+        headers = {"x-api-key": api_key} if api_key else {}
+        self._client = net.async_client(base_url, headers=headers, timeout=timeout)
         self._limiter = RateLimiter(self.rate)
 
     async def aclose(self) -> None:
@@ -111,6 +116,19 @@ class PredictHttp:
 
     async def search_events(self, query: str, limit: int = SEARCH_LIMIT) -> list[dict[str, Any]]:
         return await self._read_list("/events/search", {"query": query, "limit": str(limit)})
+
+    async def timed_events(self, asset: str, tag: str) -> list[dict[str, Any]]:
+        """Tours passés, en cours et à venir, marchés compris. La première route n'est pas documentée ; si
+        elle disparaît, la route documentée donne au moins le tour en cours."""
+        try:
+            return await self._read_list("/events/crypto/timed", {"subcategory": asset, "tags": tag})
+        except JupiterError as exc:
+            if exc.status not in (400, 404):
+                raise
+        return await self._read_list("/events", {
+            "provider": "polymarket", "category": "crypto", "subcategory": asset, "tags": tag,
+            "filter": "live", "includeMarkets": "true", "start": "0", "end": "10",
+        })
 
     async def event_markets(self, event_id: str) -> list[dict[str, Any]]:
         return await self._read_list(f"/events/{event_id}/markets")

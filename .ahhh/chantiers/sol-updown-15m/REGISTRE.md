@@ -34,3 +34,20 @@
 | U-R03 | Papier trop optimiste | achat simulé au prix demandé **relu après** la réponse du LLM, frais compris |
 | U-R04 | Coût du LLM supérieur aux gains | budget par jour, coût dans le rapport |
 | U-R05 | L'API de Jupiter est en bêta et change | erreurs claires, aucun ordre si un champ manque |
+
+## Objections du pré-mortem (relecteur neuf, 2026-12-22 19:40Z) et réponses
+
+| Id | Objection (preuve du relecteur) | Réponse | Où |
+|---|---|---|---|
+| U-O01 | En réel, `InstrumentClose` ferme la position sans `on_order_filled` : la limite de perte du jour ne voit pas les paris perdus (exécuté) | Acceptée. La stratégie solde le registre du PnL à 1 ou 0, une seule fois ; au démarrage, elle relit l'issue des paris non réglés | UD-08 |
+| U-O02 | Des paris perdus sans issue manquent à la preuve : 5 % manquants → 11 % de faux feux verts | Acceptée. Règlement par le grand livre ; achat sans issue = perte totale jusqu'à lecture de l'issue ; tour annulé = 0 | UD-06 |
+| U-O03 | Le keeper remplit plus tard : en 20 s le prix monte d'au moins 1 c dans 47 % des cas | Acceptée. Papier : prix à la décision et 20 s après, le pire des deux ; au-delà du prix maximal, « non rempli » | UD-07 |
+| U-O04 | `max_slippage_bps` (0,5 c) refuse tout, ou ne borne rien ; ordre en attente = kill switch | Acceptée. L'ordre porte un prix maximal absolu et une échéance, contrôlés avant signature et avant envoi ; un ordre en attente est suivi jusqu'à la fin du tour | UD-08 |
+| U-O05 | Un LLM absurde parie à chaque tour (borne à 6 points) | Acceptée. Écart au marché > 15 points = abstention ; 12 paris par jour au plus | UD-05, UD-07 |
+| U-O06 | Au rejeu, une bougie longue en cours contient l'issue | Acceptée. Le rejeu recompose les bougies longues depuis les seules minutes closes ; « bilan récent » retiré de l'instantané | UD-03, UD-09 |
+| U-O07 | 760 paris = 132 jours : l'humain contournera la porte | Acceptée en partie. Durées écrites en jours, rejeu mis en avant, arrêt à −15 mises gardé même en dérogation et après redémarrage. Pas d'expiration : l'arrêt à −15 mises suffit | docs, UD-08 |
+| U-O08 | Chaque changement de réglage redonne 5 % de chances | Acceptée. Au k-ième réglage essayé, seuil 20 × k(k+1) : total des faux feux verts ≤ 5 % ; capital **actuel** au-dessus du seuil | UD-06 |
+| U-O09 | Trois erreurs en trois mois arrêtent le bot | Acceptée. Pannes de LLM, de données et de disque attrapées dans la stratégie ; alerte après 4 tours muets | UD-07 |
+| U-O10 | Horloge Windows fausse ou PC en veille | Acceptée. Écart avec l'en-tête `Date` de la bourse > 5 s = abstention ; heure relue avant l'ordre | UD-02, UD-07 |
+| U-O11 | Le SDK `anthropic` ajoute une pile HTTP à côté de la clé du wallet | Refusée pour le SDK (client officiel, versions figées par empreinte, carence de 14 jours) ; acceptée pour le reste : aucun réessai, budget réservé avant l'appel | UD-04 |
+| U-O12 | Les lectures des tours finis ne s'arrêtent jamais | Acceptée. Une seule boucle de lecture, pour le tour en cours seulement | UD-01 |

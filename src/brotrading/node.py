@@ -43,6 +43,7 @@ from brotrading.secrets import (
 from brotrading.signals import SignalHub
 from brotrading.signals.ta import TaProvider
 from brotrading.strategies.base import BroServices
+from brotrading.updown.rounds import RoundBoard
 from brotrading.venues import VenueContext, preflight
 from brotrading.venues.polymarket import TIMEOUT_SECS as POLYMARKET_STOP_SECS
 
@@ -385,6 +386,7 @@ def _run_ready(
         declared=tuple(instrument for spec in ready for instrument in spec.known_instruments(ctx)),
         ta=TaProvider.from_config(config.tradingview.ta),
         research=Research(firecrawl, hub, max_parallel=research_cfg.max_parallel),
+        rounds=ctx.extras.setdefault("rounds", RoundBoard()),
         strategy_name=prepared.strategy.name,
     )
     try:

@@ -15,7 +15,12 @@ dependencies = [
   "tradingview-ta==3.3.0",
   "polymarket-client==0.20.0",
   "cryptography>=44,<47",
+  "anthropic>=2.9,<3",
 ]
+
+[project.optional-dependencies]
+# Connexion à Microsoft Foundry par compte Azure (Entra ID) à la place d'une clé.
+entra = ["azure-identity>=1.25,<2"]
 
 [project.scripts]
 brotrading = "brotrading.cli:main"

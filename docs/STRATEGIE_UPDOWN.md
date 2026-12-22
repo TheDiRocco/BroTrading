@@ -33,12 +33,13 @@ Une seule décision par tour, 2 minutes après le début.
 2. **Juste valeur** `p_v` : formule qui tient compte de la moyenne de 60 s, de la volatilité récente et du temps restant. Donnée au LLM comme repère.
 3. **LLM** : reçoit l'instantané complet (§4) et rend `p_l`, sa probabilité de Up, sa confiance et ses raisons, dans un format strict.
 4. **Probabilité retenue** : `p = p_m + borne(p_l − p_m, ± 6 points)`. Le LLM corrige le marché, il ne le remplace pas.
+   Au-delà de 15 points d'écart avec le marché, la réponse est jugée aberrante : abstention.
 5. **Avantage net** du côté choisi : `p − prix demandé − frais − 1 point de marge`.
 6. **Mise** si l'avantage net est positif, si les données sont fraîches et si aucune limite n'est atteinte. Sinon, **abstention**, la réponse normale : environ 19 tours sur 20 dans le pilote.
-7. **Dernier contrôle** juste avant l'envoi : le prix demandé est relu ; s'il a mangé l'avantage pendant que le LLM réfléchissait, rien ne part.
+7. **Dernier contrôle** juste avant l'envoi : le prix demandé est relu ; s'il a mangé l'avantage pendant que le LLM réfléchissait, rien ne part. L'ordre porte un prix maximal et une échéance.
 8. Le contrat est gardé jusqu'au règlement : revendre coûterait une seconde fois l'écart et les frais.
 
-**Mise** : fixe, 5 $ (le minimum de Jupiter). Pas de mise progressive : elle n'a de sens qu'avec un avantage prouvé.
+**Mise** : fixe, 5 $ (le minimum de Jupiter), 12 paris par jour au plus. Pas de mise progressive : elle n'a de sens qu'avec un avantage prouvé.
 
 ## 4. Ce que le LLM reçoit
 
@@ -46,7 +47,6 @@ Une seule décision par tour, 2 minutes après le début.
 - **Le marché** : prix d'achat et de vente des deux côtés, profondeur, frais.
 - **SOL et BTC sur 1, 5, 15 et 60 minutes** : dernières bougies, RSI, MACD, EMA 20 et 50, bandes de Bollinger, ATR, ADX, VWAP, volume relatif : les indicateurs de TradingView, avec les mêmes formules.
 - **La volatilité** récente et le rendement des 15 et 60 dernières minutes.
-- **Le bilan récent** du bot (calibration), sans les issues à venir.
 - Rien d'autre : pas d'actualités, pas de texte libre venu du web, donc pas d'instruction cachée possible.
 
 ## 5. Ce qui est mesuré en parallèle
@@ -66,8 +66,9 @@ Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au 
 - **Test** : un capital papier fictif part de 1 et mise une petite part à chaque pari. S'il n'y a pas d'avantage, il a moins de 5 % de chances d'atteindre un jour 20 : on peut donc regarder tous les jours sans tricher.
 - **Le mode réel est refusé tant que ce capital n'a pas atteint 20** pour le décideur `llm`, avec au moins 200 paris.
 - Tu peux passer outre, par un réglage explicite (`exiger_preuve: false`). C'est ton argent ; le bot le rappelle à chaque lancement.
-- **Combien de temps ?** Avec un avantage net de 5 points, environ 760 paris ; avec 3 points, 1 400 ; avec 1 point, jamais en pratique.
-- **Accélérer** : `brotrading updown rejouer` fait décider le LLM sur des milliers de tours passés (postérieurs à la date de connaissance du modèle), en une heure et pour quelques dollars d'Azure. Une indication, pas un sésame : seul le papier en direct ouvre la porte.
+- **Combien de temps ?** Longtemps : au rythme du pilote (environ 6 paris par jour), un avantage net de 3 points demande vers 1 400 paris, soit **8 mois** ; 5 points, 4 mois ; 1 point, jamais en pratique.
+- **Pas de triche possible** : un achat dont l'issue manque compte comme perdu ; le papier paie le pire prix entre la décision et 20 secondes après ; changer un réglage remet le compteur à zéro et relève le seuil.
+- **Savoir plus vite** : `brotrading updown replay` fait décider le LLM sur des milliers de tours passés (postérieurs à la date de connaissance du modèle), en une heure et pour quelques dollars d'Azure. Une indication, pas un sésame : seul le papier en direct ouvre la porte.
 
 ## 7. Quand abandonner
 
