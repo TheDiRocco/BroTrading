@@ -31,10 +31,11 @@
    la trace reste alors en place.
 Au plus un `POST /orders` (ou `DELETE`) et un `POST /execute` par ordre de stratégie.
 
-Tours (`series`, U-O04) : un ordre peut porter un prix maximal et une échéance (`max_price`, `expires`,
-étiquettes posées par `BroStrategy.take_usd`). Le prix maximal remplace alors `max_slippage_bps`, qui vaut
-moins d'un pas de prix sur ces marchés ; l'échéance est contrôlée avant la demande puis avant l'envoi. Un tel
-ordre encore en attente est suivi jusqu'à une minute après la fin du marché, au lieu de `fill_timeout_secs`.
+Tours (`series`, U-O04) : un ordre peut porter un prix maximal, des frais maximaux et une échéance
+(`max_price`, `max_fee`, `expires`, étiquettes posées par `BroStrategy.take_usd`). Le prix maximal remplace
+alors `max_slippage_bps`, qui vaut moins d'un pas de prix sur ces marchés ; l'échéance est relue avant chaque
+envoi. Un tel ordre encore en attente est suivi jusqu'à une minute après la fin du marché, au lieu de
+`fill_timeout_secs`.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ import base64
 import contextlib
 import logging
 import time
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -58,6 +60,7 @@ from brotrading.logs import mask
 from brotrading.redact import mask_secrets
 from brotrading.risk import BUSY_MARK, KillSwitch
 from brotrading.rules import JUPPRED_MIN_BUY_USD
+from brotrading.stopping import STOPPING
 from brotrading.updown import clock
 from brotrading.venues import solana_tx
 from brotrading.venues.inflight import InflightTrace
@@ -98,28 +101,30 @@ class Refused(Exception):
     """L'ordre ne part pas : rien n'a été signé ni exécuté."""
 
 
-def order_limits(tags: Any) -> tuple[Decimal | None, float | None]:
-    """(prix maximal, échéance en secondes Unix) portés par l'ordre. Une limite illisible refuse l'ordre."""
-    found: dict[str, str] = {}
+@dataclass(frozen=True)
+class Limits:
+    """Limites portées par un ordre (étiquettes posées par `BroStrategy.take_usd`)."""
+
+    max_price: Decimal | None = None
+    expires: float | None = None  # secondes Unix
+    max_fee: Decimal | None = None
+
+
+def order_limits(tags: Any) -> Limits:
+    """Limites de l'ordre. Une limite illisible ou hors bornes refuse l'ordre."""
+    found: dict[str, Decimal] = {}
     for tag in tags or ():
         name, _, value = str(tag).partition("=")
-        if name in ("max_price", "expires"):
-            found[name] = value
-    try:
-        price = Decimal(found["max_price"]) if "max_price" in found else None
-        expires = float(found["expires"]) if "expires" in found else None
-    except (InvalidOperation, ValueError):
-        raise Refused("limite de l'ordre illisible (prix maximal ou échéance)") from None
-    if price is not None and not (price.is_finite() and 0 < price < 1):
-        raise Refused("prix maximal de l'ordre hors de ]0 ; 1[")
-    if expires is not None and not expires > 0:
-        raise Refused("échéance de l'ordre invalide")
-    return price, expires
-
-
-def _check_deadline(expires: float | None) -> None:
-    if expires is not None and clock.now() >= expires:
-        raise Refused("échéance de l'ordre passée : rien n'est envoyé")
+        if name not in ("max_price", "expires", "max_fee"):
+            continue
+        try:
+            found[name] = Decimal(value)
+        except InvalidOperation:
+            raise Refused(f"limite de l'ordre illisible ({name})") from None
+        if not found[name].is_finite() or found[name] <= 0 or (name == "max_price" and found[name] >= 1):
+            raise Refused(f"limite de l'ordre hors bornes ({name})")
+    expires = found.get("expires")
+    return Limits(found.get("max_price"), float(expires) if expires else None, found.get("max_fee"))
 
 
 def _micro(value: Any) -> int | None:
@@ -429,8 +434,20 @@ class PredictExecutionClient(ExecutionClient):
             deposit, contracts = 0, to_micro(quantity)
             if contracts <= 0:
                 raise Refused("vente de zéro contrat")
-        max_price, expires = order_limits(getattr(order, "tags", None))
-        _check_deadline(expires)
+        limits = order_limits(getattr(order, "tags", None))
+
+        tries = 0  # envois de `/execute` déjà tentés
+
+        def guard() -> None:
+            """Relue juste avant chaque envoi, nouveaux essais compris (U-O23, U-O26)."""
+            if limits.expires is not None and clock.now() >= limits.expires:
+                raise Refused("échéance de l'ordre passée : rien n'est envoyé")
+            if buying and (self._stopping or STOPPING.is_set()):
+                raise Refused("arrêt en cours : aucun achat n'est envoyé")
+            if buying and self._kill.engaged:  # posé pendant la préparation (D-027, m1)
+                raise Refused("kill switch posé pendant la préparation de l'achat : rien n'est envoyé")
+
+        guard()
         reference = self._reference(order, buying)
         try:
             active = await self._http.trading_active()
@@ -449,7 +466,8 @@ class PredictExecutionClient(ExecutionClient):
                     "isBuy": True,
                     "depositAmount": str(deposit),
                     "depositMint": USDC.mint,
-                }
+                },
+                guard,
             )
         else:
             position, held = await self._position(market_id, is_yes)
@@ -475,16 +493,14 @@ class PredictExecutionClient(ExecutionClient):
         if reply.status != 200:
             raise Refused(f"ordre refusé par Jupiter Prediction : {reply.error or f'HTTP {reply.status}'}")
         built = reply.body
-        details = self._check(built, market_id, is_yes, buying, expected, reference, max_price)
+        details = self._check(built, market_id, is_yes, buying, expected, reference, limits)
         signed, txid = self._sign(built, buying, deposit, str(details.get("orderAtaPubkey") or ""))
         order_pubkey = str(details["orderPubkey"])
         request_id = str(order.client_order_id)
         last_valid = _micro((built.get("txMeta") or {}).get("lastValidBlockHeight"))
         if self._stopping:
             raise Refused("arrêt en cours : ordre signé mais non envoyé")
-        if buying and self._kill.engaged:  # posé pendant la préparation (D-027, m1)
-            raise Refused("kill switch posé pendant la préparation de l'achat : rien n'est envoyé")
-        _check_deadline(expires)
+        guard()
         self._trace.write(
             order_pubkey=order_pubkey,
             signature=txid or None,
@@ -495,7 +511,22 @@ class PredictExecutionClient(ExecutionClient):
             wallet=self._wallet,
         )
         self._inflight, self._signature = order_pubkey, txid  # dès ici, un échec n'est plus un rejet
-        reply = await self._http.execute(signed, built["execution"]["context"], request_id)
+
+        def guard_execute() -> None:
+            nonlocal tries
+            guard()
+            tries += 1
+
+        try:
+            context = built["execution"]["context"]
+            reply = await self._http.execute(signed, context, request_id, guard_execute)
+        except Refused as exc:
+            if not tries:  # rien n'est parti
+                self._inflight = None
+                self._trace.clear()
+                raise
+            # Un essai a reçu un 429 : on ne renvoie pas, et la chaîne dit si la transaction a atterri.
+            reply = ExecuteReply(429, error=str(exc))
         outcome = self._classify(reply)
         detail = reply.body.get("error") or reply.error or f"HTTP {reply.status}"
         if outcome == "check":
@@ -524,12 +555,12 @@ class PredictExecutionClient(ExecutionClient):
                 "ordre Jupiter Prediction envoyé (signature %s) : en attente du keeper",
                 reply.body.get("signature") or txid or "?",
             )
-        patience = self._patience(order) if expires is not None else self._fill_timeout
+        patience = self._patience(order) if limits.expires is not None else self._fill_timeout
         final, why, partial = await self._track(order_pubkey, patience)
         if final == "filled":
             if await self._fill(order, details):
                 self._inflight = None
-                self._trace.clear()
+                self._forget_trace(order_pubkey)
         elif final == "failed":
             await self._after_failed(order, details, partial)
         else:
@@ -540,6 +571,19 @@ class PredictExecutionClient(ExecutionClient):
         instrument = self._quotes.instrument(order.instrument_id) if self._quotes is not None else None
         end = int(getattr(instrument, "expiration_ns", 0) or 0) / 1e9
         return max(end + 60 - clock.now(), self._fill_timeout)
+
+    def _forget_trace(self, order_pubkey: str) -> None:
+        """Remplissage transmis : la trace s'efface. Pendant l'arrêt, la stratégie ne l'entend plus : la trace
+        reste, et le prochain lancement demandera de vérifier la position (U-O23)."""
+        if STOPPING.is_set():
+            log.critical(
+                "ordre %s rempli pendant l'arrêt : non noté par la stratégie. Au prochain lancement, "
+                "vérifiez la position du wallet %s sur jup.ag",
+                order_pubkey,
+                self._wallet,
+            )
+            return
+        self._trace.clear()
 
     async def _position(self, market_id: str, is_yes: bool) -> tuple[str, int]:
         try:
@@ -560,7 +604,7 @@ class PredictExecutionClient(ExecutionClient):
         buying: bool,
         expected: dict,
         reference: Decimal,
-        max_price: Decimal | None = None,
+        limits: Limits = Limits(),  # noqa: B008 - immuable
     ) -> dict:
         """Les détails de l'ordre si la réponse est conforme ; sinon `Refused` (rien n'est signé)."""
         details = built.get("order")
@@ -596,18 +640,25 @@ class PredictExecutionClient(ExecutionClient):
                     f"{from_micro(expected['deposit']).normalize():f} USD : refus de signer"
                 )
         slippage = _bps(details.get("slippageBps"))
-        if max_price is None and slippage is not None and slippage > self._slippage_bps:
+        if limits.max_price is None and slippage is not None and slippage > self._slippage_bps:
             raise Refused(f"écart estimé {slippage} bps > {self._slippage_bps} bps permis")
         bound_key = "maxBuyPriceUsd" if buying else "minSellPriceUsd"
         try:
             bound = from_micro(details.get(bound_key))
         except (TypeError, ValueError, InvalidOperation):
             raise Refused(f"prix plafond absent de l'ordre ({bound_key})") from None
-        if buying and max_price is not None:
-            if bound > max_price:
+        if buying and limits.max_fee is not None:
+            fee = _micro(details.get("estimatedTotalFeeUsd"))
+            if fee is None or not 0 <= from_micro(fee) <= limits.max_fee:
                 raise Refused(
-                    f"prix plafond {bound.normalize():f} au-dessus du prix maximal de l'ordre "
-                    f"{max_price.normalize():f}"
+                    f"frais annoncés ({details.get('estimatedTotalFeeUsd')!r} micro-USD) absents ou "
+                    f"au-delà de {limits.max_fee.normalize():f} USD : refus de signer"
+                )
+        if buying and limits.max_price is not None:
+            if not 0 < bound <= limits.max_price:
+                raise Refused(
+                    f"prix plafond {bound.normalize():f} hors de ]0 ; {limits.max_price.normalize():f}], "
+                    "le prix maximal de l'ordre"
                 )
             return details
         tolerance = reference * Decimal(self._slippage_bps) / BPS

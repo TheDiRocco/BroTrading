@@ -190,6 +190,20 @@ def test_redemarrage_pas_de_second_ordre_et_paris_en_attente_regles(partie):
     assert len(second.of("decision", round=start)) == 1
 
 
+def test_vieille_issue_pas_encore_publiee_est_relue(partie, bro_home):
+    """U-O27 : au redémarrage, la première lecture ne suffit pas toujours."""
+    from brotrading.updown.ledger import Ledger
+
+    old = (int(__import__("time").time()) // 900 + 96) * 900 - 1800
+    ledger = Ledger(bro_home / "updown" / "paper.jsonl")
+    markets = [f"POLY-{old // 900}-{side}" for side in (0, 1)]
+    ledger.append({"type": "decision", "round": old, "markets": markets, "llm": {}})
+    ledger.append({"type": "bet", "round": old, "who": "llm", "side": "up", "price": 0.5, "contracts": 10,
+                   "stake": 5, "fee": 0.1})  # fmt: skip
+    found = partie({"llm": 0.49, "outcomes": ["up"], "late": 3}, duration=6)
+    assert found.of("outcome", round=old), found.text
+
+
 def test_sans_llm_configure_le_bot_mesure_quand_meme(partie):
     found = partie({}, duration=10, resource="''")
     assert found.of("decision") and not found.orders and not found.calls and "llm.resource" in found.text

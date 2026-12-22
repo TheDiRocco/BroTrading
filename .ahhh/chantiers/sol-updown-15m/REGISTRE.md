@@ -68,8 +68,26 @@ Verdict du relecteur : le rejeu ne fuit pas, les calculs sont justes ; quatre bi
 | U-O20 | Chiffres trop optimistes (intervalles à 1 erreur type, coût du rejeu, puissance) | Corrigée. Intervalles à 95 %, 180 $ pour tout rejouer, 2 600 à 5 000 tours pour conclure | docs |
 | U-O21 | `--max-usd` était un cumul par jour | Corrigée. Plafond par commande | `llm.py`, `commands.py` |
 
+## Relecture finale, argent et sécurité (relecteur neuf, 2026-12-22 20:34Z)
+
+Verdict : « pas prêt pour l'argent réel » ; huit défauts prouvés par exécution. Tous corrigés, chacun avec un test d'abord rouge (`test_ud08_reel.py`, `test_ud06`, `test_ud07`). Rien trouvé contre : double envoi, kill switch pendant un ordre, clés dans les journaux.
+
+| Id | Défaut | Correction |
+|---|---|---|
+| U-O22 | grave : un marché illisible (404) bloquait le règlement de tous les tours suivants, donc la limite de perte | chaque tour est lu à part ; abandon après une heure |
+| U-O23 | grave : à l'arrêt, un ordre en préparation partait encore, et l'achat était oublié | drapeau d'arrêt lu avant chaque envoi ; rempli pendant l'arrêt : trace gardée, kill switch au lancement suivant |
+| U-O24 | remplissage lu après l'issue : position jamais soldée | soldée dès le remplissage |
+| U-O25 | frais réels et plafond nul non contrôlés avant signature | frais absents ou au-dessus de la grille, ou plafond à 0 : rien n'est signé |
+| U-O26 | échéance dépassée pendant l'attente d'un 429 | échéance, arrêt et kill switch relus avant chaque essai |
+| U-O27 | au redémarrage, une issue n'était lue qu'une fois ; perte d'hier comptée 0 aujourd'hui | relue toutes les 5 min ; perte mesurée depuis le prix payé |
+| U-O28 | changer la mise levait l'arrêt définitif ; un pari en attente le bloquait à tort | pertes comptées en mises engagées ; un pari en attente ne bloque pas le lancement |
+| U-O29 | une ligne à moitié écrite abîmait la suivante | la suivante commence toujours à la ligne |
+
+Doutes gardés : le robot de Jupiter peut laisser un ordre ouvert et le remplir quand le prix revient, souvent au mauvais moment. Le papier ne le simule pas. À comparer dès les premiers ordres réels.
+
 ## Constats relevés en route (hors périmètre)
 
-1. `test_d036_renfort::test_b_open_orders_are_canceled_on_ctrl_c` a dépassé 90 s une fois, sous forte charge et pendant que le code changeait ; 17 passages sur 17 ensuite, en 2,4 s. À surveiller en CI.
+1. Lancer les suites en arrière-plan avec `&` fait ignorer SIGINT aux processus : les tests « Ctrl+C » (d036, d040) y échouent à tort. Les lancer sous `timeout`, qui rétablit le signal. Vérifié : 17 passages sur 17.
 2. `venues/jupiter_predict/data.py` : la lecture d'un marché déclaré ne s'arrête pas quand la stratégie s'en désabonne (U-O12, sans effet sur les tours).
 3. `tradingview-ta` (stratégie `self.ta`) fait ce que TradingView fait retirer ailleurs : à retirer ou à remplacer par `updown/indicators.py`.
+4. L'échange de jetons Jupiter (`venues/jupiter/execution.py`) a le même défaut que U-O23 : un ordre en préparation peut partir pendant les dix secondes d'arrêt. Le drapeau `brotrading.stopping.STOPPING` est prêt à y servir.

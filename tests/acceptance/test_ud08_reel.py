@@ -201,7 +201,9 @@ def test_perte_reglee_apres_un_redemarrage(reel):
     assert json.loads((second.home / "pnl" / "positions.json").read_text("utf-8")) == {}
 
 
-@pytest.mark.parametrize("tags", [["max_price=abc"], ["max_price=1.5"], ["max_price=nan"], ["expires=hier"]])
+@pytest.mark.parametrize(
+    "tags", [["max_price=abc"], ["max_price=1.5"], ["max_price=nan"], ["expires=hier"], ["max_fee=-1"]]
+)
 def test_limite_illisible_refuse_l_ordre(tags):
     from brotrading.venues.jupiter_predict.execution import Refused, order_limits
 
@@ -212,6 +214,159 @@ def test_limite_illisible_refuse_l_ordre(tags):
 def test_limites_lues_sur_l_ordre():
     from brotrading.venues.jupiter_predict.execution import order_limits
 
-    assert order_limits(None) == (None, None) and order_limits(["autre"]) == (None, None)
-    price, expires = order_limits(["max_price=0.55", "expires=1797968040.0"])
-    assert float(price) == 0.55 and expires == 1_797_968_040.0
+    empty = order_limits(None)
+    assert empty == order_limits(["autre"]) and (empty.max_price, empty.expires, empty.max_fee) == (None,) * 3
+    found = order_limits(["max_price=0.55", "expires=1797968040.0", "max_fee=0.19"])
+    assert (float(found.max_price), found.expires, float(found.max_fee)) == (0.55, 1_797_968_040.0, 0.19)
+
+
+# --- défauts trouvés à la relecture finale (U-O22 à U-O29) -------------------------------------------
+
+
+def test_un_marche_illisible_ne_bloque_pas_les_autres_reglements(reel):
+    """U-O22 : 404 durable sur le premier tour ; le second, perdu, doit être réglé."""
+    found = reel(
+        {"llm": 0.60, "outcomes": ["down"], "broken": [0]}, duration=22, params="require_proof: false"
+    )
+    settled = [e["round"] for e in found.of("outcome")]
+    bets = sorted({b["round"] for b in found.of("bet") if b["who"] == "llm"})
+    assert len(bets) >= 2 and settled == [bets[1]], found.text
+
+
+def test_arret_demande_pendant_la_preparation_rien_ne_part(reel):
+    """U-O23 : l'ordre se construisait encore pendant les dix secondes d'arrêt du nœud."""
+    late = "require_proof: false, enter_before_secs: 720"
+    found = reel({"llm": 0.60, "orders_delay": 270}, duration=3, params=late)
+    assert found.kind("create_order") and not found.kind("execute"), found.text
+
+
+def test_ordre_rempli_pendant_l_arret_garde_sa_trace(reel):
+    """U-O23 : la stratégie arrêtée n'apprend pas le remplissage ; le lancement suivant doit s'en souvenir."""
+    first = reel({"llm": 0.60}, {"fill_after": 3}, duration=3)
+    assert len(first.kind("execute")) == 1
+    assert (first.home / "inflight" / "jupiter_predict.json").exists(), first.text
+    again = reel({"llm": 0.60}, duration=4)
+    assert again.killed and not again.kind("create_order")
+
+
+@pytest.mark.parametrize("plan, trades", [({"fee_bps": 2000}, {}), ({}, {"orders": ["price:0"]})])
+def test_frais_excessifs_ou_plafond_nul_rien_n_est_signe(reel, plan, trades):
+    """U-O25 : 1 $ de frais sur 5 $ ; prix plafond annoncé à 0."""
+    found = reel({"llm": 0.60, **plan}, trades, duration=9)
+    assert found.kind("create_order") and not found.kind("execute") and not found.killed, found.text
+
+
+def test_garde_rejouee_avant_chaque_essai(monkeypatch):
+    """U-O26 : un 429 fait patienter ; l'échéance est relue avant de renvoyer."""
+    import asyncio
+
+    import httpx
+
+    import brotrading.net as net
+    from brotrading.venues.jupiter_predict.execution import Refused
+    from brotrading.venues.jupiter_predict.http import PredictHttp
+
+    sent = []
+
+    def answer(request):
+        sent.append(request.url.path)
+        return httpx.Response(429, headers={"Retry-After": "0"}, json={})
+
+    monkeypatch.setattr(net, "TRANSPORT", httpx.MockTransport(answer))
+
+    def guard():
+        if sent:
+            raise Refused("échéance de l'ordre passée")
+
+    async def scenario():
+        http = PredictHttp("cle", max_requests_per_sec=50)
+        with pytest.raises(Refused):
+            await http.execute("tx", {}, "id", guard)
+        await http.aclose()
+
+    asyncio.run(scenario())
+    assert len(sent) == 1
+
+
+def _bare(home: Path, start: int = 900):
+    """La stratégie réelle sans nœud, avec un tour décidé et un ordre parti."""
+    from nautilus_trader.model import StrategyId
+    from nautilus_trader.trading import StrategyConfig
+
+    from brotrading.risk import DailyPnl
+    from brotrading.strategies.base import BroServices
+    from brotrading.strategies.builtin.updown import UpDown, rule_of
+    from brotrading.updown.decision import Choice
+    from brotrading.updown.ledger import Ledger
+    from brotrading.updown.rounds import Round, RoundBoard
+
+    services = BroServices(mode="live", data_dir=home, pnl=DailyPnl(home, keep_positions=True))
+    bot = UpDown(StrategyConfig(strategy_id=StrategyId("updown-001")), services=services)
+    bot.rule, bot.board = rule_of(bot.params), RoundBoard()
+    bot.ledger = Ledger(home / "updown" / "live.jsonl")
+    bot.board.rounds[start] = Round(start, "POLY-1-0", "POLY-1-1")
+    choice = Choice("up", 0.02, 0.50, 0.52)
+    markets = ["POLY-1-0", "POLY-1-1"]
+    bot.ledger.append({"type": "decision", "round": start, "markets": markets, "llm": {}})
+    bot._ordered = {"POLY-1-0-YES.JUPPRED": (start, choice)}
+    return bot
+
+
+def _filled():
+    from types import SimpleNamespace
+
+    amounts = {"last_px": "0.5", "last_qty": "10", "commission": "0.05 USDC"}
+    return SimpleNamespace(instrument_id="POLY-1-0-YES.JUPPRED", order_side="BUY", **amounts)
+
+
+def test_rempli_apres_la_publication_de_l_issue(bro_home):
+    """U-O24 : le remplissage arrive quand le tour est déjà réglé."""
+    bot = _bare(bro_home)
+    bot.board.outcomes[900] = "down"
+    bot._settle()
+    bot.on_order_filled(_filled())
+    assert bot.position("POLY-1-0-YES.JUPPRED") == 0 and bot.pnl_today() == pytest.approx(-5.05)
+
+
+def test_perte_reglee_le_lendemain_compte_dans_le_jour(bro_home):
+    """U-O27 : achat hier, issue lue aujourd'hui."""
+    bot = _bare(bro_home)
+    bot.on_order_filled(_filled())
+    path = bro_home / "pnl" / "positions.json"
+    kept = json.loads(path.read_text("utf-8"))
+    path.write_text(json.dumps({k: {**v, "day": "2020-01-01"} for k, v in kept.items()}), "utf-8")
+    for day in (bro_home / "pnl").glob("20*.json"):
+        day.unlink()
+    again = _bare(bro_home)
+    again.board.outcomes[900] = "down"
+    again._settle()
+    assert again.pnl_today() == pytest.approx(-5.0)
+
+
+def _losses(home: Path, count: int, pending: int = 0, stake: float = 5) -> None:
+    from brotrading.updown.ledger import Ledger
+
+    ledger = Ledger(home / "updown" / "live.jsonl")
+    for k in range(1, count + pending + 1):
+        ledger.append({"type": "decision", "round": 900 * k, "settings": "x", "model": "m", "llm": {}})
+        ledger.append({"type": "bet", "round": 900 * k, "who": "llm", "side": "up", "price": 0.5,
+                       "contracts": 2 * stake, "stake": stake, "fee": 0.1})  # fmt: skip
+        if k <= count:
+            ledger.append({"type": "outcome", "round": 900 * k, "outcome": "down"})
+
+
+@pytest.mark.parametrize(
+    "stake, count, pending, refused", [(5, 15, 0, True), (6, 15, 0, True), (5, 14, 1, False)]
+)
+def test_arret_definitif_compte_en_mises_engagees(bro_home, tmp_path, stake, count, pending, refused):
+    """U-O28 : changer la mise ne lève pas l'arrêt ; un pari en attente ne le déclenche pas."""
+    from brotrading.config import load_config
+    from brotrading.strategies.builtin.updown import UpDown, UpDownParams
+
+    _losses(bro_home, count, pending)
+    path = tmp_path / "c.yaml"
+    text = CONFIG.format(params="", loss=25).replace("max_order_usd: 5", "max_order_usd: 9")
+    path.write_text(text, "utf-8")
+    params = UpDownParams(stake_usd=stake, require_proof=False)
+    reason = UpDown.check_start("live", params, load_config(path), bro_home)
+    assert (reason is not None and "arrêt définitif" in reason) is refused

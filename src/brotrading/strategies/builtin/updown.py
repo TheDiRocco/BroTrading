@@ -45,7 +45,7 @@ from brotrading.updown.decision import (
 from brotrading.updown.decision import choices as decide
 from brotrading.updown.ledger import Ledger, LedgerError
 from brotrading.updown.prices import DataError, PriceFeed
-from brotrading.updown.proof import cumulative, gate
+from brotrading.updown.proof import cumulative, gate, stakes_lost
 from brotrading.updown.rounds import SIDES, Quotes, Round, RoundBoard, fetch_outcome
 from brotrading.updown.snapshot import PROMPT_VERSION, Snapshot, build
 
@@ -57,9 +57,11 @@ log = logging.getLogger("brotrading.updown")
 TICK_SECS = 0.5
 QUOTE_AGE_SECS = 20.0  # sans clé, un carnet est lu toutes les 2 à 4 s
 QUOTE_WAIT_SECS = 10.0
+FEE_TOLERANCE_USD = 0.01  # Jupiter arrondit au cent supérieur, parfois deux fois
 MUTE_ALERT = 4
 WHO = LLM
-MAX_RESOLVED_AT_START = 60
+RESOLVE_OLD_SECS = 300.0  # intervalle entre deux relectures des issues qui manquent
+MAX_RESOLVED = 60  # tours relus à chaque fois, les plus récents d'abord
 
 
 class UpDownParams(BroParams):
@@ -71,7 +73,7 @@ class UpDownParams(BroParams):
     margin: float = Field(0.01, ge=0, le=0.2)
     fee_rate: float = Field(0.07, ge=0, le=0.2)
     max_bets_per_day: int = Field(12, ge=1, le=96)
-    paper_delay_secs: float = Field(20, ge=0, le=60)
+    paper_delay_secs: float = Field(20, ge=5, le=60)  # à zéro, le papier serait trop beau
     require_proof: bool = True
     stop_after_stakes: float = Field(15, gt=0, le=100)  # réel : arrêt définitif à cette perte cumulée
 
@@ -147,14 +149,15 @@ class UpDown(BroStrategy):
         if mode != "live":
             return None
         try:
-            lost = cumulative(Ledger(ledger_path(base, "live")))
+            # Un pari en attente ne bloque pas le lancement : seul le bot en marche peut lire son issue.
+            lost = stakes_lost(Ledger(ledger_path(base, "live")), pending=False)
             state = gate(Ledger(ledger_path(base, "paper")), settings_key(params, config.llm.label))
         except LedgerError as exc:
             return str(exc)
-        if lost <= -params.stop_after_stakes * params.stake_usd:
+        if lost >= params.stop_after_stakes:
             return (
-                f"arrêt définitif : perte réelle cumulée de {-lost:.2f} USD, au-delà de "
-                f"{params.stop_after_stakes:g} mises. Retour au papier (docs/STRATEGIE_UPDOWN.md, §7)"
+                f"arrêt définitif : perte réelle cumulée de {lost:.1f} mises, limite "
+                f"{params.stop_after_stakes:g}. Retour au papier (docs/STRATEGIE_UPDOWN.md, §7)"
             )
         if params.require_proof and not state.open:
             return (
@@ -196,9 +199,7 @@ class UpDown(BroStrategy):
             self._proven = state.model if state.open else None
             if not state.open:
                 log.warning("ARGENT RÉEL SANS PREUVE D'AVANTAGE (%s) : votre choix explicite", state.reason)
-        waiting = [s for s in self.ledger.awaiting() if s + 900 < clock.now()][-MAX_RESOLVED_AT_START:]
-        if waiting:
-            self._pool.submit(lambda: self._resolve_old(waiting))
+        self._next_resolve, self._resolving = 0.0, False
         self.every(TICK_SECS, "tour")
 
     def on_stop(self) -> None:
@@ -218,6 +219,7 @@ class UpDown(BroStrategy):
     def _tick(self, now: float) -> None:
         params = self.params
         self._settle()
+        self._reread_old(now)
         while not self._inbox.empty():
             self._decide(self._inbox.get_nowait(), now)
         if self._entry is not None:
@@ -341,9 +343,9 @@ class UpDown(BroStrategy):
             return None
         if params.require_proof and thought.model != self._proven:
             return f"le modèle qui répond ({printable(thought.model)}) n'est pas celui de la preuve"
-        lost = cumulative(self.ledger)
-        if lost <= -params.stop_after_stakes * params.stake_usd:
-            return f"arrêt définitif : perte réelle cumulée de {-lost:.2f} USD"
+        lost = stakes_lost(self.ledger, pending=True)
+        if lost >= params.stop_after_stakes:
+            return f"arrêt définitif : perte réelle cumulée de {lost:.1f} mises, issues en attente comprises"
         return None
 
     def _report_decision(self, found: Round, thought: _Thought, choice: Choice) -> None:
@@ -400,11 +402,14 @@ class UpDown(BroStrategy):
         self._ordered[instrument] = (found.start, choice)
         # À la publication de l'issue, le simulateur règle la position à 1 ou 0.
         self.subscribe_instrument_close(InstrumentId.from_str(instrument))
+        price = choice.price or 0.0
+        fee = fee_usd(params.stake_usd / price, price, params.fee_rate)
         verdict = self.take_usd(
             instrument,
             params.stake_usd,
             max_price=choice.max_price,
             expires=found.start + params.enter_before_secs,
+            max_fee=round(fee + FEE_TOLERANCE_USD, 2),
         )
         if not verdict.ok:
             self._ordered.pop(instrument, None)
@@ -425,6 +430,9 @@ class UpDown(BroStrategy):
             self._append_bet(found, WHO, replace(choice, price=price), contracts, fee)
         except LedgerError as exc:
             log.critical("achat fait mais non noté (%s) : il est compté au prix prévu", exc)
+        outcome = self.ledger.rounds[start].outcome
+        if outcome is not None:  # l'issue a paru avant le remplissage (U-O24)
+            self._settle_position(start, outcome)
 
     def on_order_rejected(self, event: Any) -> None:
         self._lost_order(event)
@@ -493,14 +501,33 @@ class UpDown(BroStrategy):
                 bet = self.ledger.rounds[start].bets.get(WHO)
                 refund = bet.price if bet else 0.0
                 payout = refund if outcome == "annulé" else float(side == outcome)
+                if refund:  # achat d'un jour précédent : la perte se mesure depuis le prix payé (U-O27)
+                    self._bro_pnl.mark(instrument, refund)
                 self._bro_pnl.on_fill(instrument, "SELL", held, payout)
 
+    def _reread_old(self, now: float) -> None:
+        """Relit régulièrement les issues que le connecteur ne suit pas : tours d'un lancement précédent, ou
+        publiés après plus d'une heure."""
+        if self._resolving or time.monotonic() < self._next_resolve:
+            return
+        self._next_resolve = time.monotonic() + RESOLVE_OLD_SECS
+        followed = {s for s in self.board.rounds if self.board.outcomes.get(s) != "inconnue"}
+        waiting = [s for s in self.ledger.awaiting() if s + 930 < now and s not in followed][-MAX_RESOLVED:]
+        if waiting:
+            self._resolving = self._pool.submit(lambda: self._resolve_old(waiting))
+
     def _resolve_old(self, starts: list[int]) -> None:
-        """Issues des tours d'un lancement précédent, lues une à une au débit permis sans clé."""
+        """Lit ces issues une à une, au débit permis sans clé (dans un thread)."""
+        try:
+            self._read_outcomes(starts)
+        finally:
+            self._resolving = False
+
+    def _read_outcomes(self, starts: list[int]) -> None:
         for start in reversed(starts):
             markets = (self.ledger.rounds[start].decision or {}).get("markets")
             if not markets or self._pool.closed:
                 continue
             outcome = fetch_outcome(str(markets[0]))
             if outcome is not None:
-                self.board.outcomes.setdefault(start, outcome)
+                self.board.outcomes[start] = outcome

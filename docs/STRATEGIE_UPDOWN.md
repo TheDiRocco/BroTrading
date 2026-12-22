@@ -84,7 +84,7 @@ Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au 
 
 ## 8. Ce que cette stratégie ne sait pas
 
-- Les frais de Jupiter sur ces marchés : ses pages se contredisent. Le bot lit les frais réels dans la réponse de l'API avant de signer.
+- Les frais de Jupiter sur ces marchés : ses pages se contredisent. Le bot lit les frais annoncés avant de signer, et refuse au-delà de sa grille.
 - Les tours sont corrélés entre eux, et le régime change : frais modifiés le 20 novembre 2026, règlement sur moyenne depuis le 7 août.
 - Le pilote a fait juger 80 tours d'affilée par conversation ; le bot fait un appel par tour. Les résultats peuvent différer.
-- Le délai du robot de Jupiter qui remplit les ordres : non publié. Le papier compte 20 secondes, une hypothèse à comparer aux premiers ordres réels.
+- Le délai du robot de Jupiter qui remplit les ordres : non publié. Le papier compte 20 secondes, une hypothèse à comparer aux premiers ordres réels. Il ne simule pas un ordre resté ouvert puis rempli au mauvais moment.

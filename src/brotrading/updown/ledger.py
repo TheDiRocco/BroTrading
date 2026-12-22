@@ -98,6 +98,7 @@ class Ledger:
                 if self._sync:
                     os.fsync(handle.fileno())
         except OSError as exc:
+            self._ragged = True  # une partie de la ligne a pu être écrite : la suivante commencera à la ligne
             raise LedgerError(f"grand livre impossible à écrire ({exc.strerror or exc})") from None
         self._ragged = False
         self._apply(event)

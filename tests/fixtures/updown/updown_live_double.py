@@ -1,13 +1,13 @@
 """Doublure du mode réel : les tours et les prix de `updown_double`, les ordres de `jupiter_predict_double`.
 
 Les ordres sont de vraies transactions Solana construites localement avec une clé jetable ; rien ne sort.
-`orders_delay` : secondes virtuelles avant la réponse de `POST /orders`.
+`orders_delay` : secondes virtuelles avant la réponse de `POST /orders`. `fee_bps` : frais annoncés (100).
 """
 
 from __future__ import annotations
 
+import asyncio
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -40,14 +40,19 @@ def install_live(journal: str, plan: dict[str, Any], trades: dict[str, Any], spe
 
     rounds = install(journal, plan, speed)
     trading.PRICING = _Prices(rounds)
+    trading.FEE_RATE_BPS = plan.get("fee_bps", 100)
     trading.REAL_BUY_PRICE = round(rounds.book()[1] * 1e6)
     orders = trading.JupiterPredictDouble(journal + ".ordres", trades)
 
-    def handle(request: httpx.Request) -> httpx.Response:
+    async def slowly(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(plan["orders_delay"] / speed)  # le nœud continue de tourner pendant l'attente
+        return orders.handle(request)
+
+    def handle(request: httpx.Request) -> Any:
         route = request.url.path.removeprefix("/prediction/v1")
         if request.url.host == "rpc.doublure.test" or route.startswith(ORDER_ROUTES):
-            if route == "/orders" and request.method == "POST":
-                time.sleep(plan.get("orders_delay", 0) / speed)
+            if route == "/orders" and request.method == "POST" and plan.get("orders_delay"):
+                return slowly(request)
             return orders.handle(request)
         return rounds.handle(request)
 

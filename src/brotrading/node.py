@@ -44,6 +44,7 @@ from brotrading.secrets import (
 )
 from brotrading.signals import SignalHub
 from brotrading.signals.ta import TaProvider
+from brotrading.stopping import STOPPING
 from brotrading.strategies.base import BroServices
 from brotrading.updown.rounds import RoundBoard
 from brotrading.venues import VenueContext, preflight
@@ -354,6 +355,7 @@ def _run_ready(
     flag: _StopFlag,
 ) -> int:
     config = prepared.config
+    STOPPING.clear()
     if flag.signum is not None:
         return _stopped_early()
     refusal = prepared.strategy.cls.check_start(decision.mode, prepared.params, config, base)

@@ -71,6 +71,7 @@ from brotrading.risk import BUSY_MARK, USD_LIKE, DailyPnl, KillSwitch, OrderInte
 from brotrading.rules import OrderShape, rules_for
 from brotrading.signals import SignalHub
 from brotrading.signals.hub import printable
+from brotrading.stopping import STOPPING
 from brotrading.verdict import ACCEPTED, Verdict, refused
 
 log = logging.getLogger("brotrading.strategy")
@@ -520,12 +521,18 @@ class BroStrategy(Strategy):
         return self._bro_market(instrument, "SELL", qty)
 
     def buy_quote(
-        self, instrument: str, usd: float, max_price: float | None = None, expires: float | None = None
+        self,
+        instrument: str,
+        usd: float,
+        max_price: float | None = None,
+        expires: float | None = None,
+        max_fee: float | None = None,
     ) -> Verdict:
         """Achat au marché pour un montant en monnaie de cotation (USD, USDC…).
 
         `max_price` : refusé si le prix demandé le dépasse. `expires` (secondes Unix) : rien ne part après.
-        Jupiter Prediction recontrôle les deux juste avant de signer, puis avant d'envoyer (U-O04).
+        `max_fee` : frais totaux permis, en USD. Jupiter Prediction contrôle les trois avant de signer, puis
+        l'échéance avant chaque envoi (U-O04).
         """
         if max_price is not None:
             ask = self._bro_reference_price(instrument, "BUY")
@@ -534,7 +541,7 @@ class BroStrategy(Strategy):
             if ask > max_price + EPSILON:
                 why = f"prix demandé {ask:g} > maximum {max_price:g}"
                 return self._bro_refuse("MAX_PRICE", why, instrument)
-        limits = {"max_price": max_price, "expires": expires}
+        limits = {"max_price": max_price, "expires": expires, "max_fee": max_fee}
         tags = [f"{name}={value!r}" for name, value in limits.items() if value is not None]
         return self._bro_market(instrument, "BUY", usd, quote=True, tags=tags or None)
 
@@ -593,10 +600,15 @@ class BroStrategy(Strategy):
         return self.limit(instrument, side, qty, reference, tif="IOC")
 
     def take_usd(
-        self, instrument: str, usd: float, max_price: float | None = None, expires: float | None = None
+        self,
+        instrument: str,
+        usd: float,
+        max_price: float | None = None,
+        expires: float | None = None,
+        max_fee: float | None = None,
     ) -> Verdict:
-        """Achat exécutable tout de suite pour environ `usd` dollars. `max_price` et `expires` : voir
-        `buy_quote` ; ailleurs que sur Jupiter et Jupiter Prediction, ils sont refusés."""
+        """Achat exécutable tout de suite pour environ `usd` dollars. `max_price`, `expires` et `max_fee` :
+        voir `buy_quote` ; sur une plateforme à cours limité, ils sont refusés."""
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
@@ -604,9 +616,9 @@ class BroStrategy(Strategy):
             return self._bro_shape(instrument, f"montant invalide : {usd!r} (nombre fini et positif)")
         rules = rules_for(str(iid.venue))
         if "MARKET" in rules.order_types and rules.quote_buys:
-            return self.buy_quote(instrument, usd, max_price, expires)
-        if max_price is not None or expires is not None:
-            return self._bro_shape(instrument, "max_price et expires : pas pris en charge ici")
+            return self.buy_quote(instrument, usd, max_price, expires, max_fee)
+        if any(limit is not None for limit in (max_price, expires, max_fee)):
+            return self._bro_shape(instrument, "max_price, expires et max_fee : pas pris en charge ici")
         reference = self._bro_reference_price(str(iid), "BUY")
         if reference is None:
             return self._bro_no_price(instrument)
@@ -841,6 +853,7 @@ class BroStrategy(Strategy):
 
     def _bro_before_stop(self) -> None:
         self._bro_stopping = True
+        STOPPING.set()
         self._bro_flatten_wanted = False
         self._bro_cancel_own_at_stop()
         log.info(

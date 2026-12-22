@@ -35,6 +35,8 @@ jobs:
         run: uv run python scripts/secret_scan.py
       - name: Vérification rapide (oracles des items passing, tests unitaires)
         run: uv run python scripts/verify.py --fast
+      - name: Stratégie updown (oracles du chantier sol-updown-15m)
+        run: uv run python scripts/verify.py --fast --features .ahhh/chantiers/sol-updown-15m/FEATURES.json
       - name: Parcours de bout en bout en papier
         run: uv run python scripts/verify.py --e2e
       - name: Journal détaillé de la vérification (en cas d'échec)

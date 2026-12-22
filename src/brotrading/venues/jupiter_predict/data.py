@@ -294,7 +294,7 @@ class PredictDataClient(MarketDataClient):
             waiting = now - found.end
             if start in board.outcomes or waiting < RESOLVE_AFTER_SECS or self._http is None:
                 continue
-            outcome = read_outcome(await self._http.market(found.up)) if self._wanted(found) else "ignoré"
+            outcome = await self._outcome(found)
             if outcome is None and waiting > RESOLVE_GIVE_UP_SECS:
                 outcome = "inconnue"
                 log.error("issue du tour %s toujours inconnue après une heure : vérifiez sur jup.ag", start)
@@ -308,6 +308,16 @@ class PredictDataClient(MarketDataClient):
                     if found.instrument(side) in self._closes:
                         self._close(found.instrument(side), won=side == outcome)
         return RESOLVE_SECS
+
+    async def _outcome(self, found: Round) -> str | None:
+        """Issue d'un tour, ou None. Un marché illisible n'empêche pas de régler les suivants (U-O22)."""
+        if not self._wanted(found):
+            return "ignoré"
+        try:
+            return read_outcome(await self._http.market(found.up))  # type: ignore[union-attr]
+        except JupiterError as exc:
+            self._warn(f"{SERIES} (issue de {found.start})", str(exc))
+            return None
 
     def _close(self, iid: str, *, won: bool) -> None:
         now = self.clock.timestamp_ns()

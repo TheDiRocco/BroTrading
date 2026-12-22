@@ -95,6 +95,28 @@ def test_ordre_sans_suite_compte_comme_un_achat(tmp_path):
     assert not Ledger(ledger.path).rounds[900].bets
 
 
+def test_ligne_a_moitie_ecrite_n_abime_pas_la_suivante(tmp_path, monkeypatch):
+    """U-O29 : disque plein au milieu d'une ligne, puis place retrouvée."""
+    import os
+
+    from brotrading.updown.ledger import Ledger, LedgerError
+
+    ledger = Ledger(tmp_path / "p.jsonl")
+
+    def full(_fd):
+        with ledger.path.open("r+b") as handle:
+            handle.truncate(20)
+        raise OSError(28, "disque plein")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(os, "fsync", full)
+        with pytest.raises(LedgerError):
+            ledger.append(_bet(900)[0])
+    ledger.append(_bet(1800)[0])
+    again = Ledger(ledger.path)
+    assert again.decided(1800) and again.damaged == 1
+
+
 def test_disque_en_panne_leve_une_erreur(tmp_path):
     from brotrading.updown.ledger import Ledger, LedgerError
 

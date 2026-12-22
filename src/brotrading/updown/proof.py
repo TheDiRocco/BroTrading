@@ -91,6 +91,17 @@ def cumulative(ledger: Ledger, who: str = WHO) -> float:
     return sum(_return(record, who) * record.bets[who].cost for record in _records(ledger, who))
 
 
+def stakes_lost(ledger: Ledger, who: str = WHO, *, pending: bool) -> float:
+    """Perte cumulée, en mises réellement engagées à chaque pari : changer la mise n'efface rien. `pending` :
+    compte perdus les paris sans issue."""
+    total = 0.0
+    for record in _records(ledger, who):
+        bet = record.bets[who]
+        if pending or bet.pnl(record.outcome) is not None:
+            total -= _return(record, who) * bet.cost / bet.stake
+    return total
+
+
 def _mean(values: list[float]) -> tuple[float, float]:
     """(moyenne, erreur type)."""
     n = len(values)

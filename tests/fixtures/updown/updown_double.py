@@ -17,6 +17,8 @@ Plan (dict) :
 - `timed` : « 404 » (route absente) ;
 - `coinbase` : « 503 » ; `jupiter_down_from` : secondes virtuelles après lesquelles Jupiter ne répond plus ;
 - `rules` : texte de règle à la place du vrai ;
+- `broken` : rangs des tours dont `/markets` répond toujours 404 ; `late` : nombre de lectures d'un tour
+  d'avant le lancement qui le disent encore ouvert ;
 - `llm` : réponse de Foundry : une probabilité, « timeout », « 500 », « refus », « charabia », ou une liste de
   réponses jouées dans l'ordre puis répétées sur la dernière ; `llm_delay` : secondes virtuelles d'attente.
 """
@@ -46,6 +48,7 @@ class UpDownDouble:
         self.journal, self.plan, self.speed = Path(journal), dict(plan or {}), speed
         self._lock = threading.Lock()
         self._asked = 0
+        self._late = int((plan or {}).get("late", 0))
         self._real0: float | None = None  # l'horloge part à la première requête : le nœud est alors prêt
         # Des tours dans le futur réel : Nautilus voit des instruments ni échus ni trop anciens.
         self.first = (int(time.time()) // SECS + 96) * SECS
@@ -201,6 +204,12 @@ class UpDownDouble:
             return httpx.Response(200, json={"trading_active": True})
         number, _, side = market_id.removeprefix("POLY-").partition("-")
         start = int(number) * SECS
+        if kind == "markets" and (start - self.first) // SECS in self.plan.get("broken", ()):
+            return httpx.Response(404, json={"message": "Market not found"})
+        if kind == "markets" and start < self.first and self._late > 0:
+            self._late -= 1
+            body = {**self._market(start, int(side)), "status": "open", "result": None}
+            return httpx.Response(200, json=body)
         if kind == "markets":
             return httpx.Response(200, json=self._market(start, int(side)))
         bid, ask = self.book()
@@ -244,6 +253,7 @@ def install(journal: str, plan: dict[str, Any] | None = None, speed: float = 60.
     data.ROLL_SECS = data.RESOLVE_SECS = 0.2
     llm.TRANSPORT = httpx2.MockTransport(double.foundry)
     strategy.TICK_SECS = 0.05
+    strategy.RESOLVE_OLD_SECS = 0.3
     rounds.KEYLESS_PAUSE_SECS = 0.0
     return double
 

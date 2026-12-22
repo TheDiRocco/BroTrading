@@ -14,6 +14,7 @@ classée par l'exécution (I4). La clé n'apparaît dans aucun message.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -34,6 +35,7 @@ from brotrading.venues.jupiter.http import (
 
 BASE_URL = "https://api.jup.ag/prediction/v1"
 SEARCH_LIMIT = 10
+Guard = Callable[[], None]
 
 
 class PredictHttp:
@@ -148,10 +150,15 @@ class PredictHttp:
 
     # --- envois uniques ----------------------------------------------------------------------------
 
-    async def _once(self, method: str, path: str, payload: dict[str, Any] | None = None) -> ExecuteReply:
-        """Un envoi (et de nouveaux essais sur 429 seulement). Ne lève jamais."""
+    async def _once(
+        self, method: str, path: str, payload: dict[str, Any] | None = None, guard: Guard | None = None
+    ) -> ExecuteReply:
+        """Un envoi (et de nouveaux essais sur 429 seulement). Ne lève jamais, sauf `guard` : appelée après
+        chaque attente, juste avant chaque essai, elle peut interdire l'envoi."""
         for attempt in range(EXECUTE_429_ATTEMPTS + 1):
             await self._limiter.wait()
+            if guard is not None:
+                guard()
             try:
                 response = await self._client.request(method, path, json=payload)
             except httpx.TransportError as exc:
@@ -170,15 +177,17 @@ class PredictHttp:
             return ExecuteReply(response.status_code, body, error)
         return ExecuteReply(429, error="trop de requêtes (HTTP 429)")
 
-    async def create_order(self, payload: dict[str, Any]) -> ExecuteReply:
-        return await self._once("POST", "/orders", payload)
+    async def create_order(self, payload: dict[str, Any], guard: Guard | None = None) -> ExecuteReply:
+        return await self._once("POST", "/orders", payload, guard)
 
     async def close_position(self, position_pubkey: str, owner: str) -> ExecuteReply:
         return await self._once("DELETE", f"/positions/{position_pubkey}", {"ownerPubkey": owner})
 
-    async def execute(self, signed_transaction: str, context: Any, request_id: str) -> ExecuteReply:
+    async def execute(
+        self, signed_transaction: str, context: Any, request_id: str, guard: Guard | None = None
+    ) -> ExecuteReply:
         payload = {"signedTransaction": signed_transaction, "context": context, "requestId": request_id}
-        return await self._once("POST", "/execute", payload)
+        return await self._once("POST", "/execute", payload, guard)
 
     async def order_status(self, order_pubkey: str) -> ExecuteReply:
         return await self._once("GET", f"/orders/status/{order_pubkey}")
