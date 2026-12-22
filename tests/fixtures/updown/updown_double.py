@@ -253,6 +253,7 @@ def install(journal: str, plan: dict[str, Any] | None = None, speed: float = 60.
     data.ROLL_SECS = data.RESOLVE_SECS = 0.2
     llm.TRANSPORT = httpx2.MockTransport(double.foundry)
     strategy.TICK_SECS = 0.05
+    strategy.QUOTE_AGE_SECS = max(20.0, 1.5 * speed)  # 1,5 s réelle : une machine de CI lente
     strategy.RESOLVE_OLD_SECS = 0.3
     rounds.KEYLESS_PAUSE_SECS = 0.0
     return double

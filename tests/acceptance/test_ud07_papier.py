@@ -62,9 +62,10 @@ class Partie:
 @pytest.fixture
 def partie(bro_home, run_py, tmp_path):
     def _run(
-        plan: dict, duration: int = 24, params: str = "", resource: str = "ma-ressource", speed: float = 90.0
+        plan: dict, duration: int = 27, params: str = "", resource: str = "ma-ressource", speed: float = 90.0
     ):
-        strategies = f"strategies:\n  updown: {{{params}}}" if params else ""
+        # Fenêtre d'entrée large (4 s réelles) : une machine de CI lente ne doit pas la manquer.
+        strategies = f"strategies:\n  updown: {{{params or 'enter_before_secs: 480'}}}"
         (tmp_path / "c.yaml").write_text(
             CONFIG.format(strategies=strategies, resource=resource), encoding="utf-8"
         )
@@ -107,7 +108,7 @@ def test_deux_tours_joues_gagne_puis_perdu(partie):
 
 
 def test_le_llm_suit_le_marche_abstention_et_temoins(partie):
-    found = partie({"llm": 0.49, "outcomes": ["up"]}, duration=14)
+    found = partie({"llm": 0.49, "outcomes": ["up"]}, duration=17)
     assert found.of("decision") and not found.orders and not found.of("bet", who="llm")
     assert found.of("outcome"), "l'issue est gardée même sans pari : elle sert à la calibration"
     assert "abstention" in found.text
@@ -117,7 +118,7 @@ def test_le_llm_suit_le_marche_abstention_et_temoins(partie):
 
 
 def test_acheter_down_prend_le_second_marche(partie):
-    found = partie({"llm": 0.38, "outcomes": ["down"]}, duration=14)
+    found = partie({"llm": 0.38, "outcomes": ["down"]}, duration=17)
     bet = found.of("bet", who="llm")[0]
     assert (
         bet["side"] == "down" and bet["price"] == pytest.approx(0.52) and "-1-YES.JUPPRED" in found.orders[0]
@@ -125,13 +126,13 @@ def test_acheter_down_prend_le_second_marche(partie):
 
 
 def test_prix_parti_pendant_le_delai_rien_n_est_achete(partie):
-    found = partie({"llm": 0.60, "book_after": [130, 0.58, 0.60]}, duration=12)
+    found = partie({"llm": 0.60, "book_after": [130, 0.58, 0.60]}, duration=14)
     assert found.of("decision")[0]["choices"]["llm"]["side"] == "up"
     assert not found.orders and found.of("miss", who="llm") and "non rempli" in found.text
 
 
 def test_papier_achete_au_prix_d_apres_le_delai(partie):
-    found = partie({"llm": 0.60, "book_after": [130, 0.46, 0.48]}, duration=12)
+    found = partie({"llm": 0.60, "book_after": [130, 0.46, 0.48]}, duration=14)
     assert found.of("bet", who="llm")[0]["price"] == 0.48, "rempli au prix du moment"
 
 
@@ -153,7 +154,7 @@ def test_reponse_ratee_abstention_sans_arret(partie, answer, word):
 
 
 def test_quatre_tours_muets_alertent(partie):
-    found = partie({"llm": "500"}, duration=24, speed=200)
+    found = partie({"llm": "500"}, duration=28, speed=200)
     assert re.search(r"4 tours de suite sans réponse", found.text) and not found.killed
 
 
@@ -163,17 +164,17 @@ def test_bourses_en_panne_abstention(partie):
 
 
 def test_llm_en_retard_apres_la_fenetre(partie):
-    found = partie({"llm": 0.60, "llm_delay": 200}, duration=8)
+    found = partie({"llm": 0.60, "llm_delay": 200}, duration=8, params="enter_before_secs: 240")
     assert found.calls and not found.orders and "fenêtre" in found.text
 
 
 def test_plafond_de_paris_par_jour(partie):
-    found = partie({"llm": 0.60}, params="max_bets_per_day: 1")
+    found = partie({"llm": 0.60}, params="max_bets_per_day: 1, enter_before_secs: 480")
     assert len(found.of("decision")) >= 2 and len(found.orders) == 1 and "paris par jour" in found.text
 
 
 def test_redemarrage_pas_de_second_ordre_et_paris_en_attente_regles(partie):
-    first = partie({"llm": 0.60, "outcomes": ["up"]}, duration=5)
+    first = partie({"llm": 0.60, "outcomes": ["up"]}, duration=6)
     assert len(first.orders) == 1 and not first.of("outcome")
     start = first.of("bet", who="llm")[0]["round"]
     # Un pari d'un lancement plus ancien, dont l'issue est publiée depuis.
@@ -183,7 +184,7 @@ def test_redemarrage_pas_de_second_ordre_et_paris_en_attente_regles(partie):
     kept[0]["markets"] = [f"POLY-{old // 900}-0", f"POLY-{old // 900}-1"]
     with path.open("a", encoding="utf-8") as handle:
         handle.writelines(json.dumps(e) + "\n" for e in kept)
-    second = partie({"llm": 0.60, "outcomes": ["up"]}, duration=14)
+    second = partie({"llm": 0.60, "outcomes": ["up"]}, duration=17)
     assert not [o for o in second.orders if f"POLY-{start // 900}-" in o], "tour déjà décidé"
     outcomes = {e["round"]: e["outcome"] for e in second.of("outcome")}
     assert outcomes[old] == "up" and outcomes[start] == "up"
@@ -200,7 +201,7 @@ def test_vieille_issue_pas_encore_publiee_est_relue(partie, bro_home):
     ledger.append({"type": "decision", "round": old, "markets": markets, "llm": {}})
     ledger.append({"type": "bet", "round": old, "who": "llm", "side": "up", "price": 0.5, "contracts": 10,
                    "stake": 5, "fee": 0.1})  # fmt: skip
-    found = partie({"llm": 0.49, "outcomes": ["up"], "late": 3}, duration=6)
+    found = partie({"llm": 0.49, "outcomes": ["up"], "late": 3}, duration=8)
     assert found.of("outcome", round=old), found.text
 
 

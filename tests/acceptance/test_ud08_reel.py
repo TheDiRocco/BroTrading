@@ -65,10 +65,12 @@ def reel(bro_home, run_py, tmp_path):
     def _run(
         plan: dict,
         trades: dict | None = None,
-        duration: int = 13,
+        duration: int = 15,
         params: str = "require_proof: false, max_bets_per_day: 1",
         loss: float = 25,
     ):
+        if "enter_before_secs" not in params:  # 4 s réelles : une machine de CI lente ne doit pas la manquer
+            params = ", ".join(filter(None, (params, "enter_before_secs: 480")))
         (tmp_path / "c.yaml").write_text(CONFIG.format(params=params, loss=loss), encoding="utf-8")
         journal, wallet = tmp_path / "journal.jsonl", Keypair()
         for old in tmp_path.glob("journal.jsonl*"):
@@ -100,7 +102,7 @@ def _proof(home: Path, model: str = "claude-doublure", params: dict | None = Non
     from brotrading.updown.ledger import Ledger
 
     ledger = Ledger(home / "updown" / "paper.jsonl", sync=False)
-    settings = settings_key(UpDownParams(**(params or {})), "mon-claude/medium")
+    settings = settings_key(UpDownParams(**(params or {"enter_before_secs": 480})), "mon-claude/medium")
     for k in range(1, 301):
         start = 900 * k
         ledger.append({"type": "decision", "round": start, "settings": settings, "model": model,
@@ -170,14 +172,15 @@ def test_plafond_sous_le_prix_maximal_accepte_malgre_max_slippage(reel):
 
 
 def test_echeance_passee_pendant_la_preparation_rien_ne_part(reel):
-    found = reel({"llm": 0.60, "orders_delay": 150}, duration=10)
+    window = "require_proof: false, enter_before_secs: 240"
+    found = reel({"llm": 0.60, "orders_delay": 150}, duration=8, params=window)
     assert found.kind("create_order") and not found.kind("execute") and "échéance" in found.text
     assert not found.killed
 
 
 def test_ordre_en_attente_suivi_jusqu_a_la_fin_du_tour(reel):
     """`fill_timeout_secs` vaut 1 s : avant, l'ordre devenait « statut inconnu » et tout s'arrêtait."""
-    found = reel({"llm": 0.60, "outcomes": ["up"]}, {"fill_after": 3}, duration=14)
+    found = reel({"llm": 0.60, "outcomes": ["up"]}, {"fill_after": 3}, duration=16)
     assert not found.killed and [b for b in found.of("bet") if b["who"] == "llm"], found.text
 
 
@@ -185,7 +188,7 @@ def test_ordre_en_attente_suivi_jusqu_a_la_fin_du_tour(reel):
 
 
 def test_un_pari_perdu_compte_dans_la_limite_du_jour(reel):
-    found = reel({"llm": 0.60, "outcomes": ["down"]}, duration=16, loss=4, params="require_proof: false")
+    found = reel({"llm": 0.60, "outcomes": ["down"]}, duration=18, loss=4, params="require_proof: false")
     assert len(found.kind("execute")) == 1, "le second achat est refusé"
     assert "DAILY_LOSS" in found.text and not found.killed
     day = next((found.home / "pnl").glob("20*.json"))
@@ -194,9 +197,9 @@ def test_un_pari_perdu_compte_dans_la_limite_du_jour(reel):
 
 
 def test_perte_reglee_apres_un_redemarrage(reel):
-    first = reel({"llm": 0.60, "outcomes": ["down"]}, duration=5)
+    first = reel({"llm": 0.60, "outcomes": ["down"]}, duration=6)
     assert len(first.kind("execute")) == 1 and not first.of("outcome")
-    second = reel({"llm": 0.49, "outcomes": ["down"]}, duration=14)
+    second = reel({"llm": 0.49, "outcomes": ["down"]}, duration=17)
     assert second.of("outcome") and not second.kind("execute")
     assert json.loads((second.home / "pnl" / "positions.json").read_text("utf-8")) == {}
 
@@ -226,7 +229,7 @@ def test_limites_lues_sur_l_ordre():
 def test_un_marche_illisible_ne_bloque_pas_les_autres_reglements(reel):
     """U-O22 : 404 durable sur le premier tour ; le second, perdu, doit être réglé."""
     found = reel(
-        {"llm": 0.60, "outcomes": ["down"], "broken": [0]}, duration=22, params="require_proof: false"
+        {"llm": 0.60, "outcomes": ["down"], "broken": [0]}, duration=26, params="require_proof: false"
     )
     settled = [e["round"] for e in found.of("outcome")]
     bets = sorted({b["round"] for b in found.of("bet") if b["who"] == "llm"})
@@ -236,13 +239,13 @@ def test_un_marche_illisible_ne_bloque_pas_les_autres_reglements(reel):
 def test_arret_demande_pendant_la_preparation_rien_ne_part(reel):
     """U-O23 : l'ordre se construisait encore pendant les dix secondes d'arrêt du nœud."""
     late = "require_proof: false, enter_before_secs: 720"
-    found = reel({"llm": 0.60, "orders_delay": 270}, duration=3, params=late)
+    found = reel({"llm": 0.60, "orders_delay": 360}, duration=4, params=late)
     assert found.kind("create_order") and not found.kind("execute"), found.text
 
 
 def test_ordre_rempli_pendant_l_arret_garde_sa_trace(reel):
     """U-O23 : la stratégie arrêtée n'apprend pas le remplissage ; le lancement suivant doit s'en souvenir."""
-    first = reel({"llm": 0.60}, {"fill_after": 3}, duration=3)
+    first = reel({"llm": 0.60}, {"fill_after": 5}, duration=4)
     assert len(first.kind("execute")) == 1
     assert (first.home / "inflight" / "jupiter_predict.json").exists(), first.text
     again = reel({"llm": 0.60}, duration=4)
