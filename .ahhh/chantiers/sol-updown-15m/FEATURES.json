@@ -77,7 +77,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-02",
@@ -89,7 +89,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-03",
@@ -101,7 +101,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-04",
@@ -113,7 +113,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-05",
@@ -125,7 +125,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-06",
@@ -137,7 +137,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-07",
@@ -149,7 +149,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-08",
@@ -161,7 +161,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-09",
@@ -173,7 +173,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     },
     {
       "id": "UD-10",
@@ -185,7 +185,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : verdict au journal"
+      "preuve": "2026-12-22 20:52Z : fichier vert seul (205 tests en tout, voir JOURNAL) ; verify.py --fast sur la version gelée : VERT à 21:10Z"
     }
   ]
 }

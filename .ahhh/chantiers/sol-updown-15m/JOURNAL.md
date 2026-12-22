@@ -95,3 +95,6 @@
 | 2026-12-22 20:34Z · 21:34 | P7 | RELECTURE | argent et sécurité : huit défauts prouvés, corrigés, tests d'abord rouges | `REGISTRE.md`, U-O22 à U-O29 |
 | 2026-12-22 20:52Z · 21:52 | P7 | PREUVE | suites vertes une par une : ud01 27, ud02 20, ud03 6, ud04 31, ud05 40, ud06 14, ud07 17, ud08 28, ud09 14, ud10 8 ; anciennes : it00 à it20, d020, d022, d024, d036, d040, d041 | sorties locales |
 | 2026-12-22 20:53Z · 21:53 | P7 | ACTION | oracles gelés (12 fichiers), `verify.py --fast` lancé sur la version gelée | `FEATURES.json` |
+| 2026-12-22 21:10Z · 22:10 | P7 | PREUVE | `verify.py --fast --features sol-updown-15m` sur la version gelée : 12 verts, 0 échec, verdict VERT | `.ahhh/run/verify/20261222T211044Z-fast.log` |
+| 2026-12-22 21:10Z · 22:10 | P7 | PREUVE | vraie API, papier : 5 tours décidés, 4 réglés à la vraie issue, dont un après redémarrage | `updown report` |
+| 2026-12-22 21:10Z · 22:10 | P7 | CONSTAT | CI verte sur `1c4af8b` (lots 1 et 2) ; échec Windows sur `91d5609`, ancien test minuté `d022::test_second_kill_with_flatten_liquidates`, sans rapport avec le code ; version finale `74df9a3` en cours | GitHub Actions |

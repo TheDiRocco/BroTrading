@@ -4,16 +4,15 @@
 
 ## Où on en est
 
-- Stratégie définie avant le code : `docs/STRATEGIE_UPDOWN.md`. Mode d'emploi : `docs/UPDOWN.md`.
-- UD-01 à UD-10 codés, oracles `tests/acceptance/test_ud01..10` verts. Relecture finale par deux agents neufs en cours.
-- Vérifié sur la vraie API Jupiter, sans clé, en papier : tour trouvé, achat simulé, règlement à la vraie issue.
-- Non vérifié : vrai appel à Foundry (pas de clé ici), vrai ordre, Windows réel (CI Windows seulement).
+- Livré : code, tests gelés, `docs/UPDOWN.md`, `docs/STRATEGIE_UPDOWN.md`, `GESTES_PROD.md`, `RAPPORT_FINAL.md`.
+- Vérification locale complète VERTE à 21:10Z ; vérifié en papier sur la vraie API de Jupiter.
+- Trois relectures neuves : 29 objections, réponses au registre.
+- Non vérifié : vrai appel à Foundry, vrai ordre, PC Windows de l'humain.
 
 ## Prochaine action
 
-1. Traiter les défauts des deux relecteurs ; les consigner au registre (U-O13 et suivants).
-2. Geler les oracles (sha256) dans `FEATURES.json`, passer les items à `passing` avec preuve.
-3. CI verte Linux et Windows, puis message final.
+1. Lire la CI de `74df9a3` (Linux et Windows, première exécution des tests `ud` sous Windows). Si rouge : corriger les marges de temps, jamais affaiblir un test.
+2. Fusion dans `main` : seulement si l'humain le demande.
 
 ## Pièges connus
 
