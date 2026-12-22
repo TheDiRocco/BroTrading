@@ -76,8 +76,13 @@ def run_doctor(config_path: str, deep: bool, out: Callable[[str], None], err: Ca
     emit(_webhook(config, store))
     for name in PLATFORMS:
         emit(_platform(name, config, store))
+    updown = prepared.strategy.name == "updown"
+    if updown or config.llm.resource:
+        emit(_llm(config, store))
     if deep:
         emit(_deep(config, store))
+        if updown:
+            emit(_llm_call(config, store))
     failing = [check for check in checks if check.failing]
     out("")
     out("Tout est prêt." if not failing else f"{len(failing)} point(s) à régler : voir les lignes ci-dessus.")
@@ -270,10 +275,49 @@ def _read_jupiter(config, store) -> str:
     return detail
 
 
+def _foundry(config, store):
+    from brotrading.llm import Budget, FoundryClaude
+    from brotrading.paths import data_dir
+    from brotrading.secrets import AZURE_FOUNDRY_API_KEY
+
+    budget = Budget(data_dir() / "updown" / "llm", config.llm.max_usd_per_day)
+    return FoundryClaude(config.llm, _secret(store, AZURE_FOUNDRY_API_KEY), budget)
+
+
+def _llm(config, store) -> Check:
+    problem = _foundry(config, store).problem()
+    if problem:
+        return Check("llm", TODO, problem, True)
+    detail = f"{config.llm.deployment} sur {config.llm.resource} (non appelé ; `--deep` l'appelle une fois)"
+    return Check("llm", OK, detail, True)
+
+
+def _llm_call(config, store) -> Check:
+    from brotrading.llm import LlmError
+
+    schema = {"type": "object", "properties": {"p_up": {"type": "number"}}, "required": ["p_up"],
+              "additionalProperties": False}  # fmt: skip
+    try:
+        reply = _foundry(config, store).ask("Réponds au format demandé.", "Rends p_up = 0.5.", schema)
+    except LlmError as exc:
+        return Check(LLM_CALL, UNAVAILABLE, str(exc), True)
+    cost = f"{reply.cost_usd:.3f}".replace(".", ",")
+    return Check(LLM_CALL, OK, f"{reply.model} répond en {reply.latency_secs:.1f} s, coût {cost} $", True)
+
+
 def _read_predict(config, store) -> str:
     from brotrading.secrets import JUPITER_API_KEY
     from brotrading.venues.jupiter_predict.http import BASE_URL
 
+    if config.venues.jupiter_predict.series:
+        from brotrading.updown import clock
+        from brotrading.updown.commands import Problem, current_round
+
+        try:
+            found = current_round(clock.now())
+        except Problem as exc:
+            raise ReadError(str(exc)) from None
+        return f"tour SOL 15 min en cours : {found.up} (Up), {found.down} (Down)"
     market = config.venues.jupiter_predict.markets[0]
     key = _secret(store, JUPITER_API_KEY) or ""
     body = _get(BASE_URL, f"/markets/{market}", headers={"x-api-key": key})
@@ -314,6 +358,7 @@ READS: dict[str, Callable] = {
 
 
 DEEP = "jupiter (signature à blanc)"
+LLM_CALL = "llm (appel réel)"
 
 
 def _deep(config, store) -> Check:

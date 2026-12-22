@@ -105,7 +105,10 @@ class SecretFilter(logging.Filter):
 
 
 # Bibliothèques bavardes au niveau INFO (requêtes HTTP, boucle asyncio) : avertissements seulement.
-QUIET_LOGGERS = ("httpx", "httpcore", "asyncio", "urllib3", "keyring", "hpack", "websockets")
+QUIET_LOGGERS = (
+    "httpx", "httpcore", "httpx2", "httpcore2", "anthropic",
+    "asyncio", "urllib3", "keyring", "hpack", "websockets",
+)
 
 
 class _Stdout(logging.StreamHandler):

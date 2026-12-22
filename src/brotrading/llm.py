@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,10 @@ class LlmError(Exception):
     """Pas de réponse utilisable : l'appelant s'abstient."""
 
 
+class BudgetReached(LlmError):
+    """Le budget du jour ne permet pas un appel de plus."""
+
+
 @dataclass(frozen=True)
 class LlmReply:
     data: dict[str, Any]
@@ -61,6 +66,7 @@ class Budget:
 
     def __init__(self, directory: Path, max_usd: float) -> None:
         self._dir, self.max_usd = directory, max_usd
+        self._lock = threading.Lock()
 
     def _file(self) -> Path:
         return self._dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}.json"
@@ -77,13 +83,15 @@ class Budget:
             ) from None
 
     def reserve(self, usd: float) -> None:
-        spent = self.spent()
-        if spent + usd > self.max_usd:
-            raise LlmError(f"budget LLM du jour atteint : {spent:.2f} $ sur {self.max_usd:g} $")
-        self._write(spent + usd)
+        with self._lock:
+            spent = self.spent()
+            if spent + usd > self.max_usd:
+                raise BudgetReached(f"budget LLM du jour atteint : {spent:.2f} $ sur {self.max_usd:g} $")
+            self._write(spent + usd)
 
     def settle(self, reserved: float, actual: float) -> None:
-        self._write(max(self.spent() - reserved + actual, 0.0))
+        with self._lock:
+            self._write(max(self.spent() - reserved + actual, 0.0))
 
     def _write(self, usd: float) -> None:
         try:
@@ -104,7 +112,7 @@ class FoundryClaude:
 
     @property
     def label(self) -> str:
-        return f"{self._config.deployment}/{self._config.effort or 'sans effort'}"
+        return self._config.label
 
     def problem(self) -> str | None:
         """Ce qui manque pour appeler le modèle, ou None."""
@@ -141,6 +149,15 @@ class FoundryClaude:
             )
         return self._client
 
+    def warm(self) -> None:
+        """Charge le client (une à deux secondes) avant la première décision, qui est à l'heure près."""
+        if self.problem() is None:
+            self._connect()
+
+    def typical_cost(self, prompt_chars: int) -> float:
+        """Coût d'un appel ordinaire, pour réserver le budget et annoncer un rejeu."""
+        return self._cost(prompt_chars // CHARS_PER_TOKEN, TYPICAL_OUTPUT_TOKENS)
+
     def _cost(self, input_tokens: int, output_tokens: int) -> float:
         c = self._config
         return (input_tokens * c.usd_per_mtok_in + output_tokens * c.usd_per_mtok_out) / 1e6
@@ -151,7 +168,7 @@ class FoundryClaude:
             raise LlmError(problem)
         import anthropic
 
-        typical = self._cost((len(system) + len(user)) // CHARS_PER_TOKEN, TYPICAL_OUTPUT_TOKENS)
+        typical = self.typical_cost(len(system) + len(user))
         self._budget.reserve(typical)
         output: dict[str, Any] = {"format": {"type": "json_schema", "schema": schema}}
         if self._config.effort:

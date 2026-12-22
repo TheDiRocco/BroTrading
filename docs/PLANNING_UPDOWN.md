@@ -18,18 +18,19 @@
 
 | Pièce | Fichier | Rôle |
 |---|---|---|
-| Séries | `venues/jupiter_predict/series.py` | trouve les tours (`/events/crypto/timed`), crée les instruments, une lecture de carnet pour les deux côtés, publie l'issue |
+| Tours | `updown/rounds.py`, `venues/jupiter_predict/data.py` | trouve les tours (`/events/crypto/timed`), crée les instruments, une lecture de carnet pour les deux côtés, publie l'issue |
 | Données | `updown/prices.py` | bougies et prix Coinbase, secours Kraken, contrôle de fraîcheur |
 | Indicateurs | `updown/indicators.py` | RSI, MACD, EMA, Bollinger, ATR, ADX, VWAP, volatilité (formules de TradingView) |
 | Juste valeur | `updown/fair.py` | probabilité avec moyenne de 60 s |
 | Instantané | `updown/snapshot.py` | ce que voit le LLM : nombres seulement, relatif au prix à battre |
 | LLM | `llm.py` | port `Llm`, adaptateur Claude dans Microsoft Foundry, budget du jour |
 | Règle | `updown/decision.py` | fonctions pures : borne, frais, avantage net, côté |
+| Consultation | `updown/consult.py` | la question au LLM, la même en direct, à l'essai et au rejeu |
 | Grand livre | `updown/ledger.py` | un fichier JSONL par mode : décision, exécution, issue |
 | Preuve | `updown/proof.py` | capital fictif, intervalle, calibration, porte du réel |
 | Stratégie | `strategies/builtin/updown.py` | machine à états d'un tour, jamais d'attente sur le fil du nœud |
 | Rejeu | `updown/replay.py` | même instantané, même règle, sur des tours passés |
-| Commandes | `cli.py` | `brotrading updown check`, `report`, `replay` |
+| Commandes | `updown/commands.py`, `cli.py` | `brotrading updown init`, `check`, `report`, `replay` |
 
 ## 3. Contrats qui ne bougent pas
 

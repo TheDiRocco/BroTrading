@@ -9,12 +9,18 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
+
+import httpx
+
+from brotrading import net
 
 SERIES = "sol-15m"  # la seule série étudiée (docs/STRATEGIE_UPDOWN.md) : jamais de repli sur une autre
 ROUND_SECS = 900
 SIDES = ("up", "down")
+KEYLESS_PAUSE_SECS = 2.0
 _MARKET_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _RULE_WORDS = ("60-second", "TWAP", "SOL/USD", "greater than or equal")
 
@@ -140,6 +146,19 @@ def read_outcome(market: dict[str, Any], side: str = "up") -> str | None:
     if status != "closed" or result not in ("yes", "no"):
         return None
     return side if result == "yes" else ("down" if side == "up" else "up")
+
+
+def fetch_outcome(market_id: str) -> str | None:
+    """Issue d'un tour passé, lue sans clé ; None si elle n'est pas publiée ou pas lisible. Attend 2 s après
+    la lecture : c'est le débit permis sans clé. À appeler hors du fil du nœud."""
+    try:
+        with net.client("https://api.jup.ag/prediction/v1", timeout=10) as client:
+            response = client.get(f"/markets/{market_id}")
+        found = read_outcome(response.json()) if response.status_code == 200 else None
+    except (httpx.HTTPError, ValueError, AttributeError):
+        found = None
+    time.sleep(KEYLESS_PAUSE_SECS)
+    return found
 
 
 @dataclass

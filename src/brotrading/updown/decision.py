@@ -4,6 +4,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from brotrading.updown.rounds import Quotes
+    from brotrading.updown.snapshot import Snapshot
+
+LLM, FAIR, REVERSAL = "llm", "valeur", "retour"  # le décideur et ses deux témoins
 
 PRICE_MIN, PRICE_MAX = 0.10, 0.90  # hors de ces bornes, un point d'erreur pèse trop : on s'abstient
 TICK = 0.001
@@ -32,6 +39,10 @@ def valid_price(price: float | None) -> bool:
     return price is not None and math.isfinite(price) and PRICE_MIN <= price <= PRICE_MAX
 
 
+def _points(edge: float) -> str:
+    return f"{edge * 100:+.1f} points".replace(".", ",")
+
+
 @dataclass(frozen=True)
 class Choice:
     side: str | None  # « up », « down » ou None (abstention)
@@ -47,6 +58,7 @@ class Rule:
     max_shift: float = 0.06
     margin: float = 0.01
     fee_rate: float = 0.07
+    max_gap: float = 0.15  # écart au marché au-delà duquel une réponse du LLM est jugée aberrante
 
     def cost(self, price: float) -> float:
         """Prix d'un contrat, frais compris, pour la mise de la règle."""
@@ -75,5 +87,35 @@ class Rule:
             return Choice(None, 0.0, reason="aucun prix demandé entre 0,10 et 0,90")
         edge, side, p_win, ask = max(found)
         if edge <= 0:
-            return Choice(None, edge, ask, reason=f"avantage net insuffisant ({edge * 100:+.1f} points)")
-        return Choice(side, edge, ask, self.max_price(p_win, ask), f"avantage net {edge * 100:+.1f} points")
+            return Choice(None, edge, ask, reason=f"avantage net insuffisant : {_points(edge)}")
+        return Choice(side, edge, ask, self.max_price(p_win, ask), f"avantage net {_points(edge)}")
+
+
+def choices(
+    rule: Rule, snapshot: Snapshot, p_llm: float | None, error: str | None, quotes: Quotes
+) -> dict[str, Choice]:
+    """Le choix du LLM et ceux des deux témoins, aux mêmes prix."""
+    asks, market = (quotes.ask_up, quotes.ask_down), snapshot.market
+    found = {FAIR: rule.choose(blend(market, snapshot.fair, rule.max_shift), *asks)}
+    side = reversal(snapshot.hour_move)
+    ask = quotes.ask_of(side) if side else None
+    if side and valid_price(ask):
+        found[REVERSAL] = Choice(side, 0.0, ask, PRICE_MAX, "contre le mouvement de l'heure")
+    else:
+        found[REVERSAL] = Choice(None, 0.0, reason="pas de mouvement assez fort")
+    if p_llm is None:
+        found[LLM] = Choice(None, 0.0, reason=error or "pas de réponse")
+    elif abs(p_llm - market) > rule.max_gap:
+        gap = f"{p_llm * 100:.0f} % contre {market * 100:.0f} % au marché"
+        found[LLM] = Choice(None, 0.0, reason=f"réponse aberrante : {gap}")
+    else:
+        found[LLM] = rule.choose(blend(market, p_llm, rule.max_shift), *asks)
+    return found
+
+
+def filled_price(choice: Choice, later: float | None) -> float | None:
+    """Prix compté pour un achat décidé à `choice.price` et rempli au prix `later` : le pire des deux. None si
+    le prix est parti au-delà du maximum."""
+    if later is None or not valid_price(later) or choice.price is None or choice.max_price is None:
+        return None
+    return None if later > choice.max_price else max(choice.price, later)

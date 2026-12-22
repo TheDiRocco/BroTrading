@@ -149,6 +149,7 @@ class PredictDataClient(MarketDataClient):
     ) -> None:
         super().__init__(**kwargs)
         self._board = board  # None : aucune série suivie
+        self._closes: set[str] = set()  # instruments dont la stratégie attend l'issue
         self._depth_usd = depth_usd
         self._markets = list(markets)
         self._shared = shared
@@ -204,10 +205,10 @@ class PredictDataClient(MarketDataClient):
             self._subscribed.discard(str(instrument_id))
 
     async def _subscribe_instrument_close(self, command: Any) -> None:
-        """L'issue de chaque tour connu est publiée de toute façon (`_resolve`)."""
+        self._closes.update(str(iid) for iid in command.instrument_ids)
 
     async def _unsubscribe_instrument_close(self, command: Any) -> None:
-        pass
+        self._closes.difference_update(str(iid) for iid in command.instrument_ids)
 
     # --- série de tours ------------------------------------------------------------------------------
 
@@ -304,7 +305,8 @@ class PredictDataClient(MarketDataClient):
                 log.warning("tour %s annulé par Jupiter : pari remboursé, position simulée non réglée", start)
             if outcome in SIDES:
                 for side in SIDES:
-                    self._close(found.instrument(side), won=side == outcome)
+                    if found.instrument(side) in self._closes:
+                        self._close(found.instrument(side), won=side == outcome)
         return RESOLVE_SECS
 
     def _close(self, iid: str, *, won: bool) -> None:

@@ -14,12 +14,13 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from brotrading.updown.decision import FAIR, LLM, REVERSAL
 from brotrading.updown.ledger import Ledger, RoundRecord
 
 FRACTIONS = (0.01, 0.02, 0.04, 0.08)
 MIN_BETS = 200
 GIVE_UP_ROUNDS = 8_000
-WHO = "llm"
+WHO = LLM
 
 
 def threshold(trial: int) -> float:
@@ -103,7 +104,11 @@ def _fr(value: float, digits: int = 2, sign: bool = False) -> str:
     return f"{value:{'+' if sign else ''}.{digits}f}".replace(".", ",")
 
 
-def report(ledger: Ledger, settings: str) -> str:
+REPLAY_NOTE = "Rejeu : une indication, pas une preuve. La porte du réel ne compte que le papier en direct."
+
+
+def report(ledger: Ledger, settings: str, footer: str | None = "gate") -> str:
+    """Bilan lisible. `footer` : « gate » (état de la porte), « replay » (rappel), ou rien."""
     decided = [r for _, r in sorted(ledger.rounds.items()) if r.decision]
     if not decided:
         return "aucun tour décidé pour l'instant : lancez `brotrading run`, puis revenez."
@@ -114,7 +119,7 @@ def report(ledger: Ledger, settings: str) -> str:
         "",
         "Paris (frais compris)",
     ]
-    for who in ("llm", "valeur", "retour"):
+    for who in (LLM, FAIR, REVERSAL):
         records = _records(ledger, who)
         if not records:
             lines.append(f"  {who:<7} aucun pari")
@@ -146,9 +151,12 @@ def report(ledger: Ledger, settings: str) -> str:
             lines.append("  après 8 000 tours, le LLM ne bat pas le marché : l'idée est réfutée, arrêtez.")
     else:
         lines.append("  pas encore d'issue à comparer")
-    state = gate(ledger, settings)
-    opened = "OUVERTE" if state.open else "fermée"
-    lines += ["", f"porte du réel : {opened} ({state.reason} ; réglage n° {state.trial})"]
+    if footer == "replay":
+        lines += ["", REPLAY_NOTE]
+    if footer == "gate":
+        state = gate(ledger, settings)
+        opened = "OUVERTE" if state.open else "fermée"
+        lines += ["", f"porte du réel : {opened} ({state.reason} ; réglage n° {state.trial})"]
     if ledger.damaged:
         lines.append(f"{ledger.damaged} ligne(s) illisible(s) ignorée(s) dans {ledger.path.name}")
     return "\n".join(lines)

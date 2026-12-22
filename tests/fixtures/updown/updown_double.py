@@ -16,7 +16,9 @@ Plan (dict) :
 - `depth` : contrats par niveau (défaut 400) ; `no_round` : aucun tour SOL ;
 - `timed` : « 404 » (route absente) ;
 - `coinbase` : « 503 » ; `jupiter_down_from` : secondes virtuelles après lesquelles Jupiter ne répond plus ;
-- `rules` : texte de règle à la place du vrai.
+- `rules` : texte de règle à la place du vrai ;
+- `llm` : réponse de Foundry : une probabilité, « timeout », « 500 », « refus », « charabia », ou une liste de
+  réponses jouées dans l'ordre puis répétées sur la dernière ; `llm_delay` : secondes virtuelles d'attente.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ class UpDownDouble:
     def __init__(self, journal: str | Path, plan: dict[str, Any] | None = None, speed: float = 60.0) -> None:
         self.journal, self.plan, self.speed = Path(journal), dict(plan or {}), speed
         self._lock = threading.Lock()
+        self._asked = 0
         self._real0: float | None = None  # l'horloge part à la première requête : le nœud est alors prêt
         # Des tours dans le futur réel : Nautilus voit des instruments ni échus ni trop anciens.
         self.first = (int(time.time()) // SECS + 96) * SECS
@@ -78,6 +81,48 @@ class UpDownDouble:
         if after and (self.now() - self.first) % SECS >= after[0]:
             bid, ask = after[1], after[2]
         return bid, ask
+
+    # --- Foundry -----------------------------------------------------------------------------------
+
+    def foundry(self, request: Any) -> Any:
+        import httpx2
+
+        body = json.loads(request.content)
+        with self._lock, self.journal.open("a", encoding="utf-8") as handle:
+            entry = {"t": round(self.now() - self.first, 1), "host": request.url.host, "method": "POST"}
+            handle.write(
+                json.dumps({**entry, "path": request.url.path, "query": {}, "key": None, "body": body}) + "\n"
+            )
+        time.sleep(self.plan.get("llm_delay", 0) / self.speed)
+        planned = self.plan.get("llm", 0.5)
+        if isinstance(planned, list):
+            planned = planned[min(self._asked, len(planned) - 1)]
+        self._asked += 1
+        if planned == "timeout":
+            raise httpx2.ReadTimeout("trop long")
+        if planned == "500":
+            return httpx2.Response(500, json={"error": {"message": "en panne"}})
+        text, stop = (
+            json.dumps({"p_up": planned, "confiance": "moyenne", "raisons": ["RSI 1 min à 61"]}),
+            "end_turn",
+        )
+        if planned == "refus":
+            stop = "refusal"
+        if planned == "charabia":
+            text = json.dumps({"p_up": "peut-être", "confiance": "?", "raisons": None})
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-doublure",
+                "stop_reason": stop,
+                "stop_sequence": None,
+                "content": [{"type": "text", "text": text}],
+                "usage": {"input_tokens": 2000, "output_tokens": 500},
+            },
+        )
 
     # --- réponses ----------------------------------------------------------------------------------
 
@@ -183,14 +228,23 @@ class UpDownDouble:
 
 def install(journal: str, plan: dict[str, Any] | None = None, speed: float = 60.0) -> UpDownDouble:
     """Branche la doublure et l'horloge accélérée dans le processus courant."""
+    import anthropic  # noqa: F401 - chargé avant que l'horloge accélérée parte
+    import httpx2
+
+    import brotrading.llm as llm
     import brotrading.net as net
+    import brotrading.strategies.builtin.updown as strategy
     import brotrading.updown.clock as clock
+    import brotrading.updown.rounds as rounds
     import brotrading.venues.jupiter_predict.data as data
 
     double = UpDownDouble(journal, plan, speed)
     net.TRANSPORT = httpx.MockTransport(double.handle)
     clock.SOURCE = double.now
     data.ROLL_SECS = data.RESOLVE_SECS = 0.2
+    llm.TRANSPORT = httpx2.MockTransport(double.foundry)
+    strategy.TICK_SECS = 0.05
+    rounds.KEYLESS_PAUSE_SECS = 0.0
     return double
 
 

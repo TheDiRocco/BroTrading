@@ -56,6 +56,7 @@ def exec_factory(
     fill_timeout_secs: float,
     data_dir: Path,
     poll_secs: float = 1.0,
+    max_order_usd: float | None = None,
 ) -> type:
     from brotrading.venues.jupiter_predict.execution import PredictExecutionClient
 
@@ -73,6 +74,7 @@ def exec_factory(
                 fill_timeout_secs=fill_timeout_secs,
                 data_dir=data_dir,
                 poll_secs=poll_secs,
+                max_order_usd=max_order_usd,
                 name=name,
                 config=config,
                 cache=cache,

@@ -87,3 +87,7 @@
 | 2026-12-22 19:32Z · 20:32 | P2 | CONSTAT | Jupiter publie l'issue 18 s après la fin (`resolveAt` 19:30:18Z) | `raw/api/direct.jsonl`, `etude/e12_direct.py` |
 | 2026-12-22 19:35Z · 20:35 | P3 | GATE G3 | plan et 10 items écrits | `docs/PLANNING_UPDOWN.md`, `FEATURES.json` |
 | 2026-12-22 19:36Z · 20:36 | P4 | ACTION | pré-mortem confié à un relecteur neuf | sous-agent, lecture seule |
+| 2026-12-22 19:40Z · 20:40 | P4 | GATE G4 | pré-mortem rendu : 12 objections, 11 retenues en tout ou partie | `REGISTRE.md`, U-O01 à U-O12 |
+| 2026-12-22 19:42Z · 20:42 | P6 | CONSTAT | bougies Coinbase servies par un cache vieux de 250 s sans bornes de temps ; avec `start` et `end`, retard nul | `etude/e14_retard_bougies.py` |
+| 2026-12-22 19:46Z · 20:46 | P6 | PREUVE | premier pari papier sur un vrai tour Jupiter : 16,13 contrats Up à 0,31 ; réglé à 1 à 20:00:18Z par l'issue publiée, solde juste | scratchpad, `reel/run.log` |
+| 2026-12-22 20:14Z · 21:14 | P6 | LOTS 1 à 4 | UD-01 à UD-10 verts un par un ; relecture finale lancée | `tests/acceptance/test_ud*.py` |

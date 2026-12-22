@@ -45,7 +45,7 @@ Une seule décision par tour, 2 minutes après le début.
 
 - **Le tour** : temps écoulé et restant, écart au prix à battre en points de base et en volatilités, juste valeur.
 - **Le marché** : prix d'achat et de vente des deux côtés, profondeur, frais.
-- **SOL et BTC sur 1, 5, 15 et 60 minutes** : dernières bougies, RSI, MACD, EMA 20 et 50, bandes de Bollinger, ATR, ADX, VWAP, volume relatif : les indicateurs de TradingView, avec les mêmes formules.
+- **SOL et BTC sur 1, 5, 15 et 60 minutes** : dernières clôtures, RSI, MACD, EMA 20 et 50, bandes de Bollinger, ATR, ADX, VWAP, volume relatif : les indicateurs de TradingView, avec les mêmes formules.
 - **La volatilité** récente et le rendement des 15 et 60 dernières minutes.
 - Rien d'autre : pas d'actualités, pas de texte libre venu du web, donc pas d'instruction cachée possible.
 
@@ -63,12 +63,19 @@ Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au 
 
 ## 6. La porte de preuve
 
-- **Test** : un capital papier fictif part de 1 et mise une petite part à chaque pari. S'il n'y a pas d'avantage, il a moins de 5 % de chances d'atteindre un jour 20 : on peut donc regarder tous les jours sans tricher.
-- **Le mode réel est refusé tant que ce capital n'a pas atteint 20** pour le décideur `llm`, avec au moins 200 paris.
-- Tu peux passer outre, par un réglage explicite (`exiger_preuve: false`). C'est ton argent ; le bot le rappelle à chaque lancement.
-- **Combien de temps ?** Longtemps : au rythme du pilote (environ 6 paris par jour), un avantage net de 3 points demande vers 1 400 paris, soit **8 mois** ; 5 points, 4 mois ; 1 point, jamais en pratique.
-- **Pas de triche possible** : un achat dont l'issue manque compte comme perdu ; le papier paie le pire prix entre la décision et 20 secondes après ; changer un réglage remet le compteur à zéro et relève le seuil.
-- **Savoir plus vite** : `brotrading updown replay` fait décider le LLM sur des milliers de tours passés (postérieurs à la date de connaissance du modèle), en une heure et pour quelques dollars d'Azure. Une indication, pas un sésame : seul le papier en direct ouvre la porte.
+- **Test** : un capital fictif part de 1 et mise une petite part à chaque pari papier. Sans avantage, il a moins de 1 chance sur 40 d'atteindre un jour 40 : on peut regarder tous les jours sans tricher.
+- **Le réel est refusé tant que ce capital est sous 40** pour le décideur `llm`, avec au moins 200 paris. Au deuxième réglage essayé, il faut 120, au troisième 240 : le risque total d'un faux feu vert reste sous 5 %, quel que soit le nombre d'essais.
+- **Pas de triche possible** : un achat dont l'issue manque compte comme perdu ; le papier paie le pire prix entre la décision et 20 secondes après ; changer un réglage, le modèle ou la consigne remet le compteur à zéro.
+- Tu peux passer outre, par un réglage explicite (`require_proof: false`). C'est ton argent ; le bot le rappelle à chaque lancement.
+- **Combien de temps ?** Longtemps. Au rythme du pilote, environ 6 paris par jour :
+
+| Avantage net réel | Paris nécessaires (médiane) | Durée |
+|---|---|---|
+| 5 points | 970 | 5 mois |
+| 3 points | 1 900 | 10 mois |
+| 1 à 2 points | plus de 4 000 | plus de 2 ans |
+
+- **Savoir plus vite** : `brotrading updown replay` fait décider le LLM sur des milliers de tours passés, postérieurs à la date de connaissance du modèle, en une heure et pour quelques dizaines de dollars d'Azure. C'est une indication, pas un sésame : seul le papier en direct ouvre la porte.
 
 ## 7. Quand abandonner
 
@@ -79,4 +86,5 @@ Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au 
 
 - Les frais de Jupiter sur ces marchés : ses pages se contredisent. Le bot lit les frais réels dans la réponse de l'API avant de signer.
 - Les tours sont corrélés entre eux, et le régime change : frais modifiés le 20 novembre 2026, règlement sur moyenne depuis le 7 août.
-- Le pilote a fait juger 80 tours d'affilée par conversation ; le bot fera un appel par tour. Les résultats peuvent différer.
+- Le pilote a fait juger 80 tours d'affilée par conversation ; le bot fait un appel par tour. Les résultats peuvent différer.
+- Le délai du robot de Jupiter qui remplit les ordres : non publié. Le papier compte 20 secondes, au pire prix.

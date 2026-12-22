@@ -98,6 +98,10 @@ class Ledger:
         record = self.rounds.get(start)
         return record is not None and record.decision is not None
 
+    def awaiting(self) -> list[int]:
+        """Tours décidés dont l'issue n'est pas connue, avec ou sans pari."""
+        return [s for s, r in sorted(self.rounds.items()) if r.decision is not None and r.outcome is None]
+
     def unsettled(self) -> list[int]:
         """Tours avec au moins un pari et sans issue connue."""
         return [s for s, r in sorted(self.rounds.items()) if r.bets and r.outcome not in (*SIDES, "annulé")]

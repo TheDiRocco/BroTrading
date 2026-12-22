@@ -170,6 +170,11 @@ Stratégies intégrées :
 | `ema_cross` | achète quand la moyenne rapide passe au-dessus de la lente, revend au croisement inverse |
 | `threshold` | achète sous `buy_below`, revend au-dessus de `sell_above` (marchés de prédiction ; 1 contrat par défaut, trop peu pour Jupiter Prediction qui demande 5 USD par achat) |
 | `tv_signal` | passe les ordres demandés par les alertes TradingView |
+| `updown` | tours « SOL Up ou Down » de 15 minutes chez Jupiter, décidés par Claude (Microsoft Foundry) |
+
+**`updown`** a son propre [mode d'emploi](docs/UPDOWN.md) et sa [stratégie mesurée](docs/STRATEGIE_UPDOWN.md).
+Aucun avantage n'est prouvé à ce jour : elle joue en papier, et refuse le réel tant que ses propres résultats
+ne prouvent rien.
 
 Les paramètres de chaque stratégie se règlent sous `strategies:`, comme ci-dessus. Un paramètre
 inconnu est refusé au démarrage.
@@ -324,7 +329,9 @@ venues:
     markets: []
 ```
 
-- **Clé d'API Jupiter exigée**, en papier comme en live, et pour `markets jupiter-predict` (gratuite
+- **Tours SOL de 15 minutes** : `series: [sol-15m]` à la place de `markets`. Le bot trouve chaque tour et ses
+  deux marchés, sans clé en papier. C'est ce qu'utilise la stratégie `updown`.
+- **Clé d'API Jupiter exigée** pour tout le reste, en papier comme en live, et pour `markets jupiter-predict` (gratuite
   sur portal.jup.ag) : `uv run brotrading secret set jupiter_api_key`. Sans elle, la plateforme est
   exclue au lancement.
 - Listez les identifiants de marché avec `markets jupiter-predict` et mettez-les dans `markets`. Les
@@ -413,6 +420,10 @@ uv run brotrading secret set kalshi_api_key_id
 - Un ordre au repos laissé par une session précédente est signalé, jamais touché.
 
 ## TradingView
+
+> Les conditions d'utilisation de TradingView excluent le trading automatisé, y compris à partir de ses
+> alertes ou de ses données. S'en servir pour passer des ordres est donc à vos risques, compte TradingView
+> compris. La stratégie `updown` ne l'utilise pas : elle lit les prix aux bourses et recalcule les indicateurs.
 
 ### Alertes (webhook)
 
@@ -709,10 +720,11 @@ Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FOND
 - **Webhook TradingView** : il faut un tunnel HTTPS, à installer vous-même. TradingView attend une
   réponse en 3 secondes environ.
 - **Analyse technique** : `tradingview-ta` est une bibliothèque non officielle. TradingView limite son
-  débit, et peut la casser sans prévenir. Elle est donc lue à part, et jamais bloquante.
+  débit, et peut la casser sans prévenir. Elle est donc lue à part, et jamais bloquante. Des bibliothèques du
+  même genre ont été retirées en 2026 à la demande de TradingView.
 - **Plafond du moteur** : le second filet de NautilusTrader (plafond par ordre) ne couvre que les
   instruments déclarés dans la config. Un instrument découvert en cours de route ne passe que par les
-  limites de BroTrading.
+  limites de BroTrading. Pour les tours SOL, le connecteur recontrôle le plafond avant de signer.
 - **Papier et live diffèrent** :
   - frais nuls en papier pour Jupiter, Jupiter Prediction et Kalshi (seul Polymarket les simule), et
     impact de prix non simulé ;

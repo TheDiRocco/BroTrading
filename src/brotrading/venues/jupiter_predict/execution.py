@@ -30,6 +30,11 @@
    illisible ou en attente au délai : statut inconnu, kill switch, CRITICAL, plus aucun ordre (I4) ;
    la trace reste alors en place.
 Au plus un `POST /orders` (ou `DELETE`) et un `POST /execute` par ordre de stratégie.
+
+Tours (`series`, U-O04) : un ordre peut porter un prix maximal et une échéance (`max_price`, `expires`,
+étiquettes posées par `BroStrategy.take_usd`). Le prix maximal remplace alors `max_slippage_bps`, qui vaut
+moins d'un pas de prix sur ces marchés ; l'échéance est contrôlée avant la demande puis avant l'envoi. Un tel
+ordre encore en attente est suivi jusqu'à une minute après la fin du marché, au lieu de `fill_timeout_secs`.
 """
 
 from __future__ import annotations
@@ -53,6 +58,7 @@ from brotrading.logs import mask
 from brotrading.redact import mask_secrets
 from brotrading.risk import BUSY_MARK, KillSwitch
 from brotrading.rules import JUPPRED_MIN_BUY_USD
+from brotrading.updown import clock
 from brotrading.venues import solana_tx
 from brotrading.venues.inflight import InflightTrace
 from brotrading.venues.jupiter.http import ExecuteReply, JupiterError
@@ -92,6 +98,30 @@ class Refused(Exception):
     """L'ordre ne part pas : rien n'a été signé ni exécuté."""
 
 
+def order_limits(tags: Any) -> tuple[Decimal | None, float | None]:
+    """(prix maximal, échéance en secondes Unix) portés par l'ordre. Une limite illisible refuse l'ordre."""
+    found: dict[str, str] = {}
+    for tag in tags or ():
+        name, _, value = str(tag).partition("=")
+        if name in ("max_price", "expires"):
+            found[name] = value
+    try:
+        price = Decimal(found["max_price"]) if "max_price" in found else None
+        expires = float(found["expires"]) if "expires" in found else None
+    except (InvalidOperation, ValueError):
+        raise Refused("limite de l'ordre illisible (prix maximal ou échéance)") from None
+    if price is not None and not (price.is_finite() and 0 < price < 1):
+        raise Refused("prix maximal de l'ordre hors de ]0 ; 1[")
+    if expires is not None and not expires > 0:
+        raise Refused("échéance de l'ordre invalide")
+    return price, expires
+
+
+def _check_deadline(expires: float | None) -> None:
+    if expires is not None and clock.now() >= expires:
+        raise Refused("échéance de l'ordre passée : rien n'est envoyé")
+
+
 def _micro(value: Any) -> int | None:
     try:
         return int(str(value))
@@ -118,9 +148,12 @@ class PredictExecutionClient(ExecutionClient):
         fill_timeout_secs: float,
         data_dir: Path,
         poll_secs: float = 1.0,
+        max_order_usd: float | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
+        # Second plafond des tours : celui du moteur Nautilus est figé avant que leurs marchés existent.
+        self._max_order_usd = max_order_usd
         self._quotes = kwargs.get("cache")  # cache du nœud : dernières cotations
         self._markets = set(markets)
         self._shared = shared
@@ -372,7 +405,8 @@ class PredictExecutionClient(ExecutionClient):
         if not self._account_ready or self._http is None:
             raise Refused("état du compte inconnu (RPC Solana) : aucun ordre")
         found = parse(str(order.instrument_id))
-        if found is None or found[0] not in self._markets:
+        is_round = found is not None and found[0] in self._shared.round_markets
+        if found is None or not (is_round or found[0] in self._markets):
             raise Refused(
                 f"instrument non déclaré dans venues.jupiter_predict.markets : {order.instrument_id}"
             )
@@ -384,6 +418,8 @@ class PredictExecutionClient(ExecutionClient):
         if buying:
             if not order.is_quote_quantity:
                 raise Refused("un achat s'exprime en USD (take_usd ou buy_quote)")
+            if is_round and self._max_order_usd is not None and quantity > Decimal(str(self._max_order_usd)):
+                raise Refused(f"achat de {quantity} USD, au-delà de risk.max_order_usd")
             if quantity < Decimal(str(JUPPRED_MIN_BUY_USD)):
                 raise Refused(f"un achat engage au moins {JUPPRED_MIN_BUY_USD:g} USD")
             deposit, contracts = USDC.to_units(quantity), 0
@@ -393,6 +429,8 @@ class PredictExecutionClient(ExecutionClient):
             deposit, contracts = 0, to_micro(quantity)
             if contracts <= 0:
                 raise Refused("vente de zéro contrat")
+        max_price, expires = order_limits(getattr(order, "tags", None))
+        _check_deadline(expires)
         reference = self._reference(order, buying)
         try:
             active = await self._http.trading_active()
@@ -437,7 +475,7 @@ class PredictExecutionClient(ExecutionClient):
         if reply.status != 200:
             raise Refused(f"ordre refusé par Jupiter Prediction : {reply.error or f'HTTP {reply.status}'}")
         built = reply.body
-        details = self._check(built, market_id, is_yes, buying, expected, reference)
+        details = self._check(built, market_id, is_yes, buying, expected, reference, max_price)
         signed, txid = self._sign(built, buying, deposit, str(details.get("orderAtaPubkey") or ""))
         order_pubkey = str(details["orderPubkey"])
         request_id = str(order.client_order_id)
@@ -446,6 +484,7 @@ class PredictExecutionClient(ExecutionClient):
             raise Refused("arrêt en cours : ordre signé mais non envoyé")
         if buying and self._kill.engaged:  # posé pendant la préparation (D-027, m1)
             raise Refused("kill switch posé pendant la préparation de l'achat : rien n'est envoyé")
+        _check_deadline(expires)
         self._trace.write(
             order_pubkey=order_pubkey,
             signature=txid or None,
@@ -485,7 +524,8 @@ class PredictExecutionClient(ExecutionClient):
                 "ordre Jupiter Prediction envoyé (signature %s) : en attente du keeper",
                 reply.body.get("signature") or txid or "?",
             )
-        final, why, partial = await self._track(order_pubkey)
+        patience = self._patience(order) if expires is not None else self._fill_timeout
+        final, why, partial = await self._track(order_pubkey, patience)
         if final == "filled":
             if await self._fill(order, details):
                 self._inflight = None
@@ -494,6 +534,12 @@ class PredictExecutionClient(ExecutionClient):
             await self._after_failed(order, details, partial)
         else:
             self._unknown(order, order_pubkey, why)
+
+    def _patience(self, order: Any) -> float:
+        """Jusqu'à une minute après la fin du marché : un ordre encore en attente n'est pas « inconnu »."""
+        instrument = self._quotes.instrument(order.instrument_id) if self._quotes is not None else None
+        end = int(getattr(instrument, "expiration_ns", 0) or 0) / 1e9
+        return max(end + 60 - clock.now(), self._fill_timeout)
 
     async def _position(self, market_id: str, is_yes: bool) -> tuple[str, int]:
         try:
@@ -507,7 +553,14 @@ class PredictExecutionClient(ExecutionClient):
         raise Refused(f"aucune position {'OUI' if is_yes else 'NON'} sur {market_id} chez Jupiter Prediction")
 
     def _check(
-        self, built: dict, market_id: str, is_yes: bool, buying: bool, expected: dict, reference: Decimal
+        self,
+        built: dict,
+        market_id: str,
+        is_yes: bool,
+        buying: bool,
+        expected: dict,
+        reference: Decimal,
+        max_price: Decimal | None = None,
     ) -> dict:
         """Les détails de l'ordre si la réponse est conforme ; sinon `Refused` (rien n'est signé)."""
         details = built.get("order")
@@ -543,13 +596,20 @@ class PredictExecutionClient(ExecutionClient):
                     f"{from_micro(expected['deposit']).normalize():f} USD : refus de signer"
                 )
         slippage = _bps(details.get("slippageBps"))
-        if slippage is not None and slippage > self._slippage_bps:
+        if max_price is None and slippage is not None and slippage > self._slippage_bps:
             raise Refused(f"écart estimé {slippage} bps > {self._slippage_bps} bps permis")
         bound_key = "maxBuyPriceUsd" if buying else "minSellPriceUsd"
         try:
             bound = from_micro(details.get(bound_key))
         except (TypeError, ValueError, InvalidOperation):
             raise Refused(f"prix plafond absent de l'ordre ({bound_key})") from None
+        if buying and max_price is not None:
+            if bound > max_price:
+                raise Refused(
+                    f"prix plafond {bound.normalize():f} au-dessus du prix maximal de l'ordre "
+                    f"{max_price.normalize():f}"
+                )
+            return details
         tolerance = reference * Decimal(self._slippage_bps) / BPS
         if (buying and bound > reference + tolerance) or (not buying and bound < reference - tolerance):
             raise Refused(
@@ -659,10 +719,10 @@ class PredictExecutionClient(ExecutionClient):
                 )
             await asyncio.sleep(CHAIN_POLL_SECS)
 
-    async def _track(self, order_pubkey: str) -> tuple[str, str, bool]:
+    async def _track(self, order_pubkey: str, patience: float) -> tuple[str, str, bool]:
         """(« filled », « failed » ou « unknown », dernière raison, remplissage partiel vu) avant
-        `fill_timeout_secs`."""
-        deadline = time.monotonic() + self._fill_timeout
+        `patience` secondes."""
+        deadline = clock.now() + patience
         last, partial = "aucune lecture", False
         while True:
             reply = await self._http.order_status(order_pubkey)  # type: ignore[union-attr]
@@ -676,7 +736,7 @@ class PredictExecutionClient(ExecutionClient):
                 last = "ordre introuvable (HTTP 404)"
             else:
                 last = reply.error or f"HTTP {reply.status}"
-            remaining = deadline - time.monotonic()
+            remaining = deadline - clock.now()
             if remaining <= 0:
                 return "unknown", last, partial
             await asyncio.sleep(min(STATUS_POLL_SECS, remaining))

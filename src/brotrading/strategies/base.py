@@ -106,6 +106,7 @@ class BroServices:
     declared: tuple[str, ...] = ()  # instruments déclarés par les plateformes actives (config)
     ta: Any = None  # TaProvider : analyse technique TradingView (créée à la demande si absente)
     research: Any = None  # Research : recherche web (Firecrawl) ; résultats par `on_research`
+    llm: Any = None  # brotrading.llm.Llm : modèle Claude dans Microsoft Foundry
     rounds: Any = None  # RoundBoard : tours « Up ou Down » suivis par Jupiter Prediction
     strategy_name: str = ""  # nom du registre (celui de `strategy:` dans la config), posé par le nœud
 
@@ -265,6 +266,11 @@ class BroStrategy(Strategy):
         self._bro_flatten_abandoned: set[str] = set()
         self._bro_flatten_tried: dict[str, int] = {}  # instrument -> rang de sa dernière tentative
         self._bro_flatten_rank = 0
+
+    @classmethod
+    def check_start(cls, mode: str, params: Any, config: Any, base: Path) -> str | None:
+        """Raison de refuser le lancement, avant toute connexion ; None : la stratégie peut partir."""
+        return None
 
     # --- Accès simples ----------------------------------------------------------------------------
 
@@ -492,7 +498,9 @@ class BroStrategy(Strategy):
             f"user-{name}", dt.timedelta(seconds=seconds), callback=lambda _event: self.on_timer(name)
         )
 
-    def _bro_market(self, instrument: str, side: str, amount: Any, quote: bool = False) -> Verdict:
+    def _bro_market(
+        self, instrument: str, side: str, amount: Any, quote: bool = False, tags: list[str] | None = None
+    ) -> Verdict:
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
@@ -500,7 +508,7 @@ class BroStrategy(Strategy):
         if isinstance(quantity, Verdict):
             return quantity
         order_side = OrderSide.SELL if side == "SELL" else OrderSide.BUY
-        order = self.order_factory.market(iid, order_side, quantity, quote_quantity=quote)
+        order = self.order_factory.market(iid, order_side, quantity, quote_quantity=quote, tags=tags)
         return self.submit_order(order)
 
     def buy(self, instrument: str, qty: float) -> Verdict:
@@ -511,9 +519,24 @@ class BroStrategy(Strategy):
         """Vente au marché d'une quantité de base."""
         return self._bro_market(instrument, "SELL", qty)
 
-    def buy_quote(self, instrument: str, usd: float) -> Verdict:
-        """Achat au marché pour un montant en monnaie de cotation (USD, USDC…)."""
-        return self._bro_market(instrument, "BUY", usd, quote=True)
+    def buy_quote(
+        self, instrument: str, usd: float, max_price: float | None = None, expires: float | None = None
+    ) -> Verdict:
+        """Achat au marché pour un montant en monnaie de cotation (USD, USDC…).
+
+        `max_price` : refusé si le prix demandé le dépasse. `expires` (secondes Unix) : rien ne part après.
+        Jupiter Prediction recontrôle les deux juste avant de signer, puis avant d'envoyer (U-O04).
+        """
+        if max_price is not None:
+            ask = self._bro_reference_price(instrument, "BUY")
+            if ask is None:
+                return self._bro_no_price(instrument)
+            if ask > max_price + EPSILON:
+                why = f"prix demandé {ask:g} > maximum {max_price:g}"
+                return self._bro_refuse("MAX_PRICE", why, instrument)
+        limits = {"max_price": max_price, "expires": expires}
+        tags = [f"{name}={value!r}" for name, value in limits.items() if value is not None]
+        return self._bro_market(instrument, "BUY", usd, quote=True, tags=tags or None)
 
     def limit(self, instrument: str, side: str, qty: float, price: float, tif: str = "GTC") -> Verdict:
         """Ordre à cours limité (`side` : « BUY » ou « SELL »).
@@ -569,8 +592,11 @@ class BroStrategy(Strategy):
         # Jamais au repos : non exécuté tout de suite, il est annulé (N12, D-026).
         return self.limit(instrument, side, qty, reference, tif="IOC")
 
-    def take_usd(self, instrument: str, usd: float) -> Verdict:
-        """Achat exécutable tout de suite pour environ `usd` dollars."""
+    def take_usd(
+        self, instrument: str, usd: float, max_price: float | None = None, expires: float | None = None
+    ) -> Verdict:
+        """Achat exécutable tout de suite pour environ `usd` dollars. `max_price` et `expires` : voir
+        `buy_quote` ; ailleurs que sur Jupiter et Jupiter Prediction, ils sont refusés."""
         iid, found = self._bro_resolve(instrument)
         if found is None:
             return self._bro_unknown(instrument)
@@ -578,7 +604,9 @@ class BroStrategy(Strategy):
             return self._bro_shape(instrument, f"montant invalide : {usd!r} (nombre fini et positif)")
         rules = rules_for(str(iid.venue))
         if "MARKET" in rules.order_types and rules.quote_buys:
-            return self.buy_quote(instrument, usd)
+            return self.buy_quote(instrument, usd, max_price, expires)
+        if max_price is not None or expires is not None:
+            return self._bro_shape(instrument, "max_price et expires : pas pris en charge ici")
         reference = self._bro_reference_price(str(iid), "BUY")
         if reference is None:
             return self._bro_no_price(instrument)

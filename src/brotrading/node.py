@@ -26,12 +26,14 @@ import signal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from brotrading.llm import Budget, FoundryClaude
 from brotrading.lock import InstanceLock, LockError, wallet_lock_path
 from brotrading.logs import register_secret, setup_logging
 from brotrading.research import Research
 from brotrading.research.firecrawl import FirecrawlProvider
 from brotrading.risk import DailyPnl, KillSwitch
 from brotrading.secrets import (
+    AZURE_FOUNDRY_API_KEY,
     FIRECRAWL_API_KEY,
     KNOWN_SECRETS,
     SOLANA_KEY,
@@ -354,6 +356,10 @@ def _run_ready(
     config = prepared.config
     if flag.signum is not None:
         return _stopped_early()
+    refusal = prepared.strategy.cls.check_start(decision.mode, prepared.params, config, base)
+    if refusal:
+        log.error("stratégie %s : %s", prepared.strategy.name, refusal)
+        return EXIT_USAGE
     ctx = VenueContext(config=config, mode=decision.mode, base=base, store=store)
     ready, excluded = preflight(ctx)
     for name, reason in excluded:
@@ -386,6 +392,11 @@ def _run_ready(
         declared=tuple(instrument for spec in ready for instrument in spec.known_instruments(ctx)),
         ta=TaProvider.from_config(config.tradingview.ta),
         research=Research(firecrawl, hub, max_parallel=research_cfg.max_parallel),
+        llm=FoundryClaude(
+            config.llm,
+            _secret(store, AZURE_FOUNDRY_API_KEY),
+            Budget(base / "updown" / "llm", config.llm.max_usd_per_day),
+        ),
         rounds=ctx.extras.setdefault("rounds", RoundBoard()),
         strategy_name=prepared.strategy.name,
     )

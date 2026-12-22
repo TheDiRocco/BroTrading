@@ -300,6 +300,13 @@ def _duration(value: str) -> float:
     return seconds
 
 
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("nombre entier d'au moins 1 attendu")
+    return number
+
+
 def cmd_kill(args: argparse.Namespace) -> int:
     from brotrading.risk import KillSwitch
 
@@ -344,6 +351,32 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     from brotrading.doctor import run_doctor
 
     return run_doctor(args.config, args.deep, _out, _err)
+
+
+def cmd_updown_init(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from brotrading.updown.commands import init
+
+    return init(Path(args.config), args.force, _out, _err)
+
+
+def cmd_updown(args: argparse.Namespace) -> int:
+    from brotrading.updown import commands
+
+    try:
+        config = load_config(args.config)
+        base = data_dir()
+        if args.action == "check":
+            return commands.check(config, base, order=args.order, out=_out, err=_err)
+        if args.action == "report":
+            return commands.show_report(config, base, _out, _err)
+        return commands.replay(
+            config, base, rounds=args.rounds, max_usd=args.max_usd, yes=args.yes, out=_out, err=_err
+        )
+    except ValueError as exc:  # configuration, stratégie ou paramètres refusés
+        _err(f"erreur : {exc}")
+        return EXIT_USAGE
 
 
 def cmd_probe_kalshi(args: argparse.Namespace) -> int:
@@ -512,6 +545,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_config(q)
     q.set_defaults(func=cmd_probe_polymarket)
+
+    p = sub.add_parser("updown", help="SOL Up ou Down 15 min chez Jupiter, décidé par un LLM")
+    updown_sub = p.add_subparsers(dest="updown_command", metavar="<action>", required=True)
+
+    def _updown(name: str, text: str) -> argparse.ArgumentParser:
+        found = updown_sub.add_parser(name, help=text)
+        found.add_argument("--config", default="updown.yaml", help="configuration (défaut : updown.yaml)")
+        found.set_defaults(func=cmd_updown, action=name)
+        return found
+
+    q = _updown("init", "écrit une configuration prête à remplir (mode papier)")
+    q.add_argument("--force", action="store_true", help="écrase un fichier existant")
+    q.set_defaults(func=cmd_updown_init)
+    q = _updown("check", "joue un tour à blanc : données, LLM, décision ; aucun ordre")
+    q.add_argument(
+        "--order", action="store_true",
+        help="fait aussi construire un ordre par Jupiter pour lire ses frais ; jamais signé",
+    )
+    _updown("report", "bilan des paris, du LLM et de la porte du réel")
+    q = _updown("replay", "fait décider le LLM sur des tours passés (appels facturés par Azure)")
+    q.add_argument("--rounds", type=_positive_int, default=300, help="nombre de tours (défaut : 300)")
+    q.add_argument("--max-usd", type=_duration, default=15, help="dépense maximale (défaut : 15)")
+    q.add_argument("--yes", action="store_true", help="accepte le coût annoncé sans question")
 
     p = sub.add_parser("secret", help="clés d'API (coffre du système)")
     secret_sub = p.add_subparsers(dest="secret_command")

@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from brotrading.strategies.base import BroParams, BroStrategy
 
-BUILTIN_MODULES = ("demo", "ema_cross", "tv_signal", "threshold")
+BUILTIN_MODULES = ("demo", "ema_cross", "tv_signal", "threshold", "updown")
 USER_PACKAGE = "brotrading_strategies_maison"
 
 

@@ -365,6 +365,11 @@ class LlmConfig(_Strict):
     usd_per_mtok_in: float = Field(4, ge=0)  # prix du modèle, pour le budget et le rapport
     usd_per_mtok_out: float = Field(20, ge=0)
 
+    @property
+    def label(self) -> str:
+        """Ce qui distingue un décideur d'un autre dans la preuve."""
+        return f"{self.deployment}/{self.effort or 'sans effort'}"
+
     @field_validator("resource")
     @classmethod
     def _resource(cls, value: str) -> str:
@@ -622,6 +627,7 @@ venues:
   jupiter_predict:
     enabled: false
     markets: []              # identifiants de marché : `brotrading markets jupiter-predict <recherche>`
+    series: []               # [sol-15m] pour la stratégie updown (`brotrading updown init`)
   kalshi:
     enabled: false
     environment: demo        # demo ou production (production : seulement en live)
@@ -657,6 +663,13 @@ research:
   firecrawl_url: http://localhost:3002
   timeout_secs: 30
   max_parallel: 2
+
+# Modèle Claude dans Microsoft Foundry, pour la stratégie updown (docs/UPDOWN.md).
+# Clé : `brotrading secret set azure_foundry_api_key`.
+llm:
+  resource: ""               # nom de la ressource Foundry
+  deployment: ""             # nom du déploiement
+  max_usd_per_day: 5
 """
 
 
