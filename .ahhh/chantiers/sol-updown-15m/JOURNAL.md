@@ -98,3 +98,7 @@
 | 2026-12-22 21:10Z · 22:10 | P7 | PREUVE | `verify.py --fast --features sol-updown-15m` sur la version gelée : 12 verts, 0 échec, verdict VERT | `.ahhh/run/verify/20261222T211044Z-fast.log` |
 | 2026-12-22 21:10Z · 22:10 | P7 | PREUVE | vraie API, papier : 5 tours décidés, 4 réglés à la vraie issue, dont un après redémarrage | `updown report` |
 | 2026-12-22 21:10Z · 22:10 | P7 | CONSTAT | CI verte sur `1c4af8b` (lots 1 et 2) ; échec Windows sur `91d5609`, ancien test minuté `d022::test_second_kill_with_flatten_liquidates`, sans rapport avec le code ; version finale `74df9a3` en cours | GitHub Actions |
+| 2026-12-22 vers 22:55Z · 23:55 | P7 | ACTION | fusion dans `main` (`0be11de`), sur accord de l'humain, CI verte Linux et Windows (`74df9a3`) | GitHub |
+| 2026-12-23 04:53Z · 05:53 | P6 | ACTION | accord de l'humain (« Oui go ») pour les constats 3 et 4 : U-D11, U-D12, tests d'abord rouges | `test_ud11`, `test_ud12` |
+| 2026-12-23 05:20Z · 06:20 | P6 | PREUVE | vraies bougies de Coinbase et de Kraken : dix intervalles servis, notes proches entre les deux | lecture publique |
+| 2026-12-23 05:16Z · 06:16 | P6 | CONSTAT | relecture indépendante : huit défauts, tous reproduits puis corrigés (U-O30 à U-O37) | `REGISTRE.md` |

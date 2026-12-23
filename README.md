@@ -494,14 +494,20 @@ if lecture.status == "ok" and lecture.recommendation in ("BUY", "STRONG_BUY"):
     ...
 ```
 
-- `self.ta.latest("SOLUSDT")` rend tout de suite la dernière lecture. Elle est faite par la
-  bibliothèque `tradingview-ta`, dans un thread à part ; elle est mise en cache `ttl_secs` secondes.
+- `self.ta.latest("SOLUSDT")` rend tout de suite la dernière lecture. Le bot la calcule lui-même, dans un
+  thread à part, sur les bougies publiques de Coinbase, puis de Kraken si Coinbase ne répond pas. Elle est
+  mise en cache `ttl_secs` secondes.
 - `status` vaut « ok », « en attente » (première lecture en cours) ou « indisponible » (erreur ou délai
   dépassé, avec `reason`).
-- `recommendation`, `summary` et `indicators` (RSI, moyennes, etc.) viennent de TradingView.
-- Une autre bourse s'écrit `"COINBASE:BTCUSD"` ; un autre intervalle, `interval="4h"`.
+- `recommendation`, `summary` et `indicators` (RSI, moyennes, MACD, etc.) suivent le principe de TradingView :
+  des votes, de `STRONG_SELL` à `STRONG_BUY`. La note peut différer de celle de leur site.
+- Seules les cryptos en dollars sont servies : `SOLUSDT`, `SOLUSDC` et `SOLUSD` donnent la même lecture. Ni
+  actions, ni devises, ni paires comme `ETHBTC`.
+- `"COINBASE:BTCUSD"` ou `"KRAKEN:BTCUSD"` impose la bourse ; un autre intervalle s'écrit `interval="4h"`.
 
-Réglages, sous `tradingview.ta` : `exchange`, `screener`, `interval`, `timeout_secs` et `ttl_secs`.
+Réglages, sous `tradingview.ta` : `exchange`, `interval`, `timeout_secs` et `ttl_secs`. `exchange` à
+`COINBASE` ou `KRAKEN` impose la source ; toute autre valeur, dont `BINANCE` par défaut, laisse le bot
+choisir. `screener` n'a plus d'effet.
 
 ## Recherche web avec Firecrawl
 
@@ -689,7 +695,7 @@ du repli MCP.
 | Jupiter Prediction | API REST `prediction/v1` (bêta), signature locale | seule interface de programme ; même signature locale que Jupiter | MCP officiel `mcp.jup.ag` |
 | Polymarket | API CLOB V2 par l'adaptateur NautilusTrader ; accueil par le SDK officiel `polymarket-client` | adaptateur maintenu du moteur retenu ; SDK officiel pour les identifiants | `py-clob-client` (archivé) |
 | Kalshi | API REST V2 par l'adaptateur BroTrading | API officielle ; l'adaptateur NautilusTrader exigerait un second nœud | adaptateur NautilusTrader (nœud séparé), SDK propriétaire |
-| TradingView | webhooks d'alertes (mécanisme officiel) ; analyse technique par `tradingview-ta` | TradingView n'a aucune API publique de données ; le webhook est son mécanisme officiel | serveurs MCP TradingView non officiels |
+| TradingView | webhooks d'alertes (mécanisme officiel) ; analyse technique recalculée sur les bougies de Coinbase et Kraken | TradingView n'a aucune API publique de données ; le webhook est son mécanisme officiel | serveurs MCP TradingView non officiels |
 | Firecrawl | API REST de votre instance auto-hébergée | API documentée, en local, sans dépendance de plus | MCP Firecrawl, CLI Firecrawl |
 | Phantom | clé exportée, signée localement | aucune API serveur pour un wallet d'extension | Server SDK Phantom (expérimental, sur invitation) |
 
@@ -719,9 +725,10 @@ Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FOND
   arrêter proprement aussi, mais n'a pas encore été vérifié sur un vrai Windows.
 - **Webhook TradingView** : il faut un tunnel HTTPS, à installer vous-même. TradingView attend une
   réponse en 3 secondes environ.
-- **Analyse technique** : `tradingview-ta` est une bibliothèque non officielle. TradingView limite son
-  débit, et peut la casser sans prévenir. Elle est donc lue à part, et jamais bloquante. Des bibliothèques du
-  même genre ont été retirées en 2026 à la demande de TradingView.
+- **Analyse technique** : TradingView n'a pas d'API publique de données, et le bot n'utilise aucun
+  accès non officiel. Il calcule donc sa propre note, qui peut différer de la leur, et seulement pour les
+  cryptos en dollars cotées chez Coinbase ou Kraken. Un symbole non servi rend « indisponible », avec la
+  raison.
 - **Plafond du moteur** : le second filet de NautilusTrader (plafond par ordre) ne couvre que les
   instruments déclarés dans la config. Un instrument découvert en cours de route ne passe que par les
   limites de BroTrading. Pour les tours SOL, le connecteur recontrôle le plafond avant de signer.

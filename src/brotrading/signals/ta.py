@@ -1,5 +1,5 @@
-"""Analyse technique TradingView (`tradingview-ta`), lue sans jamais faire attendre la stratégie
-(O-020, D-033, D-037).
+"""Analyse technique (calculée par `bourses.py`), lue sans jamais faire attendre la stratégie
+(O-020, D-033, D-037, U-D11).
 
 `TaProvider.latest(symbol)` rend tout de suite la dernière lecture connue :
 - fraîche (moins de `ttl_secs`) : rendue telle quelle ;
@@ -10,7 +10,7 @@
   Le délai part du début réel de la lecture, pas de sa mise en file. Si elle aboutit plus tard, son
   résultat est pris ; mais au bout de `ttl_secs` un seul nouvel essai part, et le résultat de la
   lecture abandonnée est alors ignoré ;
-- après un HTTP 429 ou 5xx de TradingView, toutes les lectures font une pause commune, qui double à
+- après un HTTP 429 ou 5xx des bourses, toutes les lectures font une pause commune, qui double à
   chaque nouvel échec de ce type (de `ttl_secs` à 15 min) et cesse à la première lecture réussie.
 
 La clé ne tient pas compte de la casse : `binance:solusdt` et `BINANCE:SOLUSDT` sont la même lecture.
@@ -18,9 +18,8 @@ Les `summary` et `indicators` d'une `TaReading` sont en lecture seule.
 
 Un WARN est écrit au passage à « indisponible », une fois par passage ; un INFO au retour à « ok ».
 
-`FETCH` est le point d'injection du module, lu à chaque lecture : `None` appelle
-`tradingview_ta.TA_Handler(...).get_analysis()` avec un délai explicite (celui de la bibliothèque vaut
-`None`, F-042) ; sinon un appelable `(symbol, exchange, screener, interval, timeout) -> dict`
+`FETCH` est le point d'injection du module, lu à chaque lecture : `None` appelle `bourses.fetch` ;
+sinon un appelable `(symbol, exchange, screener, interval, timeout) -> dict`
 qui rend au moins `summary` et `indicators`.
 
 `INTERVALS` est la seule liste des intervalles : la config la reprend (`tradingview.ta.interval`).
@@ -39,6 +38,7 @@ from types import MappingProxyType
 from typing import Any
 
 from brotrading.pool import DaemonPool
+from brotrading.signals import bourses
 from brotrading.signals.hub import printable
 
 log = logging.getLogger("brotrading.ta")
@@ -83,29 +83,10 @@ class TaReading:
         return self.status == OK
 
 
-def _tradingview_ta(
-    symbol: str, exchange: str, screener: str, interval: str, timeout: float
-) -> dict[str, Any]:
-    import tradingview_ta
-
-    handler = tradingview_ta.TA_Handler(
-        symbol=symbol, exchange=exchange, screener=screener, interval=interval, timeout=timeout
-    )
-    analysis = handler.get_analysis()
-    if analysis is None:
-        raise TaError(f"aucune analyse pour {exchange}:{symbol} (symbole ou bourse inconnus ?)")
-    return {
-        "summary": dict(getattr(analysis, "summary", None) or {}),
-        "indicators": dict(getattr(analysis, "indicators", None) or {}),
-        "oscillators": dict(getattr(analysis, "oscillators", None) or {}),
-        "moving_averages": dict(getattr(analysis, "moving_averages", None) or {}),
-    }
-
-
 def _http_status(exc: Exception) -> int | None:
-    """Statut HTTP d'une erreur de la source : celui de la réponse jointe (`requests`), ou celui du texte
-    de l'exception de `tradingview_ta` (« HTTP status code: 429 »)."""
-    code = getattr(getattr(exc, "response", None), "status_code", None)
+    """Statut HTTP d'une erreur de la source : celui de la réponse jointe, ou celui du texte
+    (« HTTP status code: 429 »)."""
+    code = getattr(exc, "status", None) or getattr(getattr(exc, "response", None), "status_code", None)
     if isinstance(code, int):
         return code
     match = _STATUS_CODE.search(str(exc))
@@ -124,7 +105,7 @@ class _Entry:
 
 
 class TaProvider:
-    """Analyse technique TradingView, mise en cache, lue dans des threads de fond."""
+    """Analyse technique, mise en cache, lue dans des threads de fond."""
 
     def __init__(
         self,
@@ -227,7 +208,7 @@ class TaProvider:
         suffit au journal (pas un par symbole)."""
         entry.running = False
         entry.next_at = self._pause_until
-        reason = f"lectures suspendues après un HTTP {self._pause_status} de TradingView (pause commune)"
+        reason = f"lectures suspendues après un HTTP {self._pause_status} des bourses (pause commune)"
         entry.last = TaReading(key[1], key[2], UNAVAILABLE, at=datetime.now(UTC), reason=reason)
         entry.unavailable = True
 
@@ -241,7 +222,7 @@ class TaProvider:
         self._pause_until, self._pause_status = now + pause, status
         exchange, name, interval = key
         log.warning(
-            "analyse TradingView : HTTP %d sur %s:%s (%s), toutes les lectures sont suspendues %g s",
+            "analyse technique : HTTP %d sur %s:%s (%s), toutes les lectures sont suspendues %g s",
             status, exchange, name, interval, pause,
         )
 
@@ -251,7 +232,7 @@ class TaProvider:
             return
         entry.unavailable = True
         exchange, name, interval = key
-        log.warning("analyse TradingView indisponible : %s:%s (%s) : %s", exchange, name, interval, reason)
+        log.warning("analyse technique indisponible : %s:%s (%s) : %s", exchange, name, interval, reason)
 
     # --- Thread de fond ---------------------------------------------------------------------------
 
@@ -265,7 +246,7 @@ class TaProvider:
                 self._paused(entry, key)
                 return
             entry.started = time.monotonic()  # début réel : l'attente en file ne compte pas dans le délai
-        fetch = FETCH or _tradingview_ta
+        fetch = FETCH or bourses.fetch
         status = None
         try:
             data = fetch(name, exchange, self.screener, interval, self.timeout_secs)
@@ -300,7 +281,7 @@ class TaProvider:
                 if entry.unavailable:
                     entry.unavailable = False
                     log.info(
-                        "analyse TradingView de nouveau disponible : %s:%s (%s)", exchange, name, interval
+                        "analyse technique de nouveau disponible : %s:%s (%s)", exchange, name, interval
                     )
             else:
                 self._announce(entry, key, reading.reason or "erreur")

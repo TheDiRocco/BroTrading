@@ -124,7 +124,7 @@ Question test : « si demain on remplace Nautilus, qu'est-ce qui change ? »
                  ┌─────────────────────── poste Windows ─────────────────────────┐
  TradingView ─HTTPS(tunnel)─▶ WebhookServer (thread) ─▶ queue.Queue ─┐            │
  Firecrawl local ◀─ ResearchProvider (pool, délai) ─▶ queue.Queue ───┤ vidées par │
- tradingview-ta  ◀─ TAProvider (pool, cache) ─────────────────────────┘ minuterie  │
+ bourses (U-D11) ◀─ TAProvider (pool, cache) ─────────────────────────┘ minuterie  │
  brotrading.yaml ─▶ Config ─▶ Pré-vol ─▶ NodeBuilder ─▶ LiveNode (1 seul, risque ON)│
  coffre Windows ─▶ Wallet ─────────────────┘  │ BroStrategy ─ règles ─ RiskGuard   │
                  │                            ├ Jupiter Swap ─────── api.jup.ag/swap/v2
@@ -231,7 +231,6 @@ L'état de compte vient des soldes, lus par RPC Solana public en lecture.
 - `pydantic` ;
 - `PyYAML` ;
 - `eth-account` ;
-- `tradingview-ta==3.3.0` (Caution) ;
 - `polymarket-client==0.20.0` ;
 - `cryptography` ;
 - en dev : `pytest`.

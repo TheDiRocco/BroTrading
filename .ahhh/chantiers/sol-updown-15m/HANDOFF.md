@@ -1,6 +1,6 @@
 # Handoff sol-updown-15m
 
-> Réécrit le 2026-12-22T20:15Z. Branche `claude/loving-einstein-ag5cc1`. Phase P7.
+> Réécrit le 2026-12-23T05:28Z. Branche `claude/loving-einstein-ag5cc1`. Phase P7.
 
 ## Où on en est
 
@@ -11,7 +11,7 @@
 
 ## Prochaine action
 
-1. Lire la CI de `74df9a3` (Linux et Windows, première exécution des tests `ud` sous Windows). Si rouge : corriger les marges de temps, jamais affaiblir un test.
+1. La stratégie est dans `main` (`0be11de`). Les corrections du 2026-12-23 (U-D11 : `self.ta` sans `tradingview-ta` ; U-D12 : plus aucun envoi après l'arrêt) sont sur la branche : lire leur CI. Si rouge : corriger les marges de temps, jamais affaiblir un test.
 2. Fusion dans `main` : seulement si l'humain le demande.
 
 ## Pièges connus

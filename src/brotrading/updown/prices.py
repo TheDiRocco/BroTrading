@@ -77,7 +77,7 @@ def _iso(at: float) -> str:
     return dt.datetime.fromtimestamp(at, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _skew(response: httpx.Response, now: float) -> float:
+def skew_of(response: httpx.Response, now: float) -> float:
     """Heure du serveur moins `now` ; 0 si l'en-tête manque. L'en-tête est à la seconde près."""
     try:
         return parsedate_to_datetime(response.headers["Date"]).timestamp() - now
@@ -88,7 +88,7 @@ def _skew(response: httpx.Response, now: float) -> float:
 def _coinbase(client: httpx.Client, asset: str, now: float) -> _Reading:
     base = f"https://api.exchange.coinbase.com/products/{asset}-USD"
     response = client.get(f"{base}/ticker")
-    ticker, skew = _json(response), _skew(response, now)
+    ticker, skew = _json(response), skew_of(response, now)
     age = now - dt.datetime.fromisoformat(ticker["time"]).timestamp()
     if age > MAX_TICKER_AGE_SECS:
         raise DataError(f"{asset} : dernier échange vieux de {age:.0f} s")
@@ -121,7 +121,7 @@ def _kraken(client: httpx.Client, asset: str, now: float) -> _Reading:
             Candle(int(t), float(o), float(h), float(lo), float(c), float(v))
             for t, o, h, lo, c, _vwap, v, _count in rows
         ]
-    return _Reading(frames, float(ticker["c"][0]), _skew(response, now))
+    return _Reading(frames, float(ticker["c"][0]), skew_of(response, now))
 
 
 def _json(response: httpx.Response) -> Any:
@@ -135,7 +135,7 @@ SOURCES: tuple[tuple[str, Callable[..., Any]], ...] = (("coinbase", _coinbase), 
 
 def closed_minutes(candles: Sequence[Candle], now: float) -> tuple[Candle, ...]:
     """Minutes valides et terminées à `now`, dans l'ordre."""
-    found = {c.ts: c for c in candles if c.ts + 60 <= now and _sane(c)}
+    found = {c.ts: c for c in candles if c.ts + 60 <= now and sane(c)}
     return tuple(found[ts] for ts in sorted(found))
 
 
@@ -167,12 +167,12 @@ def assemble(frames: dict[int, Sequence[Candle]], now: float) -> dict[int, tuple
         if own and minutes[0].ts % secs:
             own = own[1:]  # première bougie incomplète : des minutes manquent au début
         first = own[0].ts if own else now
-        older = {c.ts: c for c in frames.get(secs, ()) if c.ts + secs <= min(first, now) and _sane(c)}
+        older = {c.ts: c for c in frames.get(secs, ()) if c.ts + secs <= min(first, now) and sane(c)}
         result[secs] = tuple([*(older[ts] for ts in sorted(older)), *own])[-KEEP:]
     return result
 
 
-def _sane(c: Candle) -> bool:
+def sane(c: Candle) -> bool:
     values = (c.open, c.high, c.low, c.close)
     return all(math.isfinite(v) and v > 0 for v in values) and c.low <= min(values) and c.high >= max(values)
 

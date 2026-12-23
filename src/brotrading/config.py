@@ -312,7 +312,7 @@ TA_INTERVALS = Literal[_TA_INTERVAL_NAMES]  # type: ignore[valid-type]
 
 
 class TaConfig(_Strict):
-    """Analyse technique TradingView (`self.ta` de la stratégie)."""
+    """Analyse technique (`self.ta` de la stratégie), calculée sur les bougies des bourses."""
 
     exchange: str = Field("BINANCE", min_length=1, max_length=32)
     screener: str = Field("crypto", min_length=1, max_length=32)
@@ -649,10 +649,10 @@ tradingview:
     enabled: false
     host: 127.0.0.1
     port: 8787
-  # Analyse technique (`self.ta.latest("SOLUSDT")` dans la stratégie) : jamais bloquante.
+  # Analyse technique (`self.ta.latest("SOLUSDT")` dans la stratégie) : jamais bloquante, cryptos en dollars.
+  # `exchange` : COINBASE ou KRAKEN impose la bourse ; toute autre valeur essaie Coinbase, puis Kraken.
   ta:
     exchange: BINANCE
-    screener: crypto
     interval: 1h             # 1m 5m 15m 30m 1h 2h 4h 1d 1W 1M
     timeout_secs: 5
     ttl_secs: 60

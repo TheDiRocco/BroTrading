@@ -154,12 +154,12 @@
       "item": "IT-13",
       "chemin": "tests/acceptance/test_it13_tv_webhook.py",
       "sha256": "f4d0f6ef4cf93d6323c92260a994d47fbf6aa88eaf84cc738cb1fee054ef3bae",
-      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
+      "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers) ; re-gelé 2026-12-23 (U-D11, relecture isolée)"
     },
     {
       "item": "IT-14",
       "chemin": "tests/acceptance/test_it14_tv_ta.py",
-      "sha256": "8ec822e2b73afea855090ba68007b83e1c894895e10068c0ceedf69099a92560",
+      "sha256": "631c3d8f27b3ed6b76be312a7ba2b2b8daf3d9a3f944e763af467b8799996faa",
       "gele": "2026-12-03 (lot 7a, avant le code, D-033 ; 48 rouges sur 48 pour les trois fichiers)"
     },
     {
@@ -249,8 +249,8 @@
     {
       "item": "IT-13, IT-14, IT-15",
       "chemin": "tests/acceptance/test_d037_renfort.py",
-      "sha256": "875cad8055c2386426f496d7893869d922528d045dcaac1cffd2fd58e4bbf5ed",
-      "gele": "2026-12-03 (D-037, avant le code ; 60 rouges, 19 gardes vertes, 1 sauté hors Windows)"
+      "sha256": "cbbd47311d2fe21e521057d7ecffe45b5c99ba3358bb05f9162d4201b9e29477",
+      "gele": "2026-12-03 (D-037, avant le code ; 60 rouges, 19 gardes vertes, 1 sauté hors Windows) ; re-gelé 2026-12-23 (U-D11, relecture isolée)"
     },
     {
       "item": "IT-16",

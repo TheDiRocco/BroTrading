@@ -105,7 +105,7 @@ class BroServices:
     wallet_addresses: dict[str, str] = field(default_factory=dict)
     data_dir: Path | None = None
     declared: tuple[str, ...] = ()  # instruments déclarés par les plateformes actives (config)
-    ta: Any = None  # TaProvider : analyse technique TradingView (créée à la demande si absente)
+    ta: Any = None  # TaProvider : analyse technique (créée à la demande si absente)
     research: Any = None  # Research : recherche web (Firecrawl) ; résultats par `on_research`
     llm: Any = None  # brotrading.llm.Llm : modèle Claude dans Microsoft Foundry
     rounds: Any = None  # RoundBoard : tours « Up ou Down » suivis par Jupiter Prediction
@@ -291,7 +291,7 @@ class BroStrategy(Strategy):
 
     @property
     def ta(self) -> Any:
-        """Analyse technique TradingView : `self.ta.latest("SOLUSDT")` rend une `TaReading` sans attendre."""
+        """Analyse technique : `self.ta.latest("SOLUSDT")` rend une `TaReading` sans attendre."""
         if self.services.ta is None:
             from brotrading.signals.ta import TaProvider
 

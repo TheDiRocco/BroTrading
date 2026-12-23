@@ -12,7 +12,6 @@ dependencies = [
   "pydantic>=2.11,<3",
   "pyyaml>=6,<7",
   "eth-account>=0.13,<0.15",
-  "tradingview-ta==3.3.0",
   "polymarket-client==0.20.0",
   "cryptography>=44,<47",
   "anthropic>=2.9,<3",

@@ -1063,30 +1063,19 @@ def test_19_warn_once_per_outage_and_info_on_recovery(ta, caplog):
     )
 
 
-class _Http429Handler:
-    """Doublure de `tradingview_ta.TA_Handler` : lève l'exception de la bibliothèque (HTTP 429 ou 503)."""
-
-    calls: list[float] = []
-    status = 429
-
-    def __init__(self, **kwargs):
-        self.kwargs = kwargs
-
-    def get_analysis(self):
-        type(self).calls.append(time.monotonic())
-        raise Exception(  # même type et même texte que tradingview_ta
-            f"Can't access TradingView's API. HTTP status code: {type(self).status}. "
-            "Check for invalid symbol, exchange, or indicators."
-        )
-
-
 @pytest.mark.parametrize("status", [429, 503])
 def test_20_rate_limit_or_5xx_pauses_every_key_with_backoff(ta, monkeypatch, status):
-    import tradingview_ta
+    import httpx
 
-    _Http429Handler.calls = []
-    _Http429Handler.status = status
-    monkeypatch.setattr(tradingview_ta, "TA_Handler", _Http429Handler)
+    import brotrading.net as net
+
+    requests: list[httpx.Request] = []  # toutes les demandes, aux deux bourses (U-D11)
+
+    def overloaded(request):
+        requests.append(request)
+        return httpx.Response(status, json={})
+
+    monkeypatch.setattr(net, "TRANSPORT", httpx.MockTransport(overloaded))
     make, _ = ta
     provider = make(None, timeout_secs=1.0, ttl_secs=1.0)
     symbols = [f"S{index}USDT" for index in range(20)]
@@ -1098,8 +1087,8 @@ def test_20_rate_limit_or_5xx_pauses_every_key_with_backoff(ta, monkeypatch, sta
             provider.latest(symbol)
             slowest = max(slowest, time.perf_counter() - t0)
         time.sleep(0.05)
-    count = len(_Http429Handler.calls)
-    assert count < 20, f"HTTP {status} sur 20 symboles : {count} appels en 3 ttl (pause commune attendue)"
+    count = len(requests)
+    assert 0 < count < 20, f"HTTP {status} sur 20 symboles : {count} appels en 3 ttl (pause commune attendue)"
     assert slowest < 0.05
 
 

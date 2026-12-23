@@ -2,7 +2,7 @@
 
 - `TaProvider` dans le processus : `latest` n'attend jamais ; source bloquée = « indisponible » au-delà
   du délai, WARN une seule fois ; cache jusqu'au `ttl` ; erreur = « indisponible » avec la raison ;
-  bourse, symbole, intervalle et délai passés à la source ; `tradingview-ta` appelé avec un délai
+  bourse, symbole, intervalle et délai passés à la source ; les bourses lues avec un délai
   explicite (sa valeur par défaut est `None`, F-042).
 - Nœud papier réel : une source bloquée 5 s ne retarde pas les minuteries de la stratégie (I8).
 """
@@ -164,36 +164,44 @@ def test_exchange_prefix_interval_and_timeout_reach_the_source(ta):
     assert by_symbol["SOLUSDT"]["interval"] == "1h"
 
 
-def test_default_source_calls_tradingview_ta_with_an_explicit_timeout(ta, monkeypatch):
-    import tradingview_ta
+def test_default_source_reads_the_exchanges_with_an_explicit_timeout(ta, monkeypatch):  # U-D11
+    import httpx
+
+    import brotrading.net as net
+    from brotrading.signals import bourses
 
     seen: list[dict] = []
+    limits: list[dict] = []
+    real = bourses.fetch
 
-    class FakeHandler:
-        def __init__(self, **kwargs):
-            seen.append(kwargs)
+    def spied(symbol, exchange, screener, interval, timeout):
+        seen.append(
+            {"symbol": symbol, "exchange": exchange, "screener": screener, "interval": interval,
+             "timeout": timeout}
+        )  # fmt: skip
+        return real(symbol, exchange, screener, interval, timeout)
 
-        def get_analysis(self):
-            analysis = tradingview_ta.main.Analysis()
-            analysis.summary = dict(BUY["summary"])
-            analysis.indicators = dict(BUY["indicators"])
-            analysis.oscillators = {"RECOMMENDATION": "NEUTRAL"}
-            analysis.moving_averages = {"RECOMMENDATION": "BUY"}
-            return analysis
+    def rising(request):  # 300 bougies d'une heure, de plus en plus hautes
+        limits.append(request.extensions["timeout"])
+        last = int(time.time()) // 3600 * 3600
+        prices = [(last - 3600 * k, 100.0 - 0.1 * k) for k in range(300)]
+        return httpx.Response(200, json=[[ts, p - 0.1, p + 0.1, p - 0.05, p, 1.0] for ts, p in prices])
 
-    monkeypatch.setattr(tradingview_ta, "TA_Handler", FakeHandler)
+    monkeypatch.setattr(bourses, "fetch", spied)
+    monkeypatch.setattr(net, "TRANSPORT", httpx.MockTransport(rising))
     make, _ = ta
     provider = make(None, timeout_secs=3.0)
     provider.latest("SOLUSDT")
     assert _until(lambda: provider.latest("SOLUSDT").status == "ok", 2.0)
-    assert seen, "tradingview_ta.TA_Handler jamais appelé"
+    assert seen, "bourses.fetch jamais appelé"
     kwargs = seen[0]
     assert kwargs.get("timeout") == 3.0
     assert kwargs.get("symbol") == "SOLUSDT"
     assert kwargs.get("exchange") == "BINANCE"
     assert kwargs.get("screener") == "crypto"
     assert kwargs.get("interval") == "1h"
-    assert provider.latest("SOLUSDT").recommendation == "BUY"
+    assert limits and all(0 < value <= 3.0 for limit in limits for value in limit.values()), limits
+    assert provider.latest("SOLUSDT").recommendation in ("BUY", "STRONG_BUY")
 
 
 def test_ta_config_defaults_and_bounds():
