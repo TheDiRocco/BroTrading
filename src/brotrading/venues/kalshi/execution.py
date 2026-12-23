@@ -63,6 +63,7 @@ from nautilus_trader.model import (
 from brotrading.logs import mask
 from brotrading.redact import mask_secrets
 from brotrading.risk import KillSwitch, kept_positions
+from brotrading.stopping import STOPPING
 from brotrading.venues.inflight import InflightTrace
 from brotrading.venues.kalshi.data import SharedKalshiHttp, describe_status
 from brotrading.venues.kalshi.http import KalshiError, KalshiHttp, Reply
@@ -631,7 +632,7 @@ class KalshiExecutionClient(ExecutionClient):
         """Contrôles sans attente, avant l'acceptation : un refus arrive avant tout autre ordre."""
         if self._halted is not None:
             raise Refused(f"exécution Kalshi arrêtée : {self._halted}")
-        if self._stopping:
+        if self._stopping or STOPPING.is_set():
             raise Refused("arrêt en cours : aucun nouvel ordre")
         buying = _name(order.side) == "BUY"
         if self._kill.engaged and buying:  # une vente réduit une position tenue : la liquidation passe
@@ -749,7 +750,7 @@ class KalshiExecutionClient(ExecutionClient):
 
         def last_checks() -> None:
             """Juste après l'attente du limiteur, avant la signature et l'envoi (m1)."""
-            if self._stopping:
+            if self._stopping or STOPPING.is_set():
                 raise Refused("arrêt en cours : ordre non envoyé")
             if self._halted is not None:
                 raise Refused(f"exécution Kalshi arrêtée : {self._halted}")

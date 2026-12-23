@@ -442,8 +442,8 @@ class PredictExecutionClient(ExecutionClient):
             """Relue juste avant chaque envoi, nouveaux essais compris (U-O23, U-O26)."""
             if limits.expires is not None and clock.now() >= limits.expires:
                 raise Refused("échéance de l'ordre passée : rien n'est envoyé")
-            if buying and (self._stopping or STOPPING.is_set()):
-                raise Refused("arrêt en cours : aucun achat n'est envoyé")
+            if self._stopping or STOPPING.is_set():
+                raise Refused("arrêt en cours : rien n'est envoyé")
             if buying and self._kill.engaged:  # posé pendant la préparation (D-027, m1)
                 raise Refused("kill switch posé pendant la préparation de l'achat : rien n'est envoyé")
 

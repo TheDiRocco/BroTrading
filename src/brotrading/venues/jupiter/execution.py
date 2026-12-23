@@ -53,6 +53,7 @@ from solders.transaction import VersionedTransaction
 from brotrading.logs import mask
 from brotrading.redact import mask_secrets
 from brotrading.risk import BUSY_MARK, KillSwitch
+from brotrading.stopping import STOPPING
 from brotrading.venues import solana_tx
 from brotrading.venues.inflight import InflightTrace
 from brotrading.venues.jupiter.data import SharedHttp, _decimal_str
@@ -239,6 +240,7 @@ class JupiterExecutionClient(ExecutionClient):
         self._busy = False
         self._current: Any = None
         self._sent: str | None = None  # requestId du swap remis à Jupiter, tant que son issue est inconnue
+        self._filled = False  # swap en cours déjà rempli : plus jamais annoncé comme rejeté
         self._last_signature = ""
         self._accepted: set[str] = set()
         self._unknowns: set[str] = set()
@@ -391,7 +393,7 @@ class JupiterExecutionClient(ExecutionClient):
         if self._busy:
             self._reject(order, f"un ordre Jupiter est {BUSY_MARK} : un seul à la fois")
             return
-        self._busy, self._current, self._sent = True, order, None
+        self._busy, self._current, self._sent, self._filled = True, order, None, False
         self._accept(order)
         # Nautilus attend la fin de `_submit_order` avant de traiter la commande suivante : si le swap
         # était attendu ici, les ordres suivants s'empileraient en silence puis partiraient un à un,
@@ -408,7 +410,7 @@ class JupiterExecutionClient(ExecutionClient):
         except asyncio.CancelledError:
             if self._sent is not None:
                 self._unknown(order, self._sent, Outcome("ambiguous", "arrêt du nœud pendant l'envoi", {}))
-            else:
+            elif not self._filled:
                 with contextlib.suppress(Exception):
                     self._reject(order, "arrêt du nœud avant l'envoi du swap")
             raise
@@ -416,6 +418,8 @@ class JupiterExecutionClient(ExecutionClient):
             if self._sent is not None:
                 outcome = Outcome("ambiguous", f"erreur interne après l'envoi ({type(exc).__name__})", {})
                 self._unknown(order, self._sent, outcome)
+            elif self._filled:
+                log.error("erreur interne après un swap rempli : %s: %s", type(exc).__name__, mask(str(exc)))
             else:
                 log.error(
                     "exécution Jupiter interrompue avant envoi : %s: %s", type(exc).__name__, mask(str(exc))
@@ -427,7 +431,7 @@ class JupiterExecutionClient(ExecutionClient):
     async def _execute_order(self, order: Any) -> None:
         if self._halted is not None:
             raise Refused(f"exécution Jupiter arrêtée : {self._halted}")
-        if self._stopping:
+        if self._stopping or STOPPING.is_set():
             raise Refused("arrêt en cours : aucun nouvel ordre")
         selling = "SELL" in str(order.side).upper()
         if self._kill.engaged and not selling:
@@ -465,10 +469,15 @@ class JupiterExecutionClient(ExecutionClient):
             raise Refused(f"/order refusé : {exc}") from None
         signed, request_id = self._check_and_sign(quote, source.mint, target.mint, amount)
         self._last_signature = _transaction_id(signed)
-        if self._stopping:
-            raise Refused("arrêt en cours : swap signé mais non envoyé")
-        if not selling and self._kill.engaged:
-            raise Refused("kill switch posé pendant la préparation de l'achat : rien n'est envoyé")
+
+        def guard() -> None:
+            """Relue juste avant chaque essai d'envoi, après l'attente du limiteur (U-D12)."""
+            if self._stopping or STOPPING.is_set():
+                raise Refused("arrêt en cours : swap signé mais non envoyé")
+            if not selling and self._kill.engaged:
+                raise Refused("kill switch posé pendant la préparation de l'achat : rien n'est envoyé")
+
+        guard()
 
         # À partir d'ici, Jupiter peut exécuter le swap : jamais de rejet net sans issue certaine.
         self._trace.write(
@@ -481,15 +490,23 @@ class JupiterExecutionClient(ExecutionClient):
             wallet=self._wallet,
         )
         self._sent = request_id
-        reply = await http.execute(signed, request_id)
+        try:
+            reply = await http.execute(signed, request_id, guard)
+        except Refused:  # rien n'est parti, ou l'essai précédent a reçu un 429 : rien n'a été exécuté
+            self._resolved()
+            raise
         outcome = classify(reply, first=True)
         if outcome.kind == "ambiguous":
             log.warning("issue ambiguë de /execute (%s) : resoumission des mêmes octets", outcome.reason)
-            reply = await http.execute(signed, request_id)
-            outcome = classify(reply, first=False)
+            try:
+                outcome = classify(await http.execute(signed, request_id, guard), first=False)
+            except Refused:  # le premier envoi a pu aboutir : statut inconnu, jamais un rejet net
+                why = f"{outcome.reason} ; arrêt ou kill switch : pas de nouvel envoi"
+                outcome = Outcome("ambiguous", why, outcome.body)
         if outcome.kind == "success":
             self._fill(order, pair, selling, outcome.body, quote, request_id)
-            self._resolved()
+            self._filled = True
+            self._confirmed(request_id)
             await self._refresh_balances()  # le wallet fait foi (frais, montants réels)
         elif outcome.kind == "definitive":
             self._resolved()
@@ -500,6 +517,20 @@ class JupiterExecutionClient(ExecutionClient):
     def _resolved(self) -> None:
         self._sent = None
         self._trace.clear()
+
+    def _confirmed(self, request_id: str) -> None:
+        """Swap transmis à la stratégie : la trace s'efface. Pendant l'arrêt, elle ne l'entend plus : la trace
+        reste, et le prochain lancement demandera de vérifier le wallet."""
+        if not STOPPING.is_set():
+            self._resolved()
+            return
+        self._sent = None
+        log.critical(
+            "swap Jupiter %s confirmé pendant l'arrêt : non noté par la stratégie. Au prochain lancement, "
+            "vérifiez le wallet %s dans Phantom",
+            request_id,
+            self._wallet,
+        )
 
     def _check_and_sign(self, quote: dict, input_mint: str, output_mint: str, amount: int) -> tuple[str, str]:
         """(transaction signée en base64, requestId) ; `Refused` = rien n'est signé."""

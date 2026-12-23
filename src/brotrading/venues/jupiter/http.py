@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import email.utils
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -200,14 +201,19 @@ class JupiterHttp:
                 raise JupiterError(f"{path} : réponse qui n'est pas du JSON", status=status) from None
         raise JupiterError(f"{path} : abandon après {READ_ATTEMPTS} essais ({last})")
 
-    async def execute(self, signed_transaction: str, request_id: str) -> ExecuteReply:
-        """`POST /swap/v2/execute`. Ne lève jamais : l'issue est classée par l'exécution.
+    async def execute(
+        self, signed_transaction: str, request_id: str, guard: Callable[[], None] | None = None
+    ) -> ExecuteReply:
+        """`POST /swap/v2/execute`. Ne lève jamais, sauf `guard` : l'issue est classée par l'exécution.
 
-        Un 429 n'a rien exécuté : on attend puis on renvoie les mêmes octets, quelques fois au plus.
+        Un 429 n'a rien exécuté : on attend puis on renvoie les mêmes octets, quelques fois au plus. `guard`,
+        appelée juste avant chaque essai, peut interdire l'envoi.
         """
         payload = {"signedTransaction": signed_transaction, "requestId": request_id}
         for attempt in range(EXECUTE_429_ATTEMPTS + 1):
             await self._executes.wait()
+            if guard is not None:
+                guard()
             try:
                 response = await self._client.post("/swap/v2/execute", json=payload)
             except httpx.TransportError as exc:
