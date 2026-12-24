@@ -180,7 +180,7 @@ def sane(c: Candle) -> bool:
 def check(view: MarketView) -> None:
     """Lève `DataError` si la lecture est inutilisable : horloge fausse, vieille, trouée, prix absurde."""
     if abs(view.skew) > MAX_SKEW_SECS:
-        raise DataError(f"horloge du PC décalée de {-view.skew:+.0f} s : synchronisez l'heure de Windows")
+        raise DataError(f"horloge du PC décalée de {-view.skew:+.0f} s : synchronisez l'heure du système")
     for asset in ASSETS:
         minutes = view.candles.get((asset, 60), ())
         if not minutes:

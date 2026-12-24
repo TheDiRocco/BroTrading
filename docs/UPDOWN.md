@@ -1,12 +1,12 @@
 # SOL Up ou Down, 15 minutes : mode d'emploi
 
-**Pour** : toi, sous Windows. **But** : faire jouer le bot en papier, mesurer le LLM, puis décider.
+**Pour** : toi, sous Windows ou macOS. **But** : faire jouer le bot en papier, mesurer le LLM, puis décider.
 
 > **À savoir avant tout.** À ce jour, **aucun avantage n'est prouvé** : ni par une règle simple, ni par un LLM ([mesures](STRATEGIE_UPDOWN.md)). Le bot tourne donc en papier et refuse le réel tant que ses propres résultats ne prouvent rien.
 
 ## 1. Installer
 
-Dans PowerShell, à la racine du dépôt :
+Dans PowerShell (ou le Terminal du Mac), à la racine du dépôt :
 
 ```powershell
 git pull
@@ -14,7 +14,7 @@ uv sync --locked
 uv run brotrading updown init
 ```
 
-(Première installation : suis d'abord [Installation sous Windows](../README.md#installation-sous-windows).)
+(Première installation : suis d'abord [Installation sous Windows](../README.md#installation-sous-windows) ou [sous macOS](../README.md#installation-sous-macos).)
 
 `updown.yaml` est créé, en mode papier. Rien d'autre n'est requis pour regarder le bot suivre les vrais tours : ni clé, ni wallet.
 
@@ -22,7 +22,7 @@ uv run brotrading updown init
 
 1. Sur [ai.azure.com](https://ai.azure.com), ouvre ta ressource Foundry et déploie un modèle Claude. Il faut un abonnement payant : un **essai gratuit** a un quota nul pour Claude.
 2. Dans `updown.yaml`, remplis `resource` (nom ou adresse de la ressource) et `deployment` (nom du déploiement).
-3. Range la clé dans le coffre de Windows. Elle est lue sans être affichée :
+3. Range la clé dans le coffre du système (Windows, ou Trousseau du Mac). Elle est lue sans être affichée :
 
 ```powershell
 uv run brotrading secret set azure_foundry_api_key
@@ -64,7 +64,7 @@ Le premier appel est un essai technique : 50 tours ne prouvent rien. Fixe d'avan
 uv run brotrading run --config updown.yaml
 ```
 
-À chaque tour, une ligne dit le prix du marché, l'avis de Claude, la juste valeur et la décision. Le PC doit rester allumé, sans veille, avec l'heure de Windows synchronisée. Pour le bilan, dans une autre fenêtre :
+À chaque tour, une ligne dit le prix du marché, l'avis de Claude, la juste valeur et la décision. La machine doit rester allumée, sans veille, avec une heure synchronisée. Sur macOS, ajoute `caffeinate -i` devant la commande pour empêcher la veille, capot ouvert. Pour le bilan, dans une autre fenêtre :
 
 ```powershell
 uv run brotrading updown report
@@ -126,6 +126,6 @@ Ses conditions d'utilisation excluent le trading automatisé, y compris par ses 
 |---|---|
 | « aucun tour SOL de 15 min en cours » | Jupiter n'en propose pas en ce moment : le bot attend, il ne joue rien d'autre |
 | « la règle du marché a changé » | N'insiste pas : la stratégie n'a été étudiée que sur l'ancienne règle |
-| « horloge du PC décalée » | Paramètres Windows, Heure et langue, « Synchroniser maintenant » |
+| « horloge du PC décalée » | Windows : Paramètres, Heure et langue, « Synchroniser maintenant ». Mac : Réglages Système, Général, Date et heure, réglage automatique |
 | « quota Azure dépassé » | Essai gratuit, ou quota du déploiement à relever dans Azure |
 | « statut inconnu d'un ordre » | Kill switch posé : suis les consignes affichées, puis `brotrading unkill` |

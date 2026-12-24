@@ -1,6 +1,6 @@
 # BroTrading
 
-BroTrading est un bot de trading pour Windows. Il agit sur **Jupiter** (échanges de jetons Solana et
+BroTrading est un bot de trading pour Windows et macOS. Il agit sur **Jupiter** (échanges de jetons Solana et
 marché de prédiction), sur **Polymarket** et sur **Kalshi**. Il reçoit les alertes de **TradingView**,
 lit son analyse technique, et peut chercher sur le web par votre **Firecrawl** local. Le wallet est
 celui de **Phantom**.
@@ -14,7 +14,7 @@ explicites (voir [Passage en live](#passage-en-live-argent-réel)).
 
 ## Sommaire
 
-1. [Installation sous Windows](#installation-sous-windows)
+1. [Installation sous Windows](#installation-sous-windows) ou [macOS](#installation-sous-macos)
 2. [Premier lancement en papier](#premier-lancement-en-papier)
 3. [Changer de stratégie](#changer-de-stratégie)
 4. [Wallet Phantom](#wallet-phantom)
@@ -67,6 +67,33 @@ Mettre à jour BroTrading : `git pull` dans le dossier du projet (ou une nouvell
 Vos données (journal, kill switch, registre des profits et pertes, ou PnL) vont dans
 `%LOCALAPPDATA%\BroTrading`. La variable `BROTRADING_HOME` change ce dossier : si vous la posez, posez-la
 dans chaque console où vous lancez BroTrading, y compris celle du kill switch.
+
+## Installation sous macOS
+
+Sur un Mac à puce Apple. Installez [uv](https://docs.astral.sh/uv/) s'il est absent (`brew install uv`), puis,
+dans le dossier du projet :
+
+```bash
+uv sync --locked
+uv run brotrading --version
+```
+
+uv trouve ou installe Python 3.13 et pose les dépendances exactes de `uv.lock`. Le reste de ce document est
+écrit pour Windows ; les commandes `uv run brotrading …` sont les mêmes. Ce qui change sur Mac :
+
+- **Données** : elles vont dans `~/.brotrading` (dossier caché). `BROTRADING_HOME` le change aussi.
+- **Clés** : elles vont dans le Trousseau de macOS. Après une mise à jour de Python, macOS peut demander si
+  Python a le droit de les lire.
+- **Veille** : un Mac en veille ne joue plus. `caffeinate -i` l'empêche tant que le bot tourne, capot
+  ouvert (capot fermé, le Mac dort quand même) :
+
+```bash
+caffeinate -i uv run brotrading run
+```
+
+- **Arrêt** : Ctrl+C, ou fermer la fenêtre du Terminal ; les deux arrêtent le bot proprement.
+- **Variable le temps d'une console** : `export BROTRADING_<NOM>=…` à la place de `$env:…`. Jamais dans
+  `~/.zshrc` : la valeur y serait en clair.
 
 ## Premier lancement en papier
 

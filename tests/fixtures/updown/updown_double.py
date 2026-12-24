@@ -13,6 +13,8 @@ que le tour finisse du côté voulu (`plan["outcomes"]`, répété).
 Plan (dict) :
 - `outcomes` : « up », « down » ou « cancelled » par tour (défaut up, down) ;
 - `book` : [offre, demande] de Up (défaut [0.48, 0.50]) ; `book_after` : [secondes, offre, demande] ensuite ;
+- `book_after_llm` : [secondes, offre, demande] : le carnet change ce temps après la réponse du LLM, donc
+  entre la décision et l'achat, même sur une machine lente ;
 - `depth` : contrats par niveau (défaut 400) ; `no_round` : aucun tour SOL ;
 - `timed` : « 404 » (route absente) ;
 - `coinbase` : « 503 » ; `jupiter_down_from` : secondes virtuelles après lesquelles Jupiter ne répond plus ;
@@ -48,6 +50,7 @@ class UpDownDouble:
         self.journal, self.plan, self.speed = Path(journal), dict(plan or {}), speed
         self._lock = threading.Lock()
         self._asked = 0
+        self._answered: float | None = None  # heure virtuelle de la première réponse du LLM
         self._late = int((plan or {}).get("late", 0))
         self._real0: float | None = None  # l'horloge part à la première requête : le nœud est alors prêt
         # Des tours dans le futur réel : Nautilus voit des instruments ni échus ni trop anciens.
@@ -83,6 +86,9 @@ class UpDownDouble:
         after = self.plan.get("book_after")
         if after and (self.now() - self.first) % SECS >= after[0]:
             bid, ask = after[1], after[2]
+        after = self.plan.get("book_after_llm")
+        if after and self._answered is not None and self.now() - self._answered >= after[0]:
+            bid, ask = after[1], after[2]
         return bid, ask
 
     # --- Foundry -----------------------------------------------------------------------------------
@@ -101,6 +107,8 @@ class UpDownDouble:
         if isinstance(planned, list):
             planned = planned[min(self._asked, len(planned) - 1)]
         self._asked += 1
+        if self._answered is None:
+            self._answered = self.now()
         if planned == "timeout":
             raise httpx2.ReadTimeout("trop long")
         if planned == "500":

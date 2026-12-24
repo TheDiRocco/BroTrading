@@ -13,8 +13,16 @@ _HELD = {errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, getattr(errno, "EDEADLK"
 
 
 def wallet_lock_path(address: str) -> Path:
-    """Verrou d'un wallet en live, commun à tous les dossiers de données de la machine (O-041)."""
-    return Path(tempfile.gettempdir()) / f"brotrading-wallet-{address}.lock"
+    """Verrou d'un wallet en live, commun à tous les dossiers de données de la machine (O-041).
+
+    Hors Windows, il vit dans le dossier personnel : macOS efface chaque nuit les fichiers temporaires de
+    plus de 3 jours, et un second bot réel poserait alors son verrou sur un fichier neuf (U-D13). Windows
+    n'efface pas un fichier verrouillé.
+    """
+    name = f"brotrading-wallet-{address}.lock"
+    if os.name == "nt":
+        return Path(tempfile.gettempdir()) / name
+    return Path.home() / ".brotrading" / "wallets" / name
 
 
 class LockError(RuntimeError):

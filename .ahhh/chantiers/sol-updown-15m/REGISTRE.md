@@ -43,6 +43,15 @@ Doute gardé : un échange confirmé juste avant l'arrêt efface sa trace dès l
 
 Reste ouvert : Polymarket passe par l'adaptateur de NautilusTrader, où le drapeau n'est pas lu. Un ordre déjà remis à cet adaptateur peut encore partir pendant l'arrêt.
 
+## Décisions du 2026-12-24 (premier essai sur macOS, demande de l'humain)
+
+| Id | Décision | Pourquoi (preuve) | Retour arrière | Statut |
+|---|---|---|---|---|
+| U-D13 | macOS pris en charge (puce Apple). Hors Windows, le verrou « un bot réel par wallet » passe du dossier temporaire à `~/.brotrading/wallets/` ; messages, config d'exemple et doc valent pour les deux systèmes | macOS efface chaque nuit les fichiers temporaires de plus de 3 jours (`com.apple.bsd.dirhelper`) ; verrou effacé pendant qu'il est tenu : un second bot l'obtient (reproduit, `test_ud13` rouge avant le code) | faible | par délégation |
+| U-D14 | `test_ud07`, tests « prix parti » et « prix d'après le délai » : le carnet change après la réponse du LLM (`book_after_llm`), plus à une heure fixe | CI Windows de `main` rouge le 23/12. Mesuré : l'ancien test échouait dès 30 ms de retard par requête doublée ; le nouveau tient à 150 ms, échoue à 300 ms | faible | demande de l'humain |
+
+Tests gelés changés par U-D14 : `test_ud07` et sa doublure `updown_double.py`. Mêmes assertions, plus une : la décision est bien prise à l'ancien prix (0,50), ce que « prix d'après le délai » ne vérifiait pas.
+
 ## Hypothèses
 
 | Id | Hypothèse | Comment la vérifier |

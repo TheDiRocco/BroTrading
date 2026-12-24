@@ -125,14 +125,20 @@ def test_acheter_down_prend_le_second_marche(partie):
     )
 
 
+# Le prix change 1 s réelle après la réponse du LLM, et l'achat vient 2 s réelles après la décision. Lié à la
+# réponse et non à l'horloge, le changement tombe entre les deux même si les lectures durent (U-D14).
+DELAI = {"duration": 16, "speed": 30.0, "params": "enter_before_secs: 480, paper_delay_secs: 60"}
+
+
 def test_prix_parti_pendant_le_delai_rien_n_est_achete(partie):
-    found = partie({"llm": 0.60, "book_after": [130, 0.58, 0.60]}, duration=14)
+    found = partie({"llm": 0.60, "book_after_llm": [30, 0.58, 0.60]}, **DELAI)
     assert found.of("decision")[0]["choices"]["llm"]["side"] == "up"
     assert not found.orders and found.of("miss", who="llm") and "non rempli" in found.text
 
 
 def test_papier_achete_au_prix_d_apres_le_delai(partie):
-    found = partie({"llm": 0.60, "book_after": [130, 0.46, 0.48]}, duration=14)
+    found = partie({"llm": 0.60, "book_after_llm": [30, 0.46, 0.48]}, **DELAI)
+    assert found.of("decision")[0]["choices"]["llm"]["price"] == 0.50, "décidé avant le changement de prix"
     assert found.of("bet", who="llm")[0]["price"] == 0.48, "rempli au prix du moment"
 
 
