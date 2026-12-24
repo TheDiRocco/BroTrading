@@ -102,3 +102,4 @@
 | 2026-12-23 04:53Z · 05:53 | P6 | ACTION | accord de l'humain (« Oui go ») pour les constats 3 et 4 : U-D11, U-D12, tests d'abord rouges | `test_ud11`, `test_ud12` |
 | 2026-12-23 05:20Z · 06:20 | P6 | PREUVE | vraies bougies de Coinbase et de Kraken : dix intervalles servis, notes proches entre les deux | lecture publique |
 | 2026-12-23 05:16Z · 06:16 | P6 | CONSTAT | relecture indépendante : huit défauts, tous reproduits puis corrigés (U-O30 à U-O37) | `REGISTRE.md` |
+| 2026-12-24 19:17Z · 20:17 | P6 | ACTION | enregistrement des flux de SOL (U-D15), demande de l'humain ; tests d'abord rouges, 12 bugs réintroduits tous attrapés ; défaut trouvé à la relecture et corrigé : un quota dépassé (429) sur les flux mettait le carnet en pause ; premier relevé réel : 5,26 M$ achetés et 4,35 M$ vendus en 5 min | `test_ud15`, `updown/flux.jsonl` |

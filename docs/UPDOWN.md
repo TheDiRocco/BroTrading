@@ -70,6 +70,8 @@ uv run brotrading run --config updown.yaml
 uv run brotrading updown report
 ```
 
+Le bilan finit par le nombre de tours dont les flux de SOL sont enregistrés : des achats et ventes relevés chez Jupiter pour une étude, [sans effet sur les paris](STRATEGIE_UPDOWN.md#les-flux-de-sol-notés-mais-pas-utilisés). Compte un mois en continu avant qu'ils disent quelque chose. Une clé Jupiter gratuite (portal.jup.ag) n'est pas obligatoire, mais elle double le débit permis : `uv run brotrading secret set jupiter_api_key`.
+
 Le papier est prudent : il achète au prix demandé 20 secondes après la décision, avec les frais les plus élevés que Jupiter annonce, et compte perdu tout pari dont l'issue manque.
 
 **Avant de le laisser tourner des semaines, lis les vrais frais.** Il faut un wallet et une clé Jupiter gratuite (portal.jup.ag) ; Jupiter construit un ordre, le bot affiche ses frais et ne le signe jamais :

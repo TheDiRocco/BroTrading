@@ -61,6 +61,16 @@ Trois décideurs jouent les mêmes tours, aux mêmes prix, en papier. Hypothèse
 
 Le rapport donne pour chacun : paris, gain net, intervalle, calibration face au marché, coût du LLM.
 
+### Les flux de SOL, notés mais pas utilisés
+
+Depuis le 2026-12-24, le bot note à chaque tour les achats et ventes de SOL que Jupiter publie (5 minutes, 1, 6 et 24 heures : volumes, nombre d'acheteurs nets, part hors bots connus), dans `updown/flux.jsonl`.
+
+- **Pourquoi** : ces échanges on-chain ne sont pas dans nos bougies, qui viennent de Coinbase ou de Kraken, et la documentation de Jupiter n'en propose pas d'historique. Sans relevé, rien à étudier.
+- **Aucun effet sur les paris** : ni la règle, ni Claude ne les voient. La preuve en cours continue.
+- **Relevé honnête** : la lecture part 20 secondes avant la décision. Une réponse arrivée après est jetée, sinon l'étude profiterait d'une information que le bot n'avait pas.
+- **Hypothèse, écrite d'avance** : la part acheteuse des 5 dernières minutes, `achats / (achats + ventes)`, prévoit l'issue **mieux que le prix du marché seul**. Test à 2 900 tours au moins, soit un mois en continu. Attendu : rien, car ce type de signal s'épuise en quelques secondes d'après les études publiées.
+- **Si l'effet existe**, les flux entrent dans l'instantané de Claude ; ce changement remet alors la preuve à zéro.
+
 ## 6. La porte de preuve
 
 - **Test** : un capital fictif part de 1 et mise une petite part à chaque pari papier. Sans avantage, il a moins de 1 chance sur 40 d'atteindre un jour 40 : on peut regarder tous les jours sans tricher.

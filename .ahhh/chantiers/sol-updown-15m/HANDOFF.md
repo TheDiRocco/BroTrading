@@ -20,3 +20,9 @@
 - Nautilus réel : `InstrumentClose` ferme la position sans `on_order_filled` ; la stratégie solde le registre du PnL.
 - Tests à horloge accélérée (90x) : l'horloge part à la première requête HTTP.
 - Ne pas mettre d'identifiant de modèle dans le dépôt : `llm.deployment` est vide par défaut.
+
+## Flux de SOL (U-D15, 2026-12-24)
+
+- Sur `claude/loving-einstein-ag5cc1`, partie de `main` (`32e31d2`) : `updown/flow.py`, une lecture par tour, `flux.jsonl`. Pas encore dans `main`.
+- À fusionner après `claude/macos`, qui corrige le test trop serré de `test_ud07` ; mêmes endroits touchés dans `FEATURES.json` et le journal, à garder des deux côtés.
+- Étude à faire à 2 900 tours notés : hypothèse écrite d'avance dans `docs/STRATEGIE_UPDOWN.md`, §5. Ne pas regarder avant, ne pas changer l'hypothèse après.

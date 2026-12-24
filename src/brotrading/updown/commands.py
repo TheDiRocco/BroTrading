@@ -17,6 +17,7 @@ from brotrading.updown import clock
 from brotrading.updown.consult import consult
 from brotrading.updown.decision import LLM, choices, fee_usd
 from brotrading.updown.fair import SETTLE_START
+from brotrading.updown.flow import flow_path, recorded
 from brotrading.updown.ledger import Ledger, LedgerError
 from brotrading.updown.prices import DataError, PriceFeed
 from brotrading.updown.proof import report
@@ -248,13 +249,19 @@ def show_report(config: BroConfig, base: Path, out: Say, err: Say) -> int:
 
     settings, live = settings_key(_params(config), config.llm.label), ledger_path(base, "live")
     try:
-        out(report(Ledger(ledger_path(base, "paper")), settings))
+        paper = Ledger(ledger_path(base, "paper"))
+        out(report(paper, settings))
+        played = [paper]
         if live.exists():
             out("\n--- ARGENT RÉEL")
-            out(report(Ledger(live), settings, footer=None))
+            played.append(Ledger(live))
+            out(report(played[-1], settings, footer=None))
     except LedgerError as exc:
         err(f"erreur : {exc}")
         return EXIT_ERROR
+    decided = {start for ledger in played for start, record in ledger.rounds.items() if record.decision}
+    if flow_path(base).exists():
+        out(f"\nflux de SOL enregistrés pour {recorded(flow_path(base), decided)} tours sur {len(decided)}")
     return EXIT_OK
 
 

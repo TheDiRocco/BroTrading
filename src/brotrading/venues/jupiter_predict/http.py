@@ -34,6 +34,8 @@ from brotrading.venues.jupiter.http import (
 )
 
 BASE_URL = "https://api.jup.ag/prediction/v1"
+TOKENS_URL = "https://api.jup.ag/tokens/v2/search"  # même hôte, même clé, même quota
+TOKENS_TIMEOUT_SECS = 5.0
 SEARCH_LIMIT = 10
 Guard = Callable[[], None]
 
@@ -131,6 +133,23 @@ class PredictHttp:
             "provider": "polymarket", "category": "crypto", "subcategory": asset, "tags": tag,
             "filter": "live", "includeMarkets": "true", "start": "0", "end": "10",
         })
+
+    async def token(self, mint: str) -> Any:
+        """Le jeton `mint` et ses statistiques, ou None. Un seul essai, et aucune pause commune, même après un
+        429 : cette donnée d'étude ne doit jamais retenir le carnet, qui verra lui-même son quota."""
+        await self._limiter.wait()
+        try:
+            response = await self._client.get(TOKENS_URL, params={"query": mint}, timeout=TOKENS_TIMEOUT_SECS)
+        except httpx.TransportError as exc:
+            raise JupiterError(f"erreur réseau ({type(exc).__name__})") from None
+        if response.status_code != 200:
+            raise JupiterError(f"HTTP {response.status_code}", status=response.status_code)
+        try:
+            body = response.json()
+        except ValueError:
+            raise JupiterError("réponse qui n'est pas du JSON", status=200) from None
+        found = body if isinstance(body, list) else []
+        return next((item for item in found if isinstance(item, dict) and item.get("id") == mint), None)
 
     async def event_markets(self, event_id: str) -> list[dict[str, Any]]:
         return await self._read_list(f"/events/{event_id}/markets")

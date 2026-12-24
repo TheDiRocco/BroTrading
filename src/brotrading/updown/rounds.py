@@ -169,6 +169,9 @@ class RoundBoard:
     rounds: dict[int, Round] = field(default_factory=dict)
     quotes: dict[int, Quotes] = field(default_factory=dict)
     outcomes: dict[int, str] = field(default_factory=dict)
+    flow_wanted: int | None = None  # tour dont la stratégie demande les flux ; le connecteur l'efface
+    # (heure de la lecture, jeton brut) ou la raison d'un échec
+    flows: dict[int, tuple[float, Any] | str] = field(default_factory=dict)
 
     def current(self, now: float) -> Round | None:
         return self.rounds.get(int(now // ROUND_SECS) * ROUND_SECS)

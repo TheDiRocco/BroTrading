@@ -2,7 +2,8 @@
 
 Série de tours (`series: [sol-15m]`, U-D02) : `_roll` trouve le tour en cours et le suivant, et crée leurs
 instruments pendant que le nœud tourne ; `_poll_round` lit un carnet, celui de « Up », pour les deux côtés du
-seul tour en cours ; `_resolve` publie l'issue (`InstrumentClose` à 1 ou 0), que le simulateur règle.
+seul tour en cours ; `_resolve` publie l'issue (`InstrumentClose` à 1 ou 0), que le simulateur règle ;
+`_flow` lit les flux de SOL quand la stratégie les demande (U-D15).
 
 Une lecture du marché et une du carnet par intervalle donnent les cotations des deux côtés (D-023) :
 - prix (`pricing`, micro-USD) : OUI offre `sellYesPriceUsd`, demande `buyYesPriceUsd` ; NON :
@@ -35,6 +36,7 @@ from nautilus_trader.model import (
 from brotrading.updown import clock
 from brotrading.updown.rounds import SERIES, SIDES, Round, RoundBoard, parse_rounds, read_book, read_outcome
 from brotrading.venues.jupiter.http import JupiterError
+from brotrading.venues.jupiter.rpc import SOL_MINT
 from brotrading.venues.jupiter_predict.http import PredictHttp
 from brotrading.venues.jupiter_predict.instruments import build_instruments, decimal_str, from_micro, parse
 
@@ -45,6 +47,7 @@ ROLL_SECS = 5.0  # intervalle entre deux recherches de tour, tant que le tour en
 RESOLVE_SECS = 5.0
 RESOLVE_AFTER_SECS = 15.0  # l'issue paraît environ 18 s après la fin
 RESOLVE_GIVE_UP_SECS = 3600.0
+FLOW_SECS = 0.25  # attente entre deux regards sur la demande de la stratégie : aucune requête
 
 
 class SharedPredictHttp:
@@ -167,7 +170,7 @@ class PredictDataClient(MarketDataClient):
         for instrument in self.instrument_provider.list_all():
             self._handle_instrument(instrument)
         if self._board is not None:
-            for loop in (self._roll, self._poll_round, self._resolve):
+            for loop in (self._roll, self._poll_round, self._resolve, self._flow):
                 self._tasks[loop.__name__] = self.create_task(
                     self._forever(loop, self._board), name=f"juppred-{loop.__name__}"
                 )
@@ -308,6 +311,20 @@ class PredictDataClient(MarketDataClient):
                     if found.instrument(side) in self._closes:
                         self._close(found.instrument(side), won=side == outcome)
         return RESOLVE_SECS
+
+    async def _flow(self, board: RoundBoard) -> float:
+        """Lit une fois les flux de SOL pour le tour demandé. Un échec est rendu à la stratégie."""
+        start, board.flow_wanted = board.flow_wanted, None
+        if start is None or self._http is None:
+            return FLOW_SECS
+        try:
+            token = await self._http.token(SOL_MINT)
+            board.flows[start] = (clock.now(), token)
+        except JupiterError as exc:
+            board.flows[start] = str(exc)
+        except Exception as exc:  # noqa: BLE001 - réponse imprévue : une mesure en moins, rien d'autre
+            board.flows[start] = type(exc).__name__
+        return FLOW_SECS
 
     async def _outcome(self, found: Round) -> str | None:
         """Issue d'un tour, ou None. Un marché illisible n'empêche pas de régler les suivants (U-O22)."""

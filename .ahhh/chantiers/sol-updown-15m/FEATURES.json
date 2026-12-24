@@ -66,6 +66,11 @@
       "sha256": "5dedb48701734fd41c9d11fdfd7574ca10357721565529bec172b0764f72d697"
     },
     {
+      "chemin": "tests/acceptance/test_ud15_flux.py",
+      "item": "UD-15",
+      "sha256": "450efa9e1c5914eb468add25312e397010e8f31d10bdaaa90ed2a17760b221a0"
+    },
+    {
       "chemin": "tests/fixtures/updown/updown_double.py",
       "item": "doublure",
       "sha256": "222dc1429906bbe40e63ad59761721447e527731564e770c49e4caaa8cc5f83c"
@@ -74,6 +79,11 @@
       "chemin": "tests/fixtures/updown/updown_live_double.py",
       "item": "doublure",
       "sha256": "f2d3632bdaf3f5f92265edff8276262a52ce99af1dbf2fd934a07875f6882830"
+    },
+    {
+      "chemin": "tests/fixtures/updown/flux_double.py",
+      "item": "doublure",
+      "sha256": "d8bb062cc849d73595f6fcaf09eca0d4a028d26de43ec26e8898fc40472769b7"
     }
   ],
   "items": [
@@ -220,6 +230,18 @@
       "statut": "passing",
       "bloque_par": null,
       "preuve": "2026-12-23 05:25Z : fichier vert, d'abord rouge ; 21 bugs réintroduits tous attrapés (REGISTRE, U-O30 à U-O37)"
+    },
+    {
+      "id": "UD-15",
+      "lot": 5,
+      "critere": "demande du 2026-12-24",
+      "description": "À chaque tour, les flux d'achat et de vente de SOL chez Jupiter sont enregistrés avant la décision, sans effet sur les paris, sur Claude ni sur la preuve.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_ud15_flux.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "2026-12-24 : fichier vert, d'abord rouge ; 12 bugs réintroduits tous attrapés ; lecture réelle notée 17 s avant la décision"
     }
   ]
 }

@@ -10,6 +10,9 @@ Règle, mesures et porte de preuve : `docs/STRATEGIE_UPDOWN.md`. Un tour, sur le
 4. à la publication de l'issue, le tour est réglé (`_settle`).
 
 Une panne (LLM, bourse, disque) est une abstention : jamais une exception, jamais un arrêt.
+
+En plus, et sans effet sur ce qui précède, les flux d'achat et de vente de SOL chez Jupiter sont notés juste
+avant chaque décision (`_flow`, U-D15) : une étude dira s'ils prédisent quelque chose.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from brotrading.updown.decision import (
     filled_price,
 )
 from brotrading.updown.decision import choices as decide
+from brotrading.updown.flow import flow_path, read_flow, save_flow
 from brotrading.updown.ledger import Ledger, LedgerError
 from brotrading.updown.prices import DataError, PriceFeed
 from brotrading.updown.proof import cumulative, gate, stakes_lost
@@ -57,6 +61,7 @@ log = logging.getLogger("brotrading.updown")
 TICK_SECS = 0.5
 QUOTE_AGE_SECS = 20.0  # sans clé, un carnet est lu toutes les 2 à 4 s
 QUOTE_WAIT_SECS = 10.0
+FLOW_LEAD_SECS = 20.0  # les flux sont demandés ce temps avant la décision : sans clé, 1 requête par 2 s
 FEE_TOLERANCE_USD = 0.01  # Jupiter arrondit au cent supérieur, parfois deux fois
 MUTE_ALERT = 4
 WHO = LLM
@@ -181,6 +186,8 @@ class UpDown(BroStrategy):
         self._pool = DaemonPool(2, "brotrading-updown")  # les vieilles issues ne retardent pas une décision
         self._feed = PriceFeed()
         self._watched: set[int] = set()
+        self._flow_asked: set[int] = set()
+        self._flow_errors = WarnWindow(log, "tour(s) sans flux", window=3600.0)
         self._asked: set[int] = set()
         self._entry: _Entry | None = None
         self._ordered: dict[str, tuple[int, Choice]] = {}  # instrument -> (tour, choix) d'un ordre envoyé
@@ -228,6 +235,7 @@ class UpDown(BroStrategy):
         if found is None or not self._watch_round(found):
             return
         elapsed = now - found.start
+        self._flow(found, now)
         if found.start in self._asked or not params.decide_at_secs <= elapsed < params.enter_before_secs:
             return
         if self.ledger.decided(found.start):
@@ -241,6 +249,31 @@ class UpDown(BroStrategy):
             return
         if not self._pool.submit(lambda: self._inbox.put(self._think(found))):
             log.warning("tour %s : lecture impossible à lancer, abstention", _hours(found.start))
+
+    def _flow(self, found: Round, now: float) -> None:
+        """Demande les flux de SOL peu avant la décision, puis les note. Ne lève jamais : ce n'est qu'une
+        mesure. Lus après l'heure de décider, ils sont jetés : l'étude croirait que le bot les avait."""
+        start, decide_at = found.start, found.start + self.params.decide_at_secs
+        try:
+            if start not in self._flow_asked and decide_at - FLOW_LEAD_SECS <= now < decide_at:
+                self._flow_asked.add(start)
+                self.board.flow_wanted = start
+            reading = self.board.flows.pop(start, None)
+            if reading is None:
+                return
+            if isinstance(reading, str):
+                problem = reading
+            elif reading[0] >= decide_at:
+                problem = "réponse arrivée trop tard"
+            elif (flow := read_flow(reading[1])) is None:
+                problem = "réponse sans les volumes de SOL"
+            else:
+                save_flow(flow_path(self._base), start, reading[0], flow)
+                return
+        except Exception as exc:  # noqa: BLE001 - disque plein, donnée imprévue
+            problem = f"{type(exc).__name__}: {printable(exc, 200)}"
+        self._flow_errors.warn("tour %s : flux de SOL non enregistrés (%s) ; aucun effet sur les paris",
+                               _hours(start), problem)  # fmt: skip
 
     def _watch_round(self, found: Round) -> bool:
         if found.start in self._watched:
