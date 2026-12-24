@@ -71,6 +71,11 @@
       "sha256": "450efa9e1c5914eb468add25312e397010e8f31d10bdaaa90ed2a17760b221a0"
     },
     {
+      "chemin": "tests/acceptance/test_ud17_tradingview.py",
+      "item": "UD-17",
+      "sha256": "9f773113991d36779edbe93fd6b9bc8cc2167531e09bdb50b324daff4db053e5"
+    },
+    {
       "chemin": "tests/fixtures/updown/updown_double.py",
       "item": "doublure",
       "sha256": "222dc1429906bbe40e63ad59761721447e527731564e770c49e4caaa8cc5f83c"
@@ -84,6 +89,16 @@
       "chemin": "tests/fixtures/updown/flux_double.py",
       "item": "doublure",
       "sha256": "d8bb062cc849d73595f6fcaf09eca0d4a028d26de43ec26e8898fc40472769b7"
+    },
+    {
+      "chemin": "tests/fixtures/validation/sol_1m.csv.gz",
+      "item": "doublure",
+      "sha256": "f1c21eabd65207cad5d633b4d68507d226371a52148d4185a37f350c9491e11d"
+    },
+    {
+      "chemin": "tests/fixtures/validation/sol_15m.csv.gz",
+      "item": "doublure",
+      "sha256": "9447fed5a503872263fe133945eb9a25ea95de272f2e2522adf7afa381c4da73"
     }
   ],
   "items": [
@@ -242,6 +257,18 @@
       "statut": "passing",
       "bloque_par": null,
       "preuve": "2026-12-24 : fichier vert, d'abord rouge ; 12 bugs réintroduits tous attrapés ; lecture réelle notée 17 s avant la décision"
+    },
+    {
+      "id": "UD-17",
+      "lot": 6,
+      "critere": "demande du 2026-12-24",
+      "description": "TradingView sert à valider, jamais à exploiter : alertes et `tv_signal` refusées en réel, rien de ce qui trade ne le connaît, `brotrading validate` compare formules, prix et tours joués à un graphique.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_ud17_tradingview.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "2026-12-24 22:06Z : fichier vert, 21 bugs réintroduits tous attrapés ; script Pine passé par PineTS sur de vraies bougies, 31 valeurs identiques ; 11 tours papier conformes. Vrai graphique TradingView : geste de l'humain"
     }
   ]
 }

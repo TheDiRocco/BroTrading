@@ -2,6 +2,8 @@
 
 Tu reprends le chantier brotrading après une compaction ou une coupure. Ce fichier est ton contexte complet.
 
+> **Depuis le 2026-12-24 (U-D17)** : TradingView sert à valider BroTrading, jamais à le faire tourner. Ce qui est dit plus bas du webhook et de `tradingview-ta` est historique. Voir `docs/VALIDATION_TRADINGVIEW.md`.
+
 ## 0. Premières actions (≈ 5 min)
 1. Lis ce fichier, puis les 10 dernières lignes de `JOURNAL.md` (GATE G7 atteinte à 14:36Z).
 2. Arbre : `git -C /home/user/BroTrading status --short` (propre attendu). **Code vérifié : `2ce3e69`** ; les commits suivants ne touchent que le dossier du chantier (preuves, GESTES_PROD, RAPPORT_FINAL, handoff).

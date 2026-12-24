@@ -1,5 +1,7 @@
-"""Indicateurs techniques aux formules de TradingView (Pine) : EMA et RMA amorcées par une moyenne simple,
-RSI, ATR et ADX de Wilder, MACD 12/26/9, Bollinger 20/2, VWAP du jour UTC.
+"""Indicateurs techniques, calculés par le bot aux formules de TradingView (Pine) : EMA et RMA amorcées par
+une moyenne simple, RSI, ATR et ADX de Wilder, MACD 12/26/9, Bollinger 20/2, VWAP du jour UTC.
+
+TradingView sert de référence pour les vérifier à la main (`brotrading validate`), jamais de source (U-D17).
 
 Trop peu de bougies : `None`, jamais un chiffre inventé.
 """

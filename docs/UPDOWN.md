@@ -120,7 +120,15 @@ Changer un réglage, le modèle ou l'`effort` **remet la preuve à zéro** et re
 
 ## 8. Et TradingView ?
 
-Ses conditions d'utilisation excluent le trading automatisé, y compris par ses alertes et son serveur MCP. Le bot lit donc les prix à la source (Coinbase, Kraken en secours) et recalcule les mêmes indicateurs : RSI, MACD, EMA, Bollinger, ATR, ADX, VWAP, sur 1, 5, 15 et 60 minutes, pour SOL et BTC.
+**TradingView sert à valider le bot, jamais à le faire tourner.** Quand il joue, le bot lit les prix à la source (Coinbase, Kraken en secours) et calcule lui-même les indicateurs : RSI, MACD, EMA, Bollinger, ATR, ADX, VWAP, sur 1, 5, 15 et 60 minutes, pour SOL et BTC. Leurs conditions d'utilisation excluent d'ailleurs le trading automatisé, y compris par les alertes et le serveur MCP.
+
+Avant le réel, et après chaque changement de formule, compare ses calculs et ses tours à ton graphique :
+
+```powershell
+uv run brotrading validate --interval 15m
+```
+
+La marche à suivre complète : [Validation avec TradingView](VALIDATION_TRADINGVIEW.md).
 
 ## 9. En cas de souci
 

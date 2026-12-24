@@ -22,7 +22,7 @@ Un WARN est écrit au passage à « indisponible », une fois par passage ; un I
 sinon un appelable `(symbol, exchange, screener, interval, timeout) -> dict`
 qui rend au moins `summary` et `indicators`.
 
-`INTERVALS` est la seule liste des intervalles : la config la reprend (`tradingview.ta.interval`).
+`INTERVALS` est la seule liste des intervalles : la config la reprend (`ta.interval`).
 """
 
 from __future__ import annotations

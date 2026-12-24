@@ -157,6 +157,7 @@ def _start_webhook(config, store: SecretStore | None, hub: SignalHub):
         )
         return None
     log.info("webhook TradingView à l'écoute sur %s", server.url)
+    log.info("alertes TradingView : essai en papier seulement, le mode réel les refuse")
     if not is_local_host(settings.host):
         log.warning(
             "webhook TradingView exposé au réseau (%s) : préférez un tunnel HTTPS vers 127.0.0.1",
@@ -360,6 +361,12 @@ def _run_ready(
     STOPPING.clear()
     if flag.signum is not None:
         return _stopped_early()
+    if decision.mode == "live" and config.tradingview.webhook.enabled:
+        log.error(
+            "mode réel refusé : TradingView sert à valider BroTrading, jamais à le faire trader. Mettez "
+            "`tradingview.webhook.enabled: false` (docs/VALIDATION_TRADINGVIEW.md)"
+        )
+        return EXIT_USAGE
     refusal = prepared.strategy.cls.check_start(decision.mode, prepared.params, config, base)
     if refusal:
         log.error("stratégie %s : %s", prepared.strategy.name, refusal)
@@ -394,7 +401,7 @@ def _run_ready(
         wallet_addresses=addresses,
         data_dir=base,
         declared=tuple(instrument for spec in ready for instrument in spec.known_instruments(ctx)),
-        ta=TaProvider.from_config(config.tradingview.ta),
+        ta=TaProvider.from_config(config.ta),
         research=Research(firecrawl, hub, max_parallel=research_cfg.max_parallel),
         llm=FoundryClaude(
             config.llm,

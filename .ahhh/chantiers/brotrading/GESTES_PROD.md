@@ -156,7 +156,10 @@ uv run brotrading doctor --deep
    - **Attendu** : « ESSAI : achat de 5 à 0.01 posé » ; l'ordre visible sur polymarket.com pendant la minute ; puis « arrêt : annulation de 1 ordre(s) ouvert(s) » et « arrêt propre » ; plus aucun ordre ouvert sur polymarket.com. Coût maximal si l'ordre était exécuté : 0,05 pUSD.
    - **Critère d'arrêt** : un ordre encore ouvert sur polymarket.com après l'arrêt ⇒ annule-le sur le site et envoie-moi le journal.
 
-## Partie F — TradingView (≈ 20 min)
+## Partie F — TradingView, pour un essai en papier (facultatif, ≈ 20 min)
+
+> **Depuis le 2026-12-24 (U-D17)** : TradingView sert à valider BroTrading, jamais à le faire tourner. Alertes en papier seulement, indicateurs calculés par le bot. Voir `docs/VALIDATION_TRADINGVIEW.md`.
+> Remets `tradingview.webhook.enabled: false` avant la partie G : le mode réel refuse de démarrer sinon.
 
 1. Secret du webhook (au moins 16 caractères, choisis-le long et aléatoire) :
    ```

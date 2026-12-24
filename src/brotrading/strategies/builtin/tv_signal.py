@@ -1,8 +1,13 @@
-"""Exécute les alertes TradingView reçues par le webhook (buy, sell, close)."""
+"""Joue en papier les alertes TradingView reçues par le webhook (buy, sell, close), pour valider une idée.
+
+Jamais en réel : TradingView sert à vérifier BroTrading, pas à le faire trader (U-D17).
+"""
 
 from __future__ import annotations
 
 import logging
+from pathlib import Path
+from typing import Any
 
 from pydantic import Field
 
@@ -18,8 +23,17 @@ class TvSignalParams(BroParams):
 
 class TvSignal(BroStrategy):
     name = "tv_signal"
-    description = "passe les ordres demandés par les alertes TradingView (webhook)"
+    description = "joue les alertes TradingView (webhook), en papier seulement"
     Params = TvSignalParams
+
+    @classmethod
+    def check_start(cls, mode: str, params: Any, config: Any, base: Path) -> str | None:
+        if mode != "live":
+            return None
+        return (
+            "elle suit TradingView, qui sert à valider et jamais à trader : papier seulement "
+            "(docs/VALIDATION_TRADINGVIEW.md). Réécrivez l'idée en stratégie, avec `self.ta`"
+        )
 
     def on_signal(self, signal) -> None:
         """Signal : dictionnaire (ou objet) avec `action` (buy, sell, close), `instrument`, et en option

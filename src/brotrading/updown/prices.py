@@ -1,8 +1,9 @@
 """Bougies et prix SOL et BTC lus aux bourses, sans clé : Coinbase d'abord, Kraken en secours.
 
-Pourquoi pas TradingView : ses conditions excluent le trading automatisé (U-D04). Les indicateurs sont
-recalculés ici aux mêmes formules (`indicators.py`). Une lecture vient d'une seule source : comparer un
-prix Kraken à un prix à battre Coinbase fausserait l'écart, qui se compte en points de base.
+Pourquoi pas TradingView : il sert à valider le bot, jamais à le faire tourner (U-D17), et ses conditions
+excluent le trading automatisé (U-D04). Les indicateurs sont calculés ici aux mêmes formules
+(`indicators.py`). Une lecture vient d'une seule source : comparer un prix Kraken à un prix à battre Coinbase
+fausserait l'écart, qui se compte en points de base.
 
 Coinbase garde en cache, plusieurs minutes, une demande de bougies sans bornes (mesuré : 250 s de retard) :
 chaque demande porte donc `start` et `end`. Les bougies longues sont recomposées depuis les minutes closes :

@@ -1,0 +1,49 @@
+//@version=6
+// BroTrading : contrôle des formules. Mode d'emploi : docs/VALIDATION_TRADINGVIEW.md
+// Chaque valeur vient des fonctions de TradingView, jamais de BroTrading : c'est la référence.
+// Rien ne s'affiche en courbe, sauf le prix à battre : lire la « Fenêtre de données », ou exporter le graphique.
+// Les titres « BRO … » sont lus par `brotrading validate` : ne pas les changer.
+indicator("BroTrading - contrôle", shorttitle = "BRO", precision = 10)
+
+[macdLine, macdSignal, macdHist] = ta.macd(close, 12, 26, 9)
+[bbMiddle, bbUpper, bbLower] = ta.bb(close, 20, 2)
+[diPlus, diMinus, adxValue] = ta.dmi(14, 14)
+stochK = ta.sma(ta.stoch(close, high, low, 14), 3)
+
+plot(volume, "BRO volume", display = display.data_window)
+plot(ta.rsi(close, 14), "BRO RSI", display = display.data_window)
+plot(macdLine, "BRO MACD.macd", display = display.data_window)
+plot(macdSignal, "BRO MACD.signal", display = display.data_window)
+plot(ta.ema(close, 10), "BRO EMA10", display = display.data_window)
+plot(ta.ema(close, 20), "BRO EMA20", display = display.data_window)
+plot(ta.ema(close, 30), "BRO EMA30", display = display.data_window)
+plot(ta.ema(close, 50), "BRO EMA50", display = display.data_window)
+plot(ta.ema(close, 100), "BRO EMA100", display = display.data_window)
+plot(ta.ema(close, 200), "BRO EMA200", display = display.data_window)
+plot(ta.sma(close, 10), "BRO SMA10", display = display.data_window)
+plot(ta.sma(close, 20), "BRO SMA20", display = display.data_window)
+plot(ta.sma(close, 30), "BRO SMA30", display = display.data_window)
+plot(ta.sma(close, 50), "BRO SMA50", display = display.data_window)
+plot(ta.sma(close, 100), "BRO SMA100", display = display.data_window)
+plot(ta.sma(close, 200), "BRO SMA200", display = display.data_window)
+plot(bbUpper, "BRO BB.upper", display = display.data_window)
+plot(bbLower, "BRO BB.lower", display = display.data_window)
+plot(ta.atr(14), "BRO ATR", display = display.data_window)
+plot(adxValue, "BRO ADX", display = display.data_window)
+plot(diPlus, "BRO ADX+DI", display = display.data_window)
+plot(diMinus, "BRO ADX-DI", display = display.data_window)
+plot(ta.vwap(hlc3), "BRO VWAP", display = display.data_window)
+plot(ta.vwma(close, 20), "BRO VWMA", display = display.data_window)
+plot(ta.cci(hlc3, 20), "BRO CCI20", display = display.data_window)
+plot(ta.mom(close, 10), "BRO Mom", display = display.data_window)
+plot(stochK, "BRO Stoch.K", display = display.data_window)
+plot(ta.sma(stochK, 3), "BRO Stoch.D", display = display.data_window)
+plot(ta.wpr(14), "BRO W.R", display = display.data_window)
+plot(ta.sma(hl2, 5) - ta.sma(hl2, 34), "BRO AO", display = display.data_window)
+plot(volume / ta.sma(volume, 20)[1], "BRO volume_x_moy20", display = display.data_window)
+
+// Tours de 15 minutes, sur un graphique en 1 minute : moyenne de la minute qui précède le tour.
+bool enMinutes = timeframe.isminutes and timeframe.multiplier == 1
+float aBattre = na
+aBattre := enMinutes and time % 900000 == 0 ? ohlc4[1] : aBattre[1]
+plot(aBattre, "BRO prix_a_battre", style = plot.style_stepline, force_overlay = true)

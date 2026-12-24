@@ -2,6 +2,13 @@
 
 > Réécrit le 2026-12-23T05:28Z. Branche `claude/loving-einstein-ag5cc1`. Phase P7.
 
+## La règle à ne pas perdre (U-D17)
+
+TradingView sert à valider BroTrading, jamais à le faire tourner. Exploitation : Coinbase, Kraken en secours, plateformes, indicateurs maison. Validation : à la main, `brotrading validate`. Voir `docs/VALIDATION_TRADINGVIEW.md` et `CLAUDE.md`.
+
+- Première vérification sur un vrai graphique : à faire par l'humain. S'il envoie une sortie avec « ÉCART », partir de là.
+- Si TradingView nomme autrement les colonnes de l'export, seul `read_export` est à adapter.
+
 ## Où on en est
 
 - Livré : code, tests gelés, `docs/UPDOWN.md`, `docs/STRATEGIE_UPDOWN.md`, `GESTES_PROD.md`, `RAPPORT_FINAL.md`.

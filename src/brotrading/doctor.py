@@ -184,6 +184,9 @@ def _webhook(config, store) -> Check:
     cfg = config.tradingview.webhook
     if not cfg.enabled:
         return Check("webhook", NOT_CONFIGURED, "désactivé (tradingview.webhook.enabled: false)")
+    if config.mode == "live":
+        detail = "refusé en réel, TradingView ne sert qu'à valider : tradingview.webhook.enabled: false"
+        return Check("webhook", TODO, detail)
     secret = _secret(store, WEBHOOK_SECRET)
     command = f"`brotrading secret set {WEBHOOK_SECRET}`"
     if not secret:

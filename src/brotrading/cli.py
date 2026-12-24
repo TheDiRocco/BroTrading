@@ -389,6 +389,19 @@ def cmd_updown(args: argparse.Namespace) -> int:
         return EXIT_USAGE
 
 
+def cmd_validate(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from brotrading import validation
+    from brotrading.strategies.builtin.updown import ledger_path
+
+    if not args.export:
+        return validation.on_screen(args.symbol or "COINBASE:SOLUSD", args.interval, _out, _err)
+    paths = [Path(name) for name in args.export]
+    ledger = ledger_path(data_dir(), "paper")
+    return validation.validate(paths, args.symbol, ledger, not args.offline, _out, _err)
+
+
 def cmd_probe_kalshi(args: argparse.Namespace) -> int:
     from brotrading.probe import run_probe_kalshi
 
@@ -578,6 +591,19 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--rounds", type=_positive_int, default=300, help="nombre de tours (défaut : 300)")
     q.add_argument("--max-usd", type=_usd, default=15, help="dépense maximale de la commande (défaut : 15)")
     q.add_argument("--yes", action="store_true", help="accepte le coût annoncé sans question")
+
+    p = sub.add_parser(
+        "validate",
+        help="compare nos formules et les tours joués à TradingView, à la main ; le bot, lui, s'en passe",
+    )
+    p.add_argument("export", nargs="*",
+                   help="export(s) CSV d'un graphique TradingView ; sans fichier : nos valeurs, à lire en "
+                   "face de l'écran")  # fmt: skip
+    p.add_argument("--symbol", help="symbole TradingView (défaut : celui du fichier, ou COINBASE:SOLUSD)")
+    p.add_argument("--interval", default="15m", choices=("1m", "5m", "15m", "30m", "1h", "2h", "4h", "1d"),
+                   help="durée des bougies, sans fichier (défaut : 15m)")  # fmt: skip
+    p.add_argument("--offline", action="store_true", help="ne relit pas les prix à la bourse")
+    p.set_defaults(func=cmd_validate)
 
     p = sub.add_parser("secret", help="clés d'API (coffre du système)")
     secret_sub = p.add_subparsers(dest="secret_command")

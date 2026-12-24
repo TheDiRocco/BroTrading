@@ -1,9 +1,12 @@
 # BroTrading
 
 BroTrading est un bot de trading pour Windows. Il agit sur **Jupiter** (échanges de jetons Solana et
-marché de prédiction), sur **Polymarket** et sur **Kalshi**. Il reçoit les alertes de **TradingView**,
-lit son analyse technique, et peut chercher sur le web par votre **Firecrawl** local. Le wallet est
-celui de **Phantom**.
+marché de prédiction), sur **Polymarket** et sur **Kalshi**. Il lit les prix aux
+bourses, calcule lui-même ses indicateurs, et peut chercher sur le web par votre **Firecrawl** local. Le
+wallet est celui de **Phantom**.
+
+**TradingView sert à valider BroTrading, jamais à le faire tourner** : on y compare nos formules et les tours
+joués, à la main. Le bot, lui, s'en passe. Voir [la règle et le mode d'emploi](docs/VALIDATION_TRADINGVIEW.md).
 
 Il est bâti sur [NautilusTrader](https://nautilustrader.io) (moteur d'ordres, de risque et de
 simulation), retenu après un audit des projets open source : voir
@@ -19,15 +22,16 @@ explicites (voir [Passage en live](#passage-en-live-argent-réel)).
 3. [Changer de stratégie](#changer-de-stratégie)
 4. [Wallet Phantom](#wallet-phantom)
 5. [Plateformes](#plateformes)
-6. [TradingView](#tradingview)
-7. [Recherche web avec Firecrawl](#recherche-web-avec-firecrawl)
-8. [Diagnostic : doctor et sondes](#diagnostic--doctor-et-sondes)
-9. [Passage en live (argent réel)](#passage-en-live-argent-réel)
-10. [Kill switch](#kill-switch)
-11. [Sécurité des clés](#sécurité-des-clés)
-12. [Matrice API > CLI > MCP](#matrice-api--cli--mcp)
-13. [Limites connues](#limites-connues)
-14. [Pour aller plus loin](#pour-aller-plus-loin)
+6. [Analyse technique](#analyse-technique)
+7. [TradingView](#tradingview)
+8. [Recherche web avec Firecrawl](#recherche-web-avec-firecrawl)
+9. [Diagnostic : doctor et sondes](#diagnostic--doctor-et-sondes)
+10. [Passage en live (argent réel)](#passage-en-live-argent-réel)
+11. [Kill switch](#kill-switch)
+12. [Sécurité des clés](#sécurité-des-clés)
+13. [Matrice API > CLI > MCP](#matrice-api--cli--mcp)
+14. [Limites connues](#limites-connues)
+15. [Pour aller plus loin](#pour-aller-plus-loin)
 
 ## Installation sous Windows
 
@@ -169,7 +173,7 @@ Stratégies intégrées :
 | `demo` | achète puis revend une petite somme à intervalle régulier (essai du papier) |
 | `ema_cross` | achète quand la moyenne rapide passe au-dessus de la lente, revend au croisement inverse |
 | `threshold` | achète sous `buy_below`, revend au-dessus de `sell_above` (marchés de prédiction ; 1 contrat par défaut, trop peu pour Jupiter Prediction qui demande 5 USD par achat) |
-| `tv_signal` | passe les ordres demandés par les alertes TradingView |
+| `tv_signal` | joue les alertes TradingView, en papier seulement : un essai, refusé en réel |
 | `updown` | tours « SOL Up ou Down » de 15 minutes chez Jupiter, décidés par Claude (Microsoft Foundry) |
 
 **`updown`** a son propre [mode d'emploi](docs/UPDOWN.md) et sa [stratégie mesurée](docs/STRATEGIE_UPDOWN.md).
@@ -233,9 +237,9 @@ Les aides de `BroStrategy` :
 - état : `position`, `pending`, `last_price`, `balances`, `pnl_today`, `mode`, `wallet_addresses` ;
 - `watch(instrument)` (cotations vers `on_quote`) ; `every(secondes, nom)` (minuterie vers `on_timer`) ;
 - entrées extérieures :
-  - `on_signal(signal)` : alertes TradingView ;
+  - `on_signal(signal)` : alertes TradingView, en papier seulement ;
   - `on_research(result)` : résultats de recherche web ;
-  - `self.ta` : analyse technique ;
+  - `self.ta` : analyse technique, calculée par le bot ;
   - `self.research` : recherche web.
 
 Une exception dans un crochet est attrapée et comptée. À `risk.max_strategy_errors`, le kill switch se
@@ -419,15 +423,50 @@ uv run brotrading secret set kalshi_api_key_id
   une vente refusée.
 - Un ordre au repos laissé par une session précédente est signalé, jamais touché.
 
+## Analyse technique
+
+Le bot calcule lui-même ses indicateurs, sur les bougies publiques des bourses. TradingView n'y est pour rien :
+il sert seulement à [vérifier ces calculs](docs/VALIDATION_TRADINGVIEW.md), à la main.
+
+```python
+lecture = self.ta.latest("SOLUSDT")
+if lecture.status == "ok" and lecture.recommendation in ("BUY", "STRONG_BUY"):
+    ...
+```
+
+- `self.ta.latest("SOLUSDT")` rend tout de suite la dernière lecture. Le bot la calcule lui-même, dans un
+  thread à part, sur les bougies publiques de Coinbase, puis de Kraken si Coinbase ne répond pas. Elle est
+  mise en cache `ttl_secs` secondes.
+- `status` vaut « ok », « en attente » (première lecture en cours) ou « indisponible » (erreur ou délai
+  dépassé, avec `reason`).
+- `recommendation`, `summary` et `indicators` (RSI, moyennes, MACD, etc.) suivent les formules usuelles, celles de
+  TradingView : des votes, de `STRONG_SELL` à `STRONG_BUY`. La note peut différer de celle de leur site.
+- Seules les cryptos en dollars sont servies : `SOLUSDT`, `SOLUSDC` et `SOLUSD` donnent la même lecture. Ni
+  actions, ni devises, ni paires comme `ETHBTC`.
+- `"COINBASE:BTCUSD"` ou `"KRAKEN:BTCUSD"` impose la bourse ; un autre intervalle s'écrit `interval="4h"`.
+
+Réglages, sous `ta` : `exchange`, `interval`, `timeout_secs` et `ttl_secs`. `exchange` à `COINBASE` ou
+`KRAKEN` impose la source ; `AUTO`, ou toute autre valeur, laisse le bot choisir. `screener` n'a plus d'effet.
+L'ancien emplacement, `tradingview.ta`, marche encore.
+
 ## TradingView
 
+TradingView sert à valider le bot, jamais à le faire tourner. Pour comparer nos formules à un graphique :
+
+```powershell
+uv run brotrading validate --interval 15m
+```
+
+Le [mode d'emploi](docs/VALIDATION_TRADINGVIEW.md) donne le script à poser sur le graphique, et la vérification
+complète à partir d'un export.
+
 > Les conditions d'utilisation de TradingView excluent le trading automatisé, y compris à partir de ses
-> alertes ou de ses données. S'en servir pour passer des ordres est donc à vos risques, compte TradingView
-> compris. La stratégie `updown` ne l'utilise pas : elle lit les prix aux bourses et recalcule les indicateurs.
+> alertes ou de ses données. Un compte peut être fermé pour cela.
 
-### Alertes (webhook)
+### Alertes (webhook), pour un essai en papier
 
-BroTrading écoute les alertes de TradingView sur `http://127.0.0.1:8787/webhook/tradingview`.
+BroTrading peut jouer en papier les alertes de TradingView, pour éprouver une idée. **Le mode réel refuse de
+démarrer tant qu'elles sont activées.** Il les écoute sur `http://127.0.0.1:8787/webhook/tradingview`.
 
 1. Choisissez un secret d'au moins 16 caractères, et rangez-le dans le coffre :
 
@@ -485,29 +524,6 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8787/webhook/tradingview -C
 
 Ni le secret ni le corps ne vont au journal. Sans secret, ou avec un secret trop court, le webhook ne
 démarre pas, et le bot tourne quand même.
-
-### Analyse technique
-
-```python
-lecture = self.ta.latest("SOLUSDT")
-if lecture.status == "ok" and lecture.recommendation in ("BUY", "STRONG_BUY"):
-    ...
-```
-
-- `self.ta.latest("SOLUSDT")` rend tout de suite la dernière lecture. Le bot la calcule lui-même, dans un
-  thread à part, sur les bougies publiques de Coinbase, puis de Kraken si Coinbase ne répond pas. Elle est
-  mise en cache `ttl_secs` secondes.
-- `status` vaut « ok », « en attente » (première lecture en cours) ou « indisponible » (erreur ou délai
-  dépassé, avec `reason`).
-- `recommendation`, `summary` et `indicators` (RSI, moyennes, MACD, etc.) suivent le principe de TradingView :
-  des votes, de `STRONG_SELL` à `STRONG_BUY`. La note peut différer de celle de leur site.
-- Seules les cryptos en dollars sont servies : `SOLUSDT`, `SOLUSDC` et `SOLUSD` donnent la même lecture. Ni
-  actions, ni devises, ni paires comme `ETHBTC`.
-- `"COINBASE:BTCUSD"` ou `"KRAKEN:BTCUSD"` impose la bourse ; un autre intervalle s'écrit `interval="4h"`.
-
-Réglages, sous `tradingview.ta` : `exchange`, `interval`, `timeout_secs` et `ttl_secs`. `exchange` à
-`COINBASE` ou `KRAKEN` impose la source ; toute autre valeur, dont `BINANCE` par défaut, laisse le bot
-choisir. `screener` n'a plus d'effet.
 
 ## Recherche web avec Firecrawl
 
@@ -695,7 +711,7 @@ du repli MCP.
 | Jupiter Prediction | API REST `prediction/v1` (bêta), signature locale | seule interface de programme ; même signature locale que Jupiter | MCP officiel `mcp.jup.ag` |
 | Polymarket | API CLOB V2 par l'adaptateur NautilusTrader ; accueil par le SDK officiel `polymarket-client` | adaptateur maintenu du moteur retenu ; SDK officiel pour les identifiants | `py-clob-client` (archivé) |
 | Kalshi | API REST V2 par l'adaptateur BroTrading | API officielle ; l'adaptateur NautilusTrader exigerait un second nœud | adaptateur NautilusTrader (nœud séparé), SDK propriétaire |
-| TradingView | webhooks d'alertes (mécanisme officiel) ; analyse technique recalculée sur les bougies de Coinbase et Kraken | TradingView n'a aucune API publique de données ; le webhook est son mécanisme officiel | serveurs MCP TradingView non officiels |
+| TradingView | aucun en exploitation ; validation à la main (`brotrading validate`), alertes en papier seulement | ses conditions excluent le trading automatisé, et il n'a aucune API publique de données | MCP officiel (réservé à un usage personnel, pas à un bot), serveurs MCP non officiels |
 | Firecrawl | API REST de votre instance auto-hébergée | API documentée, en local, sans dépendance de plus | MCP Firecrawl, CLI Firecrawl |
 | Phantom | clé exportée, signée localement | aucune API serveur pour un wallet d'extension | Server SDK Phantom (expérimental, sur invitation) |
 
@@ -723,10 +739,12 @@ Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FOND
 - **Fermer la console** d'un coup (croix de la fenêtre) ne laisse pas au bot le temps d'annuler ses
   ordres au repos. Arrêtez par Ctrl+C, ou posez `brotrading kill` d'abord. Ctrl+Pause est prévu pour
   arrêter proprement aussi, mais n'a pas encore été vérifié sur un vrai Windows.
-- **Webhook TradingView** : il faut un tunnel HTTPS, à installer vous-même. TradingView attend une
-  réponse en 3 secondes environ.
-- **Analyse technique** : TradingView n'a pas d'API publique de données, et le bot n'utilise aucun
-  accès non officiel. Il calcule donc sa propre note, qui peut différer de la leur, et seulement pour les
+- **Validation TradingView** : le script et l'outil ont été vérifiés avec un interpréteur Pine indépendant, pas
+  encore avec un vrai graphique. À faire avant le réel ([mode d'emploi](docs/VALIDATION_TRADINGVIEW.md)).
+- **Alertes TradingView** : en papier seulement. Il faut un tunnel HTTPS, à installer vous-même. TradingView
+  attend une réponse en 3 secondes environ.
+- **Analyse technique** : le bot n'utilise aucun accès, officiel ou non officiel, à TradingView. Il calcule sa
+  propre note, qui peut différer de la leur, et seulement pour les
   cryptos en dollars cotées chez Coinbase ou Kraken. Un symbole non servi rend « indisponible », avec la
   raison.
 - **Plafond du moteur** : le second filet de NautilusTrader (plafond par ordre) ne couvre que les

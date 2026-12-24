@@ -2,7 +2,7 @@
 
 Une stratégie maison hérite de `BroStrategy`, définit `name`, ses `Params`, et les crochets
 Nautilus dont elle a besoin (`on_start`, `on_quote`, `on_order_filled`…), plus trois crochets
-BroTrading : `on_signal(signal)` (TradingView), `on_research(result)` (Firecrawl) et
+BroTrading : `on_signal(signal)` (alerte TradingView, en papier), `on_research(result)` (Firecrawl) et
 `on_timer(name)` (minuterie posée par `every`).
 
 Ce que BroTrading fait autour de ces crochets, sans que la stratégie ait à appeler `super()` :
@@ -400,7 +400,8 @@ class BroStrategy(Strategy):
         pass
 
     def on_signal(self, signal: Any) -> None:
-        """Signal reçu (webhook TradingView). Appelé par la minuterie de BroTrading, jamais par Nautilus."""
+        """Signal reçu (webhook TradingView, en papier seulement). Appelé par la minuterie de BroTrading,
+        jamais par Nautilus."""
 
     def on_research(self, result: Any) -> None:
         """Résultat de recherche web (Firecrawl)."""

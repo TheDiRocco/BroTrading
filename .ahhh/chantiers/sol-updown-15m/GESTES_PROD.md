@@ -1,6 +1,6 @@
 # Gestes que toi seul peux faire
 
-Aucun n'est urgent. Les quatre premiers suffisent pour essayer ; le dernier engage de l'argent.
+Aucun n'est urgent. Les quatre premiers suffisent pour essayer, le cinquième vérifie nos calculs ; le dernier engage de l'argent.
 
 | # | Geste | Durée | Retour arrière |
 |---|---|---|---|
@@ -8,9 +8,10 @@ Aucun n'est urgent. Les quatre premiers suffisent pour essayer ; le dernier enga
 | 2 | Azure : déployer un modèle Claude sur une ressource Foundry (abonnement payant), remplir `llm` dans `updown.yaml`, puis `uv run brotrading secret set azure_foundry_api_key` | 15 min | `brotrading secret forget azure_foundry_api_key`, supprimer le déploiement |
 | 3 | `uv run brotrading updown check`, puis `uv run brotrading updown replay --rounds 50 --max-usd 3` | 10 min, 1 à 2 $ | aucun effet durable |
 | 4 | Laisser tourner `uv run brotrading run --config updown.yaml` (papier) | en continu, 1 à 4 $ d'Azure par jour | Ctrl+C |
-| 5 | Réel, seulement si `updown report` dit « porte du réel : OUVERTE » : `docs/UPDOWN.md`, §6 | 20 min | `brotrading kill`, puis `mode: paper` |
+| 5 | Comparer nos formules à ton graphique TradingView : `docs/VALIDATION_TRADINGVIEW.md` | 10 min | aucun effet sur le bot |
+| 6 | Réel, seulement si `updown report` dit « porte du réel : OUVERTE » : `docs/UPDOWN.md`, §6 | 20 min | `brotrading kill`, puis `mode: paper` |
 
-Avant le geste 5 : vérifier que ton pays autorise ces marchés, et lire les vrais frais avec `updown check --order`.
+Avant le geste 6 : faire le geste 5, vérifier que ton pays autorise ces marchés, et lire les vrais frais avec `updown check --order`.
 
 ## Dépôt
 

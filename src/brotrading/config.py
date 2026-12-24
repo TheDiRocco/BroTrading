@@ -312,7 +312,7 @@ TA_INTERVALS = Literal[_TA_INTERVAL_NAMES]  # type: ignore[valid-type]
 
 
 class TaConfig(_Strict):
-    """Analyse technique (`self.ta` de la stratégie), calculée sur les bougies des bourses."""
+    """Analyse technique (`self.ta` de la stratégie), calculée par le bot sur les bougies des bourses."""
 
     exchange: str = Field("BINANCE", min_length=1, max_length=32)
     screener: str = Field("crypto", min_length=1, max_length=32)
@@ -322,6 +322,9 @@ class TaConfig(_Strict):
 
 
 class TradingViewConfig(_Strict):
+    """TradingView sert à valider en papier, jamais en réel (U-D17). `ta` : ancien emplacement de la section
+    `ta`, qui ne doit rien à TradingView ; encore accepté."""
+
     webhook: WebhookConfig = WebhookConfig()
     ta: TaConfig = TaConfig()
 
@@ -393,6 +396,7 @@ class BroConfig(_Strict):
     venues: VenuesConfig = VenuesConfig()
     risk: RiskConfig = RiskConfig()
     paper: PaperConfig = PaperConfig()
+    ta: TaConfig = TaConfig()
     tradingview: TradingViewConfig = TradingViewConfig()
     research: ResearchConfig = ResearchConfig()
     llm: LlmConfig = LlmConfig()
@@ -411,6 +415,17 @@ class BroConfig(_Strict):
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
             raise ValueError("nom de stratégie : lettres, chiffres et _ seulement")
         return value
+
+    @model_validator(mode="after")
+    def _one_ta(self) -> BroConfig:
+        """Une seule analyse technique, écrite sous `ta` ou à son ancienne place, `tradingview.ta`."""
+        old = self.tradingview
+        if "ta" not in self.model_fields_set and "ta" in old.model_fields_set:
+            self.ta = old.ta
+        elif "ta" in old.model_fields_set and old.ta != self.ta:
+            raise ValueError("`ta` et `tradingview.ta` sont le même réglage : ne gardez que `ta`")
+        old.ta = self.ta
+        return self
 
 
 # --- Messages en français -------------------------------------------------------------------------
@@ -641,21 +656,23 @@ venues:
 paper:
   starting_balance_usd: 1000
 
-# TradingView.
+# Analyse technique (`self.ta.latest("SOLUSDT")` dans la stratégie), calculée par le bot sur les bougies des
+# bourses, sans TradingView : jamais bloquante, cryptos en dollars.
+# `exchange` : COINBASE ou KRAKEN impose la bourse ; AUTO essaie Coinbase, puis Kraken.
+ta:
+  exchange: AUTO
+  interval: 1h               # 1m 5m 15m 30m 1h 2h 4h 1d 1W 1M
+  timeout_secs: 5
+  ttl_secs: 60
+
+# TradingView : pour valider le bot en papier, jamais pour le faire tourner (docs/VALIDATION_TRADINGVIEW.md).
+# Alertes (webhook) : POST http://127.0.0.1:8787/webhook/tradingview. Refusées en mode réel. Secret d'au moins
+# 16 caractères, rangé par `brotrading secret set tradingview_webhook_secret`, jamais ici.
 tradingview:
-  # Alertes (webhook) : POST http://127.0.0.1:8787/webhook/tradingview. Secret d'au moins 16 caractères,
-  # rangé par `brotrading secret set tradingview_webhook_secret`, jamais ici.
   webhook:
     enabled: false
     host: 127.0.0.1
     port: 8787
-  # Analyse technique (`self.ta.latest("SOLUSDT")` dans la stratégie) : jamais bloquante, cryptos en dollars.
-  # `exchange` : COINBASE ou KRAKEN impose la bourse ; toute autre valeur essaie Coinbase, puis Kraken.
-  ta:
-    exchange: BINANCE
-    interval: 1h             # 1m 5m 15m 30m 1h 2h 4h 1d 1W 1M
-    timeout_secs: 5
-    ttl_secs: 60
 
 # Recherche web par votre Firecrawl local (`self.research` dans la stratégie).
 # Clé facultative : `brotrading secret set firecrawl_api_key`.

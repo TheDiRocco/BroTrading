@@ -46,7 +46,7 @@
 |---|---|---|
 | Moteur et stratégies | oui | cœur |
 | Connecteurs de marchés | oui | Jupiter swap, Jupiter Prediction, Polymarket, Kalshi |
-| Signaux | oui | TradingView |
+| Signaux | oui, en papier seulement (U-D17) | alertes TradingView |
 | Recherche | oui (port) | Firecrawl |
 | Wallet | oui | Phantom |
 | CLI | oui | commandes `brotrading …` |

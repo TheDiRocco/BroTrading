@@ -8,6 +8,8 @@
 
 **Méthode** : chantier autonome ; les décisions « par délégation » sont à relire.
 
+> **Depuis le 2026-12-24 (U-D17)**, TradingView sert à valider BroTrading, jamais à le faire tourner. Ce que ce planning en dit est remplacé par [la règle](VALIDATION_TRADINGVIEW.md) : alertes en papier seulement, indicateurs calculés par le bot.
+
 ## 0. TL;DR
 
 - BroTrading est un bot de trading Python sur **NautilusTrader v2** (`2.0.0rc10`, D-004, rejugée après relecture : 91 contre 71 pour un cœur maison), dans **un seul processus et un seul nœud**, avec le moteur de risque actif.

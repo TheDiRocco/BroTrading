@@ -45,9 +45,11 @@ Une seule décision par tour, 2 minutes après le début.
 
 - **Le tour** : temps écoulé et restant, écart au prix à battre en points de base et en volatilités, juste valeur.
 - **Le marché** : prix d'achat et de vente des deux côtés, profondeur, frais.
-- **SOL et BTC sur 1, 5, 15 et 60 minutes** : dernières clôtures, RSI, MACD, EMA 20 et 50, bandes de Bollinger, ATR, ADX, VWAP, volume relatif : les indicateurs de TradingView, avec les mêmes formules.
+- **SOL et BTC sur 1, 5, 15 et 60 minutes** : dernières clôtures, RSI, MACD, EMA 20 et 50, bandes de Bollinger, ATR, ADX, VWAP, volume relatif. Le bot les calcule lui-même, sur les bougies des bourses.
 - **La volatilité** récente et le rendement des 15 et 60 dernières minutes.
 - Rien d'autre : pas d'actualités, pas de texte libre venu du web, donc pas d'instruction cachée possible.
+
+**D'où viennent les chiffres.** En exploitation, uniquement de Jupiter et des bourses. TradingView sert à valider ces calculs, à la main, jamais à les fournir : [marche à suivre](VALIDATION_TRADINGVIEW.md). À faire avant le réel : la porte de preuve (§6) juge les paris, pas l'exactitude des formules.
 
 ## 5. Ce qui est mesuré en parallèle
 
@@ -69,6 +71,7 @@ Depuis le 2026-12-24, le bot note à chaque tour les achats et ventes de SOL que
 - **Aucun effet sur les paris** : ni la règle, ni Claude ne les voient. La preuve en cours continue.
 - **Relevé honnête** : la lecture part 20 secondes avant la décision. Une réponse arrivée après est jetée, sinon l'étude profiterait d'une information que le bot n'avait pas.
 - **Hypothèse, écrite d'avance** : la part acheteuse des 5 dernières minutes, `achats / (achats + ventes)`, prévoit l'issue **mieux que le prix du marché seul**. Test à 2 900 tours au moins, soit un mois en continu. Attendu : rien, car ce type de signal s'épuise en quelques secondes d'après les études publiées.
+- **Les autres données de Jupiter** (carnet complet, derniers paris, classement des parieurs) sont écartées : ni lues pour décider, ni enregistrées.
 - **Si l'effet existe**, les flux entrent dans l'instantané de Claude ; ce changement remet alors la preuve à zéro.
 
 ## 6. La porte de preuve

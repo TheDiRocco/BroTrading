@@ -3,6 +3,8 @@
 > **Écrit pour** : toi, qui reviens après le chantier et dois décider vite. Ce qui marche d'abord ; chaque affirmation renvoie à sa preuve ; ce qui n'est pas vérifié est dit franchement.
 > Heures : Zurich (UTC+1). Code livré et vérifié : `2ce3e69` (branche `claude/loving-einstein-ag5cc1` ; les commits suivants ne touchent que le dossier du chantier, le dernier est donné dans le message de livraison).
 
+> **Depuis le 2026-12-24 (U-D17)** : TradingView sert à valider BroTrading, jamais à le faire tourner. Alertes en papier seulement, indicateurs calculés par le bot. Voir `docs/VALIDATION_TRADINGVIEW.md`.
+
 ## 1. Ce qui marche maintenant
 
 BroTrading est un bot de trading Windows bâti sur **NautilusTrader 2.0.0rc10**, retenu après un audit open source (`AUDIT_FONDATION.md`). **Tout est simulé par défaut** ; le live exige trois consentements.

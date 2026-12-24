@@ -1,8 +1,9 @@
 """Analyse technique calculée ici, sur les bougies publiques de Coinbase puis de Kraken (U-D11).
 
-Remplace la bibliothèque tierce qui lisait un accès non officiel de TradingView. Les indicateurs courants
-gardent les noms qu'elle leur donnait (`RSI`, `EMA20`, `MACD.macd`…) ; Ichimoku, Hull, points pivots et SAR
-ne sont pas calculés.
+Le bot tourne sans TradingView (U-D17) : ceci remplace la bibliothèque tierce qui en lisait un accès non
+officiel. `brotrading validate` compare ces valeurs à un graphique TradingView, à la main. Les indicateurs
+courants gardent les noms qu'elle leur donnait (`RSI`, `EMA20`, `MACD.macd`…) ; Ichimoku, Hull, points pivots
+et SAR ne sont pas calculés.
 
 La note suit le principe publié par TradingView : chaque moyenne et chaque oscillateur vote +1, 0 ou −1, la
 note est la moyenne des deux groupes, au-delà de 0,1 elle devient BUY ou SELL, au-delà de 0,5 STRONG. Les

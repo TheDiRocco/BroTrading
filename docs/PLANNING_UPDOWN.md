@@ -20,7 +20,7 @@
 |---|---|---|
 | Tours | `updown/rounds.py`, `venues/jupiter_predict/data.py` | trouve les tours (`/events/crypto/timed`), crée les instruments, une lecture de carnet pour les deux côtés, publie l'issue |
 | Données | `updown/prices.py` | bougies et prix Coinbase, secours Kraken, contrôle de fraîcheur |
-| Indicateurs | `updown/indicators.py` | RSI, MACD, EMA, Bollinger, ATR, ADX, VWAP, volatilité (formules de TradingView) |
+| Indicateurs | `updown/indicators.py` | RSI, MACD, EMA, Bollinger, ATR, ADX, VWAP, volatilité (formules de TradingView, calculées par le bot ; TradingView ne sert qu'à [les valider](VALIDATION_TRADINGVIEW.md)) |
 | Juste valeur | `updown/fair.py` | probabilité avec moyenne de 60 s |
 | Instantané | `updown/snapshot.py` | ce que voit le LLM : nombres seulement, relatif au prix à battre |
 | LLM | `llm.py` | port `Llm`, adaptateur Claude dans Microsoft Foundry, budget du jour |
