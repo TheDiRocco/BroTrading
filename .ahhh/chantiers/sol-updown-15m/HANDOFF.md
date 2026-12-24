@@ -26,3 +26,8 @@
 - Sur `claude/loving-einstein-ag5cc1`, partie de `main` (`32e31d2`) : `updown/flow.py`, une lecture par tour, `flux.jsonl`. Pas encore dans `main`.
 - À fusionner après `claude/macos`, qui corrige le test trop serré de `test_ud07` ; mêmes endroits touchés dans `FEATURES.json` et le journal, à garder des deux côtés.
 - Étude à faire à 2 900 tours notés : hypothèse écrite d'avance dans `docs/STRATEGIE_UPDOWN.md`, §5. Ne pas regarder avant, ne pas changer l'hypothèse après.
+
+## Arrêt (U-D16, 2026-12-24)
+
+- `node.py` lève `STOPPING` dès la demande d'arrêt. Polymarket ne lit toujours pas ce drapeau.
+- Un test qui fait courir deux délais réels l'un contre l'autre doit garder plusieurs secondes d'écart : la CI Windows a déjà cassé deux fois pour 40 à 100 ms.

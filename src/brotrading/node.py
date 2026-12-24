@@ -263,12 +263,14 @@ def _on_stop_signals(loop: asyncio.AbstractEventLoop, stop, flag: _StopFlag) -> 
 
 
 async def _run(node, duration: float | None, flag: _StopFlag, before_stop=None) -> None:
-    """Fait tourner le nœud. `before_stop` est appelé à la demande d'arrêt (durée atteinte ou signal), juste
-    avant l'arrêt du nœud, et à toute sortie (Ctrl+C, nœud arrêté de lui-même) : le webhook y cesse
-    d'accepter les alertes."""
+    """Fait tourner le nœud. À la demande d'arrêt (durée atteinte ou signal), juste avant l'arrêt du nœud,
+    et à toute sortie (Ctrl+C, nœud arrêté de lui-même) : le drapeau `STOPPING` est levé, puis `before_stop`
+    est appelé (le webhook y cesse d'accepter les alertes). Le nœud ne prévient la stratégie qu'ensuite :
+    sans le drapeau, un ordre prêt entre les deux partait encore (U-D16)."""
     handle = node.handle()
 
     def stopping() -> None:
+        STOPPING.set()
         if before_stop is not None:
             with contextlib.suppress(Exception):
                 before_stop()

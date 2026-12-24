@@ -58,7 +58,7 @@
     {
       "chemin": "tests/acceptance/test_ud11_arret.py",
       "item": "UD-11",
-      "sha256": "cff4e0a9fdd1f75ae68416dbaafe44d9179c8f821ee922fac3b9630ff9d72b16"
+      "sha256": "5948e49b7c2bbae1681a55bc2de0750305ec1f5048fc46995eb51e641be2ee67"
     },
     {
       "chemin": "tests/acceptance/test_ud12_analyse.py",
@@ -217,7 +217,7 @@
       ],
       "statut": "passing",
       "bloque_par": null,
-      "preuve": "2026-12-23 05:25Z : fichier vert, d'abord rouge ; 21 bugs réintroduits tous attrapés (REGISTRE, U-O30 à U-O37)"
+      "preuve": "2026-12-23 05:25Z : fichier vert, d'abord rouge ; 21 bugs réintroduits tous attrapés (REGISTRE, U-O30 à U-O37) ; 2026-12-24 21:05Z : drapeau levé dès la demande et marges élargies (U-D16), 17 tests verts, 3 bugs réintroduits attrapés"
     },
     {
       "id": "UD-12",

@@ -10,6 +10,7 @@ des positions et la limite de perte du jour l'ignoraient.
 - Le drapeau est relu à chaque essai : après un 429, et avant de renvoyer un échange resté sans réponse. Dans
   ce dernier cas le premier envoi a pu aboutir : statut inconnu, jamais « non envoyé ».
 - Un échange rempli n'est jamais annoncé ensuite comme non envoyé.
+- Le drapeau est levé dès la demande d'arrêt, avant que le nœud ne prévienne la stratégie (U-D16).
 Doublures existantes ; aucun appel réseau, clés jetables.
 """
 
@@ -82,14 +83,16 @@ def echange(bro_home, run_py, tmp_path):
 
 
 def test_echange_en_preparation_a_l_arret_rien_n_est_envoye(echange):
-    result, kinds, home = echange(order_delay=4)
+    # Ordre demandé vers 0 s, arrêt à 4 s, déconnexion vers 14 s : la réponse tombe au milieu (U-D16).
+    result, kinds, home = echange(order_delay=9)
     assert result.code == 0 and "order" in kinds, result.text
+    assert "non envoyé" in result.text, result.text
     assert "execute" not in kinds, "swap envoyé après la demande d'arrêt"
     assert not (home / "KILL").exists() and not (home / "inflight" / "jupiter.json").exists()
 
 
 def test_echange_confirme_pendant_l_arret_garde_sa_trace(echange):
-    result, kinds, home = echange(execute_delay=4)
+    result, kinds, home = echange(execute_delay=9)  # réponse au milieu de l'arrêt, comme plus haut
     assert result.code == 0 and kinds.count("execute") == 1, result.text
     assert "pendant l'arrêt" in result.text and (home / "inflight" / "jupiter.json").exists()
     again, kinds, _ = echange(duration=3)
@@ -109,6 +112,51 @@ def arret():
     STOPPING.clear()
     yield STOPPING
     STOPPING.clear()
+
+
+@pytest.mark.parametrize("demande", ["durée", "signal", "annulation"])
+def test_le_drapeau_est_leve_des_la_demande_d_arret(arret, demande):
+    """Le nœud prévient la stratégie un peu après : un ordre prêt entre les deux partait encore (U-D16)."""
+    import signal
+
+    from brotrading.node import _run, _StopFlag
+
+    vu = []
+
+    async def scenario():
+        fini = asyncio.Event()
+
+        class Noeud:
+            def handle(self):
+                return self
+
+            def stop(self):
+                vu.append(arret.is_set())
+                fini.set()
+
+            async def run_async(self):
+                assert not arret.is_set()
+                if demande == "signal":
+                    signal.raise_signal(signal.SIGBREAK if os.name == "nt" else signal.SIGTERM)
+                await fini.wait()
+
+        flag = _StopFlag()
+        task = asyncio.create_task(_run(Noeud(), 0.2 if demande == "durée" else None, flag))
+        if demande != "annulation":
+            await asyncio.wait_for(task, 10)
+            return
+        await asyncio.sleep(0.2)
+        task.cancel()  # Ctrl+C : asyncio annule la tâche principale
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        vu.append(arret.is_set())
+
+    avant = signal.getsignal(signal.SIGBREAK if os.name == "nt" else signal.SIGTERM)
+    try:
+        asyncio.run(scenario())
+    finally:
+        signal.signal(signal.SIGBREAK if os.name == "nt" else signal.SIGTERM, avant)
+    assert vu == [True]
 
 
 @pytest.mark.parametrize("side", ["BUY", "SELL"])
