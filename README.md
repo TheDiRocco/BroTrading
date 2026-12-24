@@ -730,9 +730,10 @@ Le détail est dans [l'audit de fondation](.ahhh/chantiers/brotrading/AUDIT_FOND
 
 ## Limites connues
 
-- **Jamais essayé en vrai** : BroTrading n'a encore jamais été installé ni lancé sur un vrai Windows, et
-  aucune plateforme réelle (Jupiter, Jupiter Prediction, Polymarket, Kalshi, TradingView, Firecrawl)
-  n'a été contactée pendant le développement : tout a été testé contre des doublures. Avant le live,
+- **Jamais essayé avec de l'argent** : aucun ordre réel n'est encore parti. En papier, sur un Mac à puce Apple
+  (24 décembre 2026), le bot a tourné sur les vraies données de Jupiter et de Jupiter Prediction. Jamais essayés
+  en vrai : un PC Windows (la CI le teste), Claude sur Azure, TradingView, Firecrawl, et le bot sur Polymarket
+  et Kalshi. Avant le live,
   faites les vérifications pas à pas : papier, `doctor --deep`, démo Kalshi, sondes, puis un premier
   ordre de quelques dollars.
 - **Frais réseau de Solana** : les frais de signature et de priorité payés par le wallet (au plus 0,01 SOL

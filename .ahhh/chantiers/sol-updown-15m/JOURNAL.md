@@ -102,3 +102,8 @@
 | 2026-12-23 04:53Z · 05:53 | P6 | ACTION | accord de l'humain (« Oui go ») pour les constats 3 et 4 : U-D11, U-D12, tests d'abord rouges | `test_ud11`, `test_ud12` |
 | 2026-12-23 05:20Z · 06:20 | P6 | PREUVE | vraies bougies de Coinbase et de Kraken : dix intervalles servis, notes proches entre les deux | lecture publique |
 | 2026-12-23 05:16Z · 06:16 | P6 | CONSTAT | relecture indépendante : huit défauts, tous reproduits puis corrigés (U-O30 à U-O37) | `REGISTRE.md` |
+| 2026-12-24 11:36Z · 12:36 | P6 | ACTION | demande de l'humain : premier essai sur macOS, papier seulement, corriger ce qui casse ; branche `claude/macos` | `REGISTRE.md`, U-D13, U-D14 |
+| 2026-12-24 11:48Z · 12:48 | P6 | PREUVE | suite complète de `main` (`32e31d2`) sur Mac : 978 verts, 1 ignoré (Windows seulement) | 6 morceaux parallèles |
+| 2026-12-24 12:01Z · 13:01 | P6 | PREUVE | vraie API, papier : tour 12:45 décidé (abstention, aucun LLM configuré) puis réglé à la vraie issue (« up ») ; 4 ordres simulés remplis sur les vraies cotations SOL/USDC de Jupiter | `updown report`, journal du bot |
+| 2026-12-24 12:01Z · 13:01 | P6 | CONSTAT | U-D13 faisait écrire les tests dans le vrai `~/.brotrading` : dossier personnel isolé par `tests/acceptance/conftest.py`, fichiers retirés | suite rejouée |
+| 2026-12-24 12:06Z · 13:06 | P6 | PREUVE | suite complète de `claude/macos` sur Mac : 983 verts, 1 ignoré, en 483 s ; `~/.brotrading` intact | 11 morceaux parallèles |

@@ -79,6 +79,11 @@
       "chemin": "tests/fixtures/updown/updown_live_double.py",
       "item": "doublure",
       "sha256": "f2d3632bdaf3f5f92265edff8276262a52ce99af1dbf2fd934a07875f6882830"
+    },
+    {
+      "chemin": "tests/acceptance/conftest.py",
+      "item": "doublure",
+      "sha256": "346d70e683bc8693cb1ba8443cd4fafd9e008360d590f64be2ca94d14a090490"
     }
   ],
   "items": [
