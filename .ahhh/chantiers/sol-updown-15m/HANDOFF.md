@@ -17,8 +17,9 @@ TradingView sert à valider BroTrading, jamais à le faire tourner. Exploitation
 
 ## Prochaine action
 
-1. L'humain a dit oui le 2026-12-25 : avancer `main` sur cette branche si la CI de l'ensemble est verte, sous Linux et Windows. Si elle est rouge : ne pas toucher à `main`, corriger sans affaiblir un test.
-2. Ensuite, toute nouvelle fusion redemande son accord.
+1. Fait le 2026-12-25 : CI de l'ensemble verte sous Linux et Windows (run 51772219262), `main` avancé à `1164616` sans forcer.
+2. À l'humain : première comparaison avec un vrai graphique TradingView (`docs/VALIDATION_TRADINGVIEW.md`, §2). Le bot reste en papier.
+3. Toute nouvelle fusion dans `main` redemande son accord.
 
 ## Pièges connus
 
