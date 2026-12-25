@@ -1,6 +1,6 @@
 # Handoff sol-updown-15m
 
-> Réécrit le 2026-12-23T05:28Z. Branche `claude/loving-einstein-ag5cc1`. Phase P7.
+> Réécrit le 2026-12-25. Branche `claude/loving-einstein-ag5cc1`, qui réunit `claude/macos`. Phase P7.
 
 ## La règle à ne pas perdre (U-D17)
 
@@ -11,31 +11,31 @@ TradingView sert à valider BroTrading, jamais à le faire tourner. Exploitation
 
 ## Où on en est
 
-- Livré : code, tests gelés, `docs/UPDOWN.md`, `docs/STRATEGIE_UPDOWN.md`, `GESTES_PROD.md`, `RAPPORT_FINAL.md`.
-- Vérification locale complète VERTE à 21:10Z ; vérifié en papier sur la vraie API de Jupiter.
-- Trois relectures neuves : 29 objections, réponses au registre.
-- Non vérifié : vrai appel à Foundry, vrai ordre, PC Windows de l'humain.
+- La branche réunit : macOS (U-D13), le test au délai trop serré (U-D14), les flux de SOL (U-D15), l'arrêt (U-D16), la règle TradingView (U-D17, U-D18) et l'horloge des essais (U-D19).
+- Vérifié sur Mac (puce Apple, macOS 27.2) avant la réunion : installation, suite complète, `doctor`, un tour `updown` réel en papier, ordres simulés sur les vraies cotations Jupiter, Ctrl+C, SIGTERM, Terminal fermé, kill switch, Trousseau.
+- Non vérifié : vrai appel à Foundry, vrai ordre, PC Windows de l'humain, vrai graphique TradingView.
 
 ## Prochaine action
 
-1. La stratégie est dans `main` (`0be11de`). Les corrections du 2026-12-23 (U-D11 : `self.ta` sans `tradingview-ta` ; U-D12 : plus aucun envoi après l'arrêt) sont sur la branche : lire leur CI. Si rouge : corriger les marges de temps, jamais affaiblir un test.
-2. Fusion dans `main` : seulement si l'humain le demande.
+1. L'humain a dit oui le 2026-12-25 : avancer `main` sur cette branche si la CI de l'ensemble est verte, sous Linux et Windows. Si elle est rouge : ne pas toucher à `main`, corriger sans affaiblir un test.
+2. Ensuite, toute nouvelle fusion redemande son accord.
 
 ## Pièges connus
 
 - Bougies Coinbase : toujours `start` et `end`, sinon copie en cache vieille de 250 s.
 - Nautilus réel : `InstrumentClose` ferme la position sans `on_order_filled` ; la stratégie solde le registre du PnL.
-- Tests à horloge accélérée (90x) : l'horloge part à la première requête HTTP.
+- Tests à horloge accélérée : l'horloge part à la première requête HTTP. Lier un changement de prix à un événement (`book_after_llm`), pas à une heure.
+- Suite complète : 80 min en série, moins de 15 min par morceaux parallèles avec un `TMPDIR` par processus.
+- Une commande lancée avec `&` ignore Ctrl+C : ne pas y essayer l'arrêt au clavier.
 - Ne pas mettre d'identifiant de modèle dans le dépôt : `llm.deployment` est vide par défaut.
 
 ## Flux de SOL (U-D15, 2026-12-24)
 
-- Sur `claude/loving-einstein-ag5cc1`, partie de `main` (`32e31d2`) : `updown/flow.py`, une lecture par tour, `flux.jsonl`. Pas encore dans `main`.
-- À fusionner après `claude/macos`, qui corrige le test trop serré de `test_ud07` ; mêmes endroits touchés dans `FEATURES.json` et le journal, à garder des deux côtés.
+- `updown/flow.py`, une lecture par tour, `flux.jsonl`.
 - Étude à faire à 2 900 tours notés : hypothèse écrite d'avance dans `docs/STRATEGIE_UPDOWN.md`, §5. Ne pas regarder avant, ne pas changer l'hypothèse après.
 
 ## Arrêt (U-D16, 2026-12-24)
 
 - `node.py` lève `STOPPING` dès la demande d'arrêt. Polymarket ne lit toujours pas ce drapeau.
 - Un test qui fait courir deux délais réels l'un contre l'autre doit garder plusieurs secondes d'écart : la CI Windows a déjà cassé deux fois pour 40 à 100 ms.
-- Empreintes de `FEATURES.json` : `oracle_digest` de `scripts/verify.py`, jamais `sha256sum`. Après une fusion, recalculer celle de `updown_double.py`, que `claude/macos` change aussi.
+- Empreintes de `FEATURES.json` : `oracle_digest` de `scripts/verify.py`, jamais `sha256sum`. À recalculer après une fusion si les deux côtés ont changé le fichier.

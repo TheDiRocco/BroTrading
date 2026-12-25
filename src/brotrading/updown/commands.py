@@ -34,7 +34,7 @@ EXIT_OK, EXIT_ERROR, EXIT_USAGE = 0, 1, 2
 
 EXAMPLE = """\
 # BroTrading : SOL Up ou Down, 15 minutes, chez Jupiter. Mode d'emploi : docs/UPDOWN.md
-# Aucun secret ici : `brotrading secret set azure_foundry_api_key` range la clé dans le coffre de Windows.
+# Aucun secret ici : `brotrading secret set azure_foundry_api_key` range la clé dans le coffre du système.
 
 mode: paper                  # paper = simulation. live = argent réel, refusé tant que rien n'est prouvé
 strategy: updown

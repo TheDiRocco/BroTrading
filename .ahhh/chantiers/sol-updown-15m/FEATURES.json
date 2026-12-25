@@ -38,7 +38,7 @@
     {
       "chemin": "tests/acceptance/test_ud07_papier.py",
       "item": "UD-07",
-      "sha256": "115a34a5f4be7300e4736fd011dab516300029d4c55019d9b69687d9b38b2ba8"
+      "sha256": "c076f37bf95ab017c883b2ef862aa598b691a6eeec3b1bc8a7c6179e17763877"
     },
     {
       "chemin": "tests/acceptance/test_ud08_reel.py",
@@ -66,6 +66,11 @@
       "sha256": "5dedb48701734fd41c9d11fdfd7574ca10357721565529bec172b0764f72d697"
     },
     {
+      "chemin": "tests/acceptance/test_ud13_macos.py",
+      "item": "UD-13",
+      "sha256": "4b3ebd7b0eff700702acbf38cc2d4621f972ba04de3915e8ae2cb3b6d5e1a045"
+    },
+    {
       "chemin": "tests/acceptance/test_ud15_flux.py",
       "item": "UD-15",
       "sha256": "450efa9e1c5914eb468add25312e397010e8f31d10bdaaa90ed2a17760b221a0"
@@ -78,7 +83,7 @@
     {
       "chemin": "tests/fixtures/updown/updown_double.py",
       "item": "doublure",
-      "sha256": "813885c8ed0fd7f750dae1dacca847725fc6167bd26b6598222d923fbd570b20"
+      "sha256": "2822cfe6dd5813aeba8a9e0fcf27d9acfa1f7ac899051c0e87195d3eee858c76"
     },
     {
       "chemin": "tests/fixtures/updown/updown_live_double.py",
@@ -99,6 +104,11 @@
       "chemin": "tests/fixtures/validation/sol_15m.csv.gz",
       "item": "doublure",
       "sha256": "9447fed5a503872263fe133945eb9a25ea95de272f2e2522adf7afa381c4da73"
+    },
+    {
+      "chemin": "tests/acceptance/conftest.py",
+      "item": "doublure",
+      "sha256": "346d70e683bc8693cb1ba8443cd4fafd9e008360d590f64be2ca94d14a090490"
     }
   ],
   "items": [
@@ -245,6 +255,18 @@
       "statut": "passing",
       "bloque_par": null,
       "preuve": "2026-12-23 05:25Z : fichier vert, d'abord rouge ; 21 bugs réintroduits tous attrapés (REGISTRE, U-O30 à U-O37)"
+    },
+    {
+      "id": "UD-13",
+      "lot": 5,
+      "critere": "essai macOS du 2026-12-24",
+      "description": "macOS : verrou de wallet hors du dossier temporaire, messages, config d'exemple et doc pour les deux systèmes.",
+      "verification": [
+        "uv run pytest tests/acceptance/test_ud13_macos.py -q"
+      ],
+      "statut": "passing",
+      "bloque_par": null,
+      "preuve": "2026-12-24 : 4 tests sur 5 rouges avant le code, 5 verts après"
     },
     {
       "id": "UD-15",

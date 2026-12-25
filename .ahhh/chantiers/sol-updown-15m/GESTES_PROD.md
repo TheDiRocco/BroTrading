@@ -15,4 +15,4 @@ Avant le geste 6 : faire le geste 5, vérifier que ton pays autorise ces marché
 
 ## Dépôt
 
-La stratégie est fusionnée dans `main` depuis le 2026-12-22 (`0be11de`). Les corrections du 2026-12-23 (U-D11, U-D12) sont sur `claude/loving-einstein-ag5cc1`, à fusionner sur ton accord.
+La stratégie est fusionnée dans `main` depuis le 2026-12-22 (`0be11de`). Les corrections du 2026-12-23 (U-D11, U-D12) y sont aussi (`32e31d2`). Celles des 24 et 25 décembre (U-D13 à U-D19) sont réunies sur `claude/loving-einstein-ag5cc1` ; tu as accepté le 25 qu'elles rejoignent `main` si leur CI est verte.
