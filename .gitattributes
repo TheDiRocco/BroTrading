@@ -4,3 +4,4 @@
 *.ico binary
 *.whl binary
 *.bundle binary
+*.gz binary

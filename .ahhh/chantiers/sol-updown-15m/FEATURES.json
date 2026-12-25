@@ -78,7 +78,7 @@
     {
       "chemin": "tests/fixtures/updown/updown_double.py",
       "item": "doublure",
-      "sha256": "222dc1429906bbe40e63ad59761721447e527731564e770c49e4caaa8cc5f83c"
+      "sha256": "813885c8ed0fd7f750dae1dacca847725fc6167bd26b6598222d923fbd570b20"
     },
     {
       "chemin": "tests/fixtures/updown/updown_live_double.py",
@@ -93,7 +93,7 @@
     {
       "chemin": "tests/fixtures/validation/sol_1m.csv.gz",
       "item": "doublure",
-      "sha256": "f1c21eabd65207cad5d633b4d68507d226371a52148d4185a37f350c9491e11d"
+      "sha256": "355c525f901d747225a5a35ee31fa18e6bfbdcb97e1de3c7be327b8c783ee657"
     },
     {
       "chemin": "tests/fixtures/validation/sol_15m.csv.gz",

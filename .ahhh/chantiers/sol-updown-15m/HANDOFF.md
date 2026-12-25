@@ -38,3 +38,4 @@ TradingView sert à valider BroTrading, jamais à le faire tourner. Exploitation
 
 - `node.py` lève `STOPPING` dès la demande d'arrêt. Polymarket ne lit toujours pas ce drapeau.
 - Un test qui fait courir deux délais réels l'un contre l'autre doit garder plusieurs secondes d'écart : la CI Windows a déjà cassé deux fois pour 40 à 100 ms.
+- Empreintes de `FEATURES.json` : `oracle_digest` de `scripts/verify.py`, jamais `sha256sum`. Après une fusion, recalculer celle de `updown_double.py`, que `claude/macos` change aussi.

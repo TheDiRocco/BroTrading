@@ -52,6 +52,10 @@ class UpDownDouble:
         self._real0: float | None = None  # l'horloge part à la première requête : le nœud est alors prêt
         # Des tours dans le futur réel : Nautilus voit des instruments ni échus ni trop anciens.
         self.first = (int(time.time()) // SECS + 96) * SECS
+        # Jamais à cheval sur minuit UTC, où les plafonds par jour repartent à zéro : un essai lancé tard le
+        # soir en verrait deux jours (U-D19). Le plus long dure 7 tours.
+        if self.first % 86_400 >= 86_400 - 8 * SECS:
+            self.first += 8 * SECS
         self._virtual0 = float(self.first)
 
     def now(self) -> float:
